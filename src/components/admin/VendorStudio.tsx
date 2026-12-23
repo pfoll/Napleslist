@@ -1,0 +1,184 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  embedHtml,
+  foundingEmail,
+  foundingPhoneScript,
+  foundingSms,
+  roiReceipt,
+} from "@/lib/outreach";
+import type { PipelineStage, Vendor, VendorMetrics } from "@/lib/types";
+
+const STAGES: PipelineStage[] = [
+  "spotted",
+  "researched",
+  "outreach-sent",
+  "founding-pitch",
+  "active-preferred",
+  "renewal-due",
+];
+
+export function VendorStudio({
+  vendors,
+  metrics,
+}: {
+  vendors: Vendor[];
+  metrics: VendorMetrics[];
+}) {
+  const [selectedId, setSelectedId] = useState(vendors[0]?.id);
+  const [query, setQuery] = useState("");
+  const selected = vendors.find((vendor) => vendor.id === selectedId) ?? vendors[0];
+  const metric = metrics.find((item) => item.vendorId === selected?.id) ?? {
+    vendorId: selected?.id ?? "",
+    profileViews: 0,
+    callClicks: 0,
+    quoteClicks: 0,
+    newsletterImpressions: 0,
+    nextSpotlightDate: "After first paid Preferred month",
+  };
+
+  const filtered = useMemo(() => {
+    const q = query.toLowerCase();
+    return vendors.filter((vendor) =>
+      `${vendor.displayName} ${vendor.category} ${vendor.pipelineStage}`.toLowerCase().includes(q),
+    );
+  }, [vendors, query]);
+
+  async function patch(id: string, next: Partial<Vendor>) {
+    await fetch("/api/vendors", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, patch: next }),
+    });
+    window.location.reload();
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {STAGES.map((stage) => (
+          <div key={stage} className="studio-panel p-3">
+            <p className="studio-kicker">{stage}</p>
+            <p className="mt-2 text-2xl">{vendors.filter((vendor) => vendor.pipelineStage === stage).length}</p>
+          </div>
+        ))}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+        <aside className="studio-panel p-4">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Filter vendors"
+            className="min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
+          />
+          <div className="mt-3 max-h-[640px] space-y-2 overflow-y-auto">
+            {filtered.map((vendor) => (
+              <button
+                key={vendor.id}
+                type="button"
+                onClick={() => setSelectedId(vendor.id)}
+                className={`w-full rounded-lg px-3 py-2 text-left text-sm ${selected?.id === vendor.id ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
+              >
+                {vendor.displayName}
+                <div className="text-xs text-[#9bb0b6]">{vendor.category} · {vendor.pipelineStage}</div>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {selected ? (
+          <div className="space-y-5">
+            <section className="studio-panel p-5">
+              <p className="studio-kicker">Inline editor</p>
+              <h2 className="mt-2 font-serif text-3xl">{selected.displayName}</h2>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button className="btn btn-teal" type="button" onClick={() => patch(selected.id, { listingTier: selected.listingTier === "preferred" ? "basic" : "preferred", preferred: selected.listingTier !== "preferred" })}>
+                  Toggle Preferred
+                </button>
+                <button className="btn btn-gold" type="button" onClick={() => patch(selected.id, { listingTier: "anchor", preferred: true, mrr: 349 })}>
+                  Mark Anchor
+                </button>
+                <button className="btn btn-ghost" type="button" onClick={() => patch(selected.id, { verifiedLicense: !selected.verifiedLicense })}>
+                  {selected.verifiedLicense ? "Unverify license" : "Verify license"}
+                </button>
+              </div>
+              <label className="mt-4 block text-sm">
+                Pipeline
+                <select
+                  defaultValue={selected.pipelineStage}
+                  onChange={(event) => patch(selected.id, { pipelineStage: event.target.value as PipelineStage })}
+                  className="mt-2 min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
+                >
+                  {STAGES.map((stage) => (
+                    <option key={stage} value={stage}>{stage}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="mt-4 block text-sm">
+                MRR
+                <input
+                  type="number"
+                  defaultValue={selected.mrr}
+                  onBlur={(event) => patch(selected.id, { mrr: Number(event.target.value) })}
+                  className="mt-2 min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
+                />
+              </label>
+              <p className="mt-4 text-sm text-[#9bb0b6]">{selected.blurb}</p>
+            </section>
+
+            <section className="studio-panel p-5">
+              <p className="studio-kicker">Quick Add / AI Intake</p>
+              <p className="mt-2 text-sm text-[#9bb0b6]">
+                Grok Bot can POST a structured vendor record to /api/vendors. Required fields: slug, name, displayName, category, blurb.
+              </p>
+              <pre className="mt-3 overflow-x-auto rounded-lg bg-[#12181b] p-3 text-xs">{`{
+  "slug": "example-hvac",
+  "name": "Example HVAC LLC",
+  "displayName": "Example HVAC",
+  "category": "HVAC",
+  "blurb": "Short editorial note.",
+  "services": ["AC Repair"]
+}`}</pre>
+            </section>
+
+            <section className="studio-panel p-5">
+              <p className="studio-kicker">Badge kit & founding outreach</p>
+              <CopyBlock title="Embed HTML" value={embedHtml(selected)} />
+              <CopyBlock title="Cold email" value={foundingEmail(selected)} />
+              <CopyBlock title="24-hr SMS follow-up" value={foundingSms(selected)} />
+              <CopyBlock title="30-second phone script" value={foundingPhoneScript(selected)} />
+            </section>
+
+            <section className="studio-panel p-5">
+              <p className="studio-kicker">Monthly ROI receipt</p>
+              <p className="mt-2 text-sm text-[#9bb0b6]">
+                Sample metrics stay at zero until analytics is connected. Do not send a receipt as if the numbers were live.
+              </p>
+              <CopyBlock title="Four-line receipt" value={roiReceipt(selected, metric)} />
+            </section>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function CopyBlock({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="mt-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-semibold">{title}</h3>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          onClick={() => navigator.clipboard.writeText(value)}
+        >
+          Copy
+        </button>
+      </div>
+      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-[#12181b] p-3 text-xs">{value}</pre>
+    </div>
+  );
+}

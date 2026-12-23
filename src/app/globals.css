@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+:root {
+  --sand: #f7f2ea;
+  --ivory: #fbf8f1;
+  --ink: #1f2a2e;
+  --teal: #0e5664;
+  --coral: #ff6b6b;
+  --gold: #c5a059;
+  --border: #e5dfd3;
+  --muted: #4d5a5e;
+  --studio: #12181b;
+  --studio-panel: #1a2226;
+  --studio-line: #2a353a;
+}
+
+@theme inline {
+  --color-sand: var(--sand);
+  --color-ivory: var(--ivory);
+  --color-ink: var(--ink);
+  --color-teal: var(--teal);
+  --color-coral: var(--coral);
+  --color-gold: var(--gold);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-fraunces);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--sand);
+  color: var(--ink);
+  font-family: var(--font-inter), Inter, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3,
+.font-serif {
+  font-family: var(--font-fraunces), Fraunces, Georgia, serif;
+}
+
+a {
+  color: inherit;
+}
+
+.container-nl {
+  width: min(1120px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.eyebrow {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.card {
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.75rem 1.15rem;
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: var(--ivory);
+}
+
+.btn-coral {
+  background: var(--coral);
+  color: white;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+.studio-shell .btn-ghost {
+  border-color: #3a4a50;
+  color: #e8eef0;
+}
+
+.studio-shell input[type="range"] {
+  accent-color: #0e5664;
+}
+
+.btn-gold {
+  background: var(--gold);
+  color: #1f2a2e;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--ink);
+}
+
+.studio-shell {
+  min-height: 100vh;
+  background: var(--studio);
+  color: #e8eef0;
+  font-size: 15px;
+}
+
+.studio-panel {
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+}
+
+.studio-kicker {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #9bb0b6;
+  font-weight: 700;
+}

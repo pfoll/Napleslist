@@ -1,0 +1,210 @@
+import type {
+  ExceptionItem,
+  FactorContribution,
+  PriorityBreakdown,
+  ReasonCode,
+  ScoringWeights,
+  TriageBucket,
+} from "@/lib/types";
+
+export const DEFAULT_WEIGHTS: ScoringWeights = {
+  revenue: 30,
+  trust: 20,
+  sla: 20,
+  conversion: 15,
+  scarcity: 10,
+  effort: 5,
+};
+
+export const FACTOR_LABELS: Record<keyof ScoringWeights, string> = {
+  revenue: "Revenue & Cashflow Impact",
+  trust: "Brand Trust & Compliance Risk",
+  sla: "Time Decay / SLA Urgency",
+  conversion: "Conversion / Resolution Probability",
+  scarcity: "Category Scarcity & Strategic Leverage",
+  effort: "Effort / Friction Efficiency",
+};
+
+export const REASON_MULTIPLIERS: Record<ReasonCode, number> = {
+  REV_ANCHOR_READY: 1.08,
+  REV_FOUNDING_BATCH: 1.04,
+  REV_CHURN_RISK: 1.06,
+  TRUST_INACTIVE_ENTITY: 1.1,
+  TRUST_LOW_RATING: 1.05,
+  DATA_PHONE_MISMATCH: 1.03,
+  DATA_DOMAIN_PARKED: 1.02,
+  DATA_POSSIBLE_DUPE: 0.98,
+  SLA_NEWSLETTER_LOCK: 1.12,
+};
+
+export const BUCKET_LABELS: Record<TriageBucket, string> = {
+  P0: "P0 — Act Now",
+  P1: "P1 — Do This Week",
+  P2: "P2 — Batch Later",
+  P3: "P3 — Monitor / Auto-Candidate",
+};
+
+export function normalizeWeights(weights: ScoringWeights): ScoringWeights {
+  const entries = Object.entries(weights) as [keyof ScoringWeights, number][];
+  const total = entries.reduce((sum, [, value]) => sum + Math.max(0, value), 0);
+  if (total <= 0) return { ...DEFAULT_WEIGHTS };
+  const normalized = { ...DEFAULT_WEIGHTS };
+  for (const [key, value] of entries) {
+    normalized[key] = (Math.max(0, value) / total) * 100;
+  }
+  return normalized;
+}
+
+export function revenueFactor(input: ExceptionItem["scoring"]): number {
+  if (input.dealKind === "anchor" || input.mrrAtStake >= 349) return 95;
+  if (input.dealKind === "founding-annual" || input.mrrAtStake >= 999) return 92;
+  if (input.dealKind === "sponsor" || input.mrrAtStake >= 750) return 90;
+  if (input.dealKind === "preferred" || input.mrrAtStake >= 99) return 74;
+  if (input.dealKind === "basic" || input.mrrAtStake > 0) return 22;
+  return 18;
+}
+
+export function trustFactor(input: ExceptionItem["scoring"]): number {
+  let score = 20;
+  if (input.inactiveEntity) score += 55;
+  if (input.wrongContact) score += 40;
+  if (input.parkedUrl) score += 35;
+  if (input.lowReview) score += 45;
+  if (input.preferredListing && (input.inactiveEntity || input.lowReview)) score += 15;
+  return clamp(score);
+}
+
+export function slaFactor(hoursToDeadline: number | null): number {
+  if (hoursToDeadline == null) return 22;
+  if (hoursToDeadline <= 0) return 100;
+  // Non-linear urgency: steep inside 24h, then a slower decay across two weeks.
+  const urgency = 100 * Math.exp(-hoursToDeadline / 36);
+  const floor = hoursToDeadline <= 24 ? 82 : hoursToDeadline <= 72 ? 64 : hoursToDeadline <= 336 ? 48 : 28;
+  return clamp(Math.max(urgency, floor * Math.exp(-Math.max(0, hoursToDeadline - 24) / 240)));
+}
+
+export function conversionFactor(input: ExceptionItem["scoring"]): number {
+  if (input.unverified) return 32;
+  let score = 40;
+  if (input.ownerOperated) score += 25;
+  if (input.liveProfile) score += 25;
+  if (!input.lowReview && !input.inactiveEntity) score += 10;
+  return clamp(score);
+}
+
+export function scarcityFactor(input: ExceptionItem["scoring"]): number {
+  let score = 20;
+  if (input.anchorsOpen >= 1) score += 40;
+  if (input.lastPreferredSeat) score += 30;
+  else if (input.preferredOpen >= 2) score += 20;
+  else if (input.preferredOpen === 1) score += 25;
+  return clamp(score);
+}
+
+export function effortFactor(effortMinutes: number): number {
+  if (effortMinutes <= 2) return 96;
+  if (effortMinutes <= 5) return 88;
+  if (effortMinutes <= 15) return 74;
+  if (effortMinutes <= 60) return 52;
+  if (effortMinutes <= 240) return 34;
+  return 18;
+}
+
+export function bucketFor(score: number, ruleReady: boolean, floorApplied: number | null): TriageBucket {
+  if (floorApplied != null && score >= 80) return "P0";
+  if (ruleReady && score < 80) return "P3";
+  if (score >= 80) return "P0";
+  if (score >= 60) return "P1";
+  if (score >= 35) return "P2";
+  return "P3";
+}
+
+export function scoreException(
+  exception: ExceptionItem,
+  weights: ScoringWeights = DEFAULT_WEIGHTS,
+  ruleReady = false,
+): PriorityBreakdown {
+  const normalized = normalizeWeights(weights);
+  const raw = {
+    revenue: revenueFactor(exception.scoring),
+    trust: trustFactor(exception.scoring),
+    sla: slaFactor(exception.scoring.hoursToDeadline),
+    conversion: conversionFactor(exception.scoring),
+    scarcity: scarcityFactor(exception.scoring),
+    effort: effortFactor(exception.scoring.effortMinutes),
+  };
+
+  const factors: FactorContribution[] = (Object.keys(FACTOR_LABELS) as (keyof ScoringWeights)[]).map(
+    (key) => ({
+      key,
+      label: FACTOR_LABELS[key],
+      raw: round(raw[key]),
+      weight: round(normalized[key]),
+      points: round((raw[key] * normalized[key]) / 100),
+    }),
+  );
+
+  const weightedScore = round(factors.reduce((sum, factor) => sum + factor.points, 0));
+  const multiplier = REASON_MULTIPLIERS[exception.reasonCode];
+  const multipliedScore = round(clamp(weightedScore * multiplier));
+
+  let score = multipliedScore;
+  let floorApplied: number | null = null;
+  let floorReason: string | null = null;
+
+  if (
+    exception.reasonCode === "SLA_NEWSLETTER_LOCK" &&
+    exception.scoring.hoursToDeadline != null &&
+    exception.scoring.hoursToDeadline <= 12
+  ) {
+    floorApplied = 85;
+    floorReason = "SLA_NEWSLETTER_LOCK within 12 hours floors at 85";
+  }
+
+  if (
+    exception.reasonCode === "TRUST_INACTIVE_ENTITY" &&
+    (exception.scoring.preferredListing || exception.scoring.listingTier !== "basic")
+  ) {
+    floorApplied = Math.max(floorApplied ?? 0, 85);
+    floorReason = "TRUST_INACTIVE_ENTITY on a Preferred listing floors at 85";
+  }
+
+  if (floorApplied != null) {
+    score = Math.max(score, floorApplied);
+  }
+
+  score = round(clamp(score));
+
+  return {
+    score,
+    bucket: bucketFor(score, ruleReady, floorApplied),
+    reasonCode: exception.reasonCode,
+    multiplier,
+    floorApplied,
+    floorReason,
+    factors,
+    weightedScore,
+    multipliedScore,
+  };
+}
+
+export function rankExceptions(
+  exceptions: ExceptionItem[],
+  weights: ScoringWeights = DEFAULT_WEIGHTS,
+  ruleReadyByType: Partial<Record<ExceptionItem["type"], boolean>> = {},
+) {
+  return exceptions
+    .map((exception) => ({
+      exception,
+      priority: scoreException(exception, weights, Boolean(ruleReadyByType[exception.type])),
+    }))
+    .sort((a, b) => b.priority.score - a.priority.score || a.exception.title.localeCompare(b.exception.title));
+}
+
+function clamp(value: number): number {
+  return Math.min(100, Math.max(0, value));
+}
+
+function round(value: number): number {
+  return Math.round(value * 10) / 10;
+}

@@ -1,7 +1,27 @@
 # Naples List
 
-Curated Naples, FL local guide and weekly newsletter for [napleslist.com](https://napleslist.com).
+Curated Naples, FL local guide, home-services directory, Wednesday newsletter archive, and Naples List Studio.
 
-This initial commit holds the recovered Perplexity export of the original build. Private vendor contact data (`data/vendors.csv`, `data/vendors.json`, and related contact lists) is intentionally left out of this public repository.
+## Develop
 
-See [HANDOFF.md](HANDOFF.md) for full recovery status, hosting notes, and design tokens.
+```bash
+npm install
+npm run dev
+```
+
+## Verify
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+## Optional environment variables
+
+- `ADMIN_ACCESS_KEY` — when set, `/admin` requires this key. When unset, Studio stays open with a preview banner so Vercel previews remain inspectable.
+- Stripe, Beehiiv, and Supabase keys can be added later. The current store is typed TypeScript/JSON seed data behind `src/lib/store.ts`.
+
+Private vendor source files (`data/vendors.*`) stay gitignored. Public seed data lives in `src/data/vendors.ts` and contains no personal emails or private notes.
+
+See [HANDOFF.md](HANDOFF.md) for the recovered export.

@@ -1,0 +1,56 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+
+const links = [
+  { href: "/services", label: "Services" },
+  { href: "/directory/eat-drink", label: "Eat & Drink" },
+  { href: "/directory/play", label: "Play" },
+  { href: "/directory/stay", label: "Stay" },
+  { href: "/directory/live", label: "Live" },
+  { href: "/directory/shop", label: "Shop" },
+  { href: "/directory/events", label: "Events" },
+  { href: "/newsletter", label: "Newsletter" },
+];
+
+export function SiteHeader() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[color:var(--sand)]/95 backdrop-blur">
+      <div className="container-nl flex items-center justify-between gap-4 py-3">
+        <BrandLogo />
+        <div className="md:hidden">
+          <button
+            className="btn btn-ghost"
+            aria-expanded={open}
+            aria-controls="primary-nav"
+            onClick={() => setOpen((value) => !value)}
+          >
+            Menu
+          </button>
+        </div>
+        <nav
+          id="primary-nav"
+          className={`${open ? "flex" : "hidden"} absolute left-0 right-0 top-full flex-col gap-3 border-b border-[var(--border)] bg-[var(--sand)] px-4 py-4 md:static md:flex md:flex-row md:items-center md:border-0 md:bg-transparent md:p-0`}
+        >
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-[15px] font-medium text-[var(--ink)] no-underline hover:text-[var(--teal)]"
+              onClick={() => setOpen(false)}
+            >
+              {link.label}
+            </Link>
+          ))}
+          <Link href="/for-vendors" className="btn btn-teal whitespace-nowrap text-sm">
+            For vendors
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
