@@ -1,0 +1,11 @@
+{
+  "id": "43956850",
+  "name": "Naples List - Weekly Newsletter Draft",
+  "cron_expression": "33 11 * * 3",
+  "requested_cron_expression": "0 11 * * 3",
+  "next_run": "Wednesday, June 03, 2026 at 7:33 AM EDT",
+  "run_count": 0,
+  "background": true,
+  "subagent_type": "cron_hard",
+  "exact": false
+}
