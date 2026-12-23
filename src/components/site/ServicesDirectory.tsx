@@ -81,7 +81,9 @@ export function ServicesDirectory({
           </button>
         ))}
       </div>
-      <p className="mt-4 text-sm text-[var(--muted)]">{filtered.length} vendors</p>
+      <p className="mt-4 text-sm text-[var(--muted)]">
+        {filtered.length} {filtered.length === 1 ? "vendor" : "vendors"}
+      </p>
       <div className="mt-6 space-y-8">
         {anchors.length ? (
           <section>
