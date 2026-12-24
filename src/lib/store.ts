@@ -16,6 +16,7 @@ import type {
   ScoringWeights,
   StandingRule,
   StorageStatus,
+  StripeSubscriptionRecord,
   Subscriber,
   TriageDecision,
   Vendor,
@@ -36,6 +37,8 @@ type StoreShape = {
   weights: ScoringWeights;
   interactions: Interaction[];
   ideas: Idea[];
+  stripeSubscriptions: StripeSubscriptionRecord[];
+  processedStripeEvents: string[];
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -74,6 +77,8 @@ function createStore(): StoreShape {
     weights: { ...DEFAULT_WEIGHTS },
     interactions: [],
     ideas: structuredClone(seedIdeas),
+    stripeSubscriptions: [],
+    processedStripeEvents: [],
   };
 }
 
@@ -108,6 +113,12 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
     weights: raw.weights ? normalizeWeights(raw.weights) : { ...DEFAULT_WEIGHTS },
     interactions: Array.isArray(raw.interactions) ? raw.interactions : [],
     ideas: mergeSeedRecords(raw.ideas ?? [], seedIdeas, (item) => item.id),
+    stripeSubscriptions: Array.isArray(raw.stripeSubscriptions)
+      ? raw.stripeSubscriptions
+      : [],
+    processedStripeEvents: Array.isArray(raw.processedStripeEvents)
+      ? raw.processedStripeEvents
+      : [],
   };
 }
 
@@ -146,6 +157,12 @@ function memoryStore(): StoreShape {
   }
   if (!globalStore.__naplesListStore.ideas) {
     globalStore.__naplesListStore.ideas = structuredClone(seedIdeas);
+  }
+  if (!globalStore.__naplesListStore.stripeSubscriptions) {
+    globalStore.__naplesListStore.stripeSubscriptions = [];
+  }
+  if (!globalStore.__naplesListStore.processedStripeEvents) {
+    globalStore.__naplesListStore.processedStripeEvents = [];
   }
   return globalStore.__naplesListStore;
 }
@@ -481,24 +498,123 @@ export async function autonomyFor(type: ExceptionType) {
   };
 }
 
+const LIVE_STRIPE_STATUSES = new Set(["active", "trialing"]);
+const PROCESSED_EVENT_LIMIT = 500;
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function liveStripeSubscriptions(
+  subscriptions: StripeSubscriptionRecord[],
+): StripeSubscriptionRecord[] {
+  return subscriptions.filter((item) => LIVE_STRIPE_STATUSES.has(item.status));
+}
+
+export async function listStripeSubscriptions(): Promise<StripeSubscriptionRecord[]> {
+  return (await ready()).stripeSubscriptions;
+}
+
+export async function addException(exception: ExceptionItem): Promise<ExceptionItem> {
+  const state = await ready();
+  const existing = state.exceptions.find((item) => item.id === exception.id);
+  if (existing) return existing;
+  state.exceptions.unshift(normalizeException(exception));
+  await persist(state);
+  return exception;
+}
+
+export async function commitStripeProcessing(input: {
+  eventId: string;
+  subscription?: StripeSubscriptionRecord;
+  vendorId?: string;
+  vendorPatch?: Partial<Vendor>;
+  exception?: ExceptionItem;
+}): Promise<{ duplicate: boolean }> {
+  const state = await ready();
+  if (state.processedStripeEvents.includes(input.eventId)) {
+    return { duplicate: true };
+  }
+
+  if (input.subscription) {
+    const incoming = input.subscription;
+    let index = state.stripeSubscriptions.findIndex((item) => item.id === incoming.id);
+    if (index < 0 && incoming.customerId) {
+      index = state.stripeSubscriptions.findIndex(
+        (item) =>
+          item.customerId === incoming.customerId && item.id.startsWith("cs:"),
+      );
+    }
+    if (index >= 0) {
+      state.stripeSubscriptions[index] = {
+        ...state.stripeSubscriptions[index],
+        ...incoming,
+      };
+    } else {
+      state.stripeSubscriptions.unshift(incoming);
+    }
+  }
+
+  if (input.vendorId && input.vendorPatch) {
+    const vendor = state.vendors.find((item) => item.id === input.vendorId);
+    if (vendor) {
+      Object.assign(vendor, input.vendorPatch, {
+        id: vendor.id,
+        slug: vendor.slug,
+      });
+    }
+  }
+
+  if (input.exception) {
+    const existing = state.exceptions.find((item) => item.id === input.exception?.id);
+    if (!existing) {
+      state.exceptions.unshift(normalizeException(input.exception));
+    }
+  }
+
+  state.processedStripeEvents.unshift(input.eventId);
+  if (state.processedStripeEvents.length > PROCESSED_EVENT_LIMIT) {
+    state.processedStripeEvents = state.processedStripeEvents.slice(
+      0,
+      PROCESSED_EVENT_LIMIT,
+    );
+  }
+
+  await persist(state);
+  return { duplicate: false };
+}
+
 export async function revenueSummary() {
-  const vendors = await listVendors();
+  const state = await ready();
+  const vendors = state.vendors;
+  const stripeLedger = state.stripeSubscriptions;
+  const live = liveStripeSubscriptions(stripeLedger);
+  const usingStripe = stripeLedger.length > 0;
   const paying = vendors.filter((vendor) => vendor.mrr > 0);
-  const mrr = paying.reduce((sum, vendor) => sum + vendor.mrr, 0);
+  const mrr = usingStripe
+    ? roundMoney(live.reduce((sum, item) => sum + item.monthlyAmount, 0))
+    : paying.reduce((sum, vendor) => sum + vendor.mrr, 0);
+  const payingAccounts = usingStripe
+    ? new Set(
+        live.map((item) => item.customerId || item.vendorId || item.id),
+      ).size
+    : paying.length;
   return {
     mrr,
-    payingAccounts: paying.length,
+    payingAccounts,
     vendorCount: vendors.length,
     preferredCount: vendors.filter((vendor) => vendor.listingTier === "preferred")
       .length,
     anchorCount: vendors.filter((vendor) => vendor.listingTier === "anchor").length,
-    applicationCount: (await listApplications()).length,
-    subscriberCount: (await listSubscribers()).length,
-    openExceptions: (await listExceptions()).filter((item) => item.status === "open")
+    applicationCount: state.applications.length,
+    subscriberCount: state.subscribers.length,
+    openExceptions: state.exceptions.filter((item) => item.status === "open")
       .length,
-    decisionCount: (await listDecisions()).length,
-    ruleCount: (await listRules()).length,
-    interactionCount: (await listInteractions()).length,
-    ideaCount: (await listIdeas()).length,
+    decisionCount: state.decisions.length,
+    ruleCount: state.rules.length,
+    interactionCount: state.interactions.length,
+    ideaCount: state.ideas.length,
+    stripeSubscriptionCount: stripeLedger.length,
+    liveStripeSubscriptions: live.length,
   };
 }

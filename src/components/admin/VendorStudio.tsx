@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
 import {
   embedHtml,
   foundingEmail,
@@ -135,6 +136,15 @@ export function VendorStudio({
                 />
               </label>
               <p className="mt-4 text-sm text-[#9bb0b6]">{selected.blurb}</p>
+              {selected.billingStatus ? (
+                <p className="mt-2 text-xs text-[#d4af6a]">
+                  Billing {selected.billingStatus}
+                  {selected.stripeSubscriptionId ? ` · ${selected.stripeSubscriptionId}` : ""}
+                </p>
+              ) : null}
+              <div className="mt-5 border-t border-white/10 pt-4">
+                <CopyStripeCheckoutLinks />
+              </div>
             </section>
 
             <section className="studio-panel p-5">
