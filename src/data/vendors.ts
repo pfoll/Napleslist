@@ -556,5 +556,35 @@ export const seedVendors: Vendor[] = [
     "pipelineStage": "researched",
     "mrr": 0,
     "verifiedLicense": false
+  },
+  {
+    "id": "v19",
+    "slug": "catalyst-air-conditioning",
+    "name": "Catalyst Air Conditioning and Plumbing LLC (Florida LLC L22000308809, Active, incorporated July 2022)",
+    "displayName": "Catalyst Air Conditioning",
+    "category": "HVAC",
+    "services": [
+      "AC Installation & Replacement",
+      "Ductless Mini-Splits",
+      "Emergency AC Repair",
+      "Indoor Air Quality & Ductwork",
+      "Residential Plumbing"
+    ],
+    "website": "https://catalystairconditioning.com",
+    "phone": "239-387-4247",
+    "phoneHref": "tel:+12393874247",
+    "email": "info@catalystairconditioning.com",
+    "address": "12165 Metro Parkway, Unit 1, Fort Myers, FL 33966",
+    "serviceArea": "Naples, Fort Myers, Collier, Lee & Charlotte counties",
+    "hours": null,
+    "founded": "Incorporated 2022 (23+ years team experience)",
+    "license": "FL HVAC CAC1822153 · Plumbing CFC1430888",
+    "blurb": "Southwest Florida HVAC and plumbing contractor serving Naples and Collier, Lee, and Charlotte counties—handling central AC replacements, ductless mini-splits, emergency repairs, indoor air quality, and full residential plumbing with straightforward pricing.",
+    "listingTier": "preferred",
+    "preferred": true,
+    "claimed": false,
+    "pipelineStage": "founding-pitch",
+    "mrr": 0,
+    "verifiedLicense": true
   }
 ];

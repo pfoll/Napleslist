@@ -520,4 +520,12 @@ export const seedMetrics: VendorMetrics[] = [
     newsletterImpressions: 0,
     nextSpotlightDate: "After first paid Preferred month",
   },
+  {
+    vendorId: "v19",
+    profileViews: 0,
+    callClicks: 0,
+    quoteClicks: 0,
+    newsletterImpressions: 0,
+    nextSpotlightDate: "After first paid Preferred month",
+  },
 ];

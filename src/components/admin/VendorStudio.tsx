@@ -90,9 +90,18 @@ export function VendorStudio({
 
         {selected ? (
           <div className="space-y-5">
-            <section className="studio-panel p-5">
+            <section key={selected.id} className="studio-panel p-5">
               <p className="studio-kicker">Inline editor</p>
               <h2 className="mt-2 font-serif text-3xl">{selected.displayName}</h2>
+              <p className="mt-2 text-sm text-[#9bb0b6]">
+                {selected.listingTier === "anchor"
+                  ? "Category Anchor"
+                  : selected.listingTier === "preferred"
+                    ? "Preferred Vendor"
+                    : "Basic listing"}
+                {" · "}
+                {selected.category}
+              </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button className="btn btn-teal" type="button" onClick={() => patch(selected.id, { listingTier: selected.listingTier === "preferred" ? "basic" : "preferred", preferred: selected.listingTier !== "preferred" })}>
                   Toggle Preferred

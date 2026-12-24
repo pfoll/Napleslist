@@ -17,7 +17,7 @@ export function VendorCard({
     <article
       className={`relative max-w-full overflow-hidden rounded-[1.35rem] border p-6 ${
         featured
-          ? "border-[#c5a059]/45 bg-[#fbf9f5] shadow-[0_18px_50px_rgba(11,63,74,0.08)]"
+          ? "border-[#c5a059]/45 bg-[#fbf9f5] text-[var(--ink)] shadow-[0_18px_50px_rgba(11,63,74,0.08)]"
           : dark
             ? "border-white/10 bg-white/6 text-[#f7f1e6]"
             : "border-[var(--border)] bg-[#fbf9f5]"
@@ -27,7 +27,7 @@ export function VendorCard({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className={`eyebrow ${dark && !featured ? "eyebrow-light" : ""}`}>{vendor.category}</p>
-          <h3 className="mt-2 font-serif text-3xl">
+          <h3 className={`mt-2 font-serif text-3xl ${featured ? "text-[var(--ink)]" : ""}`}>
             <Link href={`/services/${vendor.slug}`} className="no-underline">
               {vendor.displayName}
             </Link>

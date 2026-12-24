@@ -169,6 +169,17 @@ select {
   accent-color: #d4af6a;
 }
 
+.studio-shell input,
+.studio-shell textarea,
+.studio-shell select {
+  color: #e8eef0;
+}
+
+.studio-shell input::placeholder,
+.studio-shell textarea::placeholder {
+  color: #9bb0b6;
+}
+
 .studio-panel {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 28%), var(--studio-panel);
   border: 1px solid var(--studio-line);
