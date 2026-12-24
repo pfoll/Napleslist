@@ -36,6 +36,9 @@ const vendorSchema = z.object({
     .optional(),
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
+  billingStatus: z.enum(["active", "past_due", "canceled"]).optional(),
+  stripeCustomerId: z.string().nullable().optional(),
+  stripeSubscriptionId: z.string().nullable().optional(),
 });
 
 export async function GET() {

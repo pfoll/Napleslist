@@ -16,6 +16,10 @@ export type TradeCategory = (typeof TRADE_CATEGORIES)[number];
 
 export type ListingTier = "basic" | "preferred" | "anchor";
 
+export type BillingStatus = "active" | "past_due" | "canceled";
+
+export type StripePlanInterval = "month" | "year";
+
 export type PipelineStage =
   | "spotted"
   | "researched"
@@ -47,6 +51,9 @@ export type Vendor = {
   pipelineStage: PipelineStage;
   mrr: number;
   verifiedLicense: boolean;
+  billingStatus?: BillingStatus;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
 };
 
 export type DirectoryCategory =
@@ -299,6 +306,8 @@ export type GrokEventType =
   | "rule_saved"
   | "weights_updated"
   | "interaction_logged"
+  | "stripe_payment_received"
+  | "stripe_payment_failed"
   | "ping";
 
 export type GrokWebhookPayload = {
@@ -319,4 +328,21 @@ export type StorageStatus = {
   mode: "persistent" | "memory";
   label: string;
   path: string;
+};
+
+export type StripeSubscriptionRecord = {
+  id: string;
+  customerId: string | null;
+  customerEmail: string | null;
+  businessName: string | null;
+  status: string;
+  amount: number;
+  interval: StripePlanInterval | null;
+  monthlyAmount: number;
+  listingTier: ListingTier | null;
+  dealKind: DealKind;
+  vendorId: string | null;
+  checkoutSessionId: string | null;
+  priceId: string | null;
+  updatedAt: string;
 };

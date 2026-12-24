@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AgentBadge } from "@/components/admin/AgentBadge";
+import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
 import {
   BUCKET_LABELS,
   DEFAULT_WEIGHTS,
@@ -406,6 +407,7 @@ export function TriageQueue({
               </div>
               <p className="mt-4 text-sm text-[#d4af6a]">Recommended action</p>
               <p className="mt-1">{selected.exception.recommendation}</p>
+              <CopyStripeCheckoutLinks compact />
               <label className="mt-5 block text-sm">
                 Decision note
                 <textarea

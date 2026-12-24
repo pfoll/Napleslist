@@ -169,6 +169,14 @@ export function scoreException(
     floorReason = "TRUST_INACTIVE_ENTITY on a Preferred listing floors at 85";
   }
 
+  if (
+    exception.entityId.startsWith("stripe-") &&
+    exception.scoring.mrrAtStake >= 99
+  ) {
+    floorApplied = Math.max(floorApplied ?? 0, 85);
+    floorReason = "Paid Stripe enrollment awaiting a published listing floors at 85";
+  }
+
   if (floorApplied != null) {
     score = Math.max(score, floorApplied);
   }

@@ -1,9 +1,11 @@
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
 import { PublicShell } from "@/components/site/PublicShell";
+import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing, SEAT_CAPS } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
+import { stripeLinkById } from "@/lib/stripe-links";
 import { listVendors } from "@/lib/store";
 
 export const metadata = { title: "For Vendors" };
@@ -11,16 +13,36 @@ export const metadata = { title: "For Vendors" };
 export default async function ForVendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ claim?: string }>;
+  searchParams: Promise<{ claim?: string; enrolled?: string }>;
 }) {
-  const { claim } = await searchParams;
+  const { claim, enrolled } = await searchParams;
   const seats = scarcityGrid(await listVendors());
+  const foundingMonthly = stripeLinkById("founding-monthly");
+  const foundingAnnual = stripeLinkById("founding-annual");
+  const preferredMonthly = stripeLinkById("preferred-monthly");
+  const anchorMonthly = stripeLinkById("anchor-monthly");
+  const anchorStandard = stripeLinkById("anchor-standard-monthly");
+  const sponsorMonthly = stripeLinkById("sponsor-monthly");
   const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
   <img src="https://napleslist.com/badges/preferred-vendor-badge-light.jpg" alt="Naples List Preferred Vendor" width="180" height="180" />
 </a>`;
 
   return (
     <PublicShell>
+      {enrolled === "true" ? (
+        <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
+          <div className="container-nl">
+            <p className="eyebrow text-[#1f7a4d]">Enrollment confirmed</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#1f2a2e]">
+              Thank you. Your Preferred or Anchor profile is activating.
+            </h2>
+            <p className="mt-2 max-w-3xl text-[var(--muted)]">
+              Payment is in. Naples List is matching your seat, and Patrick will follow up shortly to confirm the live listing, badge, and welcome details.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
       <section className="band-linen py-16">
         <div className="container-nl">
           <p className="eyebrow">Partner with Naples List</p>
@@ -106,11 +128,46 @@ export default async function ForVendorsPage({
                 <li key={item}>· {item}</li>
               ))}
             </ul>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {tier.id === "basic" ? (
+                <a className="btn btn-ghost" href="#apply">
+                  Apply or inquire
+                </a>
+              ) : null}
+              {tier.id === "preferred" ? (
+                <>
+                  <StripeCheckoutButton link={foundingMonthly} tone="gold">
+                    Enroll founding · $99/mo
+                  </StripeCheckoutButton>
+                  <StripeCheckoutButton link={foundingAnnual} tone="teal">
+                    Enroll annual · $999/yr
+                  </StripeCheckoutButton>
+                  <StripeCheckoutButton link={preferredMonthly} tone="ghost">
+                    Standard · $149/mo
+                  </StripeCheckoutButton>
+                </>
+              ) : null}
+              {tier.id === "anchor" ? (
+                <>
+                  <StripeCheckoutButton link={anchorMonthly} tone="gold">
+                    Founding Anchor · $349/mo
+                  </StripeCheckoutButton>
+                  <StripeCheckoutButton link={anchorStandard} tone="teal">
+                    Standard Anchor · $399/mo
+                  </StripeCheckoutButton>
+                </>
+              ) : null}
+              {tier.id === "newsletter-sponsor" ? (
+                <StripeCheckoutButton link={sponsorMonthly} tone="gold">
+                  Become presenting sponsor · $750/mo
+                </StripeCheckoutButton>
+              ) : null}
+            </div>
           </article>
         ))}
       </section>
 
-      <section className="container-nl pb-20">
+      <section id="apply" className="container-nl pb-20">
         <VendorApplicationForm claimSlug={claim} />
       </section>
     </PublicShell>
