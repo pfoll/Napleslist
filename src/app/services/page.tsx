@@ -15,16 +15,18 @@ export default async function ServicesPage({
 
   return (
     <PublicShell>
-      <section className="container-nl py-12">
-        <p className="eyebrow">Flagship directory</p>
-        <h1 className="mt-3 font-serif text-5xl">Home services, kept short on purpose.</h1>
-        <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
-          Preferred Vendors sit at the top. Basic listings stay public, with a quiet claim link. No lead auctions.
-        </p>
-        <div className="mt-8">
-          <ServicesDirectory vendors={vendors} initialQuery={q ?? ""} />
+      <section className="band-linen border-b border-[var(--border)] py-16">
+        <div className="container-nl">
+          <p className="eyebrow">Flagship directory</p>
+          <h1 className="mt-3 max-w-3xl font-serif text-5xl md:text-6xl">Home services, kept short on purpose.</h1>
+          <p className="mt-4 max-w-2xl text-lg text-[var(--muted)]">
+            Preferred Vendors sit at the top. Basic listings stay public, with a quiet claim link. No lead auctions.
+          </p>
         </div>
-        <div className="mt-12">
+      </section>
+      <section className="container-nl py-12">
+        <ServicesDirectory vendors={vendors} initialQuery={q ?? ""} />
+        <div className="mt-14">
           <PresentingSponsorCard
             kicker="Featured Local Partner"
             title="Need a household name beside this list?"

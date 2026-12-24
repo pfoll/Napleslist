@@ -3,15 +3,30 @@ import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
 import type { Vendor } from "@/lib/types";
 
-export function VendorCard({ vendor }: { vendor: Vendor }) {
+export function VendorCard({
+  vendor,
+  tone = "light",
+}: {
+  vendor: Vendor;
+  tone?: "light" | "dark";
+}) {
   const featured = vendor.listingTier !== "basic";
+  const dark = tone === "dark";
+
   return (
     <article
-      className={`card max-w-full p-6 ${featured ? "border-[#C5A059] shadow-[0_0_0_1px_rgba(197,160,89,0.25)]" : ""}`}
+      className={`relative max-w-full overflow-hidden rounded-[1.35rem] border p-6 ${
+        featured
+          ? "border-[#c5a059]/45 bg-[#fbf9f5] shadow-[0_18px_50px_rgba(11,63,74,0.08)]"
+          : dark
+            ? "border-white/10 bg-white/6 text-[#f7f1e6]"
+            : "border-[var(--border)] bg-[#fbf9f5]"
+      }`}
     >
+      {featured ? <div className="absolute inset-x-0 top-0 h-[3px] bg-[#c5a059]" /> : null}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">{vendor.category}</p>
+          <p className={`eyebrow ${dark && !featured ? "eyebrow-light" : ""}`}>{vendor.category}</p>
           <h3 className="mt-2 font-serif text-3xl">
             <Link href={`/services/${vendor.slug}`} className="no-underline">
               {vendor.displayName}
@@ -19,21 +34,30 @@ export function VendorCard({ vendor }: { vendor: Vendor }) {
           </h3>
         </div>
         {vendor.listingTier === "anchor" ? (
-          <PreferredVendorBadge variant="light" className="h-20 w-20" />
+          <PreferredVendorBadge variant="pill" label="Category Anchor" />
         ) : vendor.preferred ? (
           <PreferredVendorBadge variant="pill" />
         ) : null}
       </div>
-      <p className="mt-3 text-[var(--muted)]">{vendor.blurb}</p>
+      <p className={`mt-3 ${dark && !featured ? "text-[#f7f1e6]/78" : "text-[var(--muted)]"}`}>{vendor.blurb}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {vendor.license ? (
-          <span className="rounded-full bg-[var(--sand)] px-3 py-1 text-sm">License noted</span>
+        {vendor.verifiedLicense || vendor.license ? (
+          <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
+            FL License
+          </span>
         ) : null}
         {vendor.founded ? (
-          <span className="rounded-full bg-[var(--sand)] px-3 py-1 text-sm">{vendor.founded}</span>
+          <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
+            {vendor.founded}
+          </span>
+        ) : null}
+        {vendor.serviceArea ? (
+          <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
+            Service area noted
+          </span>
         ) : null}
       </div>
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         {vendor.phoneHref ? (
           <a className="btn btn-teal" href={vendor.phoneHref}>
             Call {vendor.phone}

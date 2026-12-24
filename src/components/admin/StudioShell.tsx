@@ -23,15 +23,15 @@ export function StudioShell({
   return (
     <div className="studio-shell">
       {preview ? (
-        <div className="border-b border-[#C5A059]/40 bg-[#1a2226] px-4 py-2 text-sm text-[#C5A059]">
+        <div className="border-b border-[#d4af6a]/25 bg-[#0f151a] px-4 py-2 text-sm text-[#d4af6a]">
           Preview mode: ADMIN_ACCESS_KEY is unset, so Studio is open for inspection. Set the env var in production to lock this surface.
         </div>
       ) : null}
-      <header className="border-b border-[#2a353a] px-4 py-4">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <header className="border-b border-white/10 px-4 py-5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="studio-kicker">Naples List Studio</p>
-            <h1 className="font-serif text-2xl">Exception Triage Command Center</h1>
+            <h1 className="mt-1 font-serif text-3xl tracking-tight">Exception Triage Command Center</h1>
           </div>
           <nav className="flex flex-wrap gap-2">
             {tabs.map((tab) => {
@@ -40,13 +40,17 @@ export function StudioShell({
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`rounded-full px-3 py-2 text-sm no-underline ${active ? "bg-[#0E5664] text-white" : "border border-[#2a353a] text-[#d5e0e3]"}`}
+                  className={`rounded-full px-3.5 py-2 text-sm no-underline ${
+                    active
+                      ? "bg-[#0e5664] text-white shadow-[0_0_0_1px_rgba(212,175,106,0.25)]"
+                      : "border border-white/8 text-[#d5e0e3] hover:border-white/16"
+                  }`}
                 >
                   {tab.label}
                 </Link>
               );
             })}
-            <Link href="/" className="rounded-full border border-[#2a353a] px-3 py-2 text-sm no-underline">
+            <Link href="/" className="rounded-full border border-white/8 px-3.5 py-2 text-sm no-underline">
               Public site
             </Link>
           </nav>

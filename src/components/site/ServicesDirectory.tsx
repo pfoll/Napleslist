@@ -87,19 +87,22 @@ export function ServicesDirectory({
       <div className="mt-6 space-y-8">
         {anchors.length ? (
           <section>
-            <h2 className="font-serif text-3xl">Category Anchors</h2>
+            <p className="eyebrow">Pinned first</p>
+            <h2 className="mt-2 font-serif text-3xl">Category Anchors</h2>
             <div className="mt-4 grid gap-5">{anchors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}
         {preferred.length ? (
           <section>
-            <h2 className="font-serif text-3xl">Preferred Vendors</h2>
+            <p className="eyebrow">Capped at three per trade</p>
+            <h2 className="mt-2 font-serif text-3xl">Preferred Vendors</h2>
             <div className="mt-4 grid gap-5">{preferred.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}
         {basic.length ? (
           <section>
-            <h2 className="font-serif text-3xl">The rest of the list</h2>
+            <p className="eyebrow">Public listings</p>
+            <h2 className="mt-2 font-serif text-3xl">The rest of the list</h2>
             <div className="mt-4 grid gap-5">{basic.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}

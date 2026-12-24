@@ -9,18 +9,22 @@ export const metadata = { title: "Wednesday Newsletter" };
 export default function NewsletterArchivePage() {
   return (
     <PublicShell>
+      <section className="band-linen py-16">
+        <div className="container-nl">
+          <p className="eyebrow">The Weekly List</p>
+          <h1 className="mt-3 font-serif text-5xl md:text-6xl">Wednesday archive</h1>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            Recovered issues from the original Naples List build. {missingIssueNote}
+          </p>
+        </div>
+      </section>
       <section className="container-nl py-12">
-        <p className="eyebrow">The Weekly List</p>
-        <h1 className="mt-3 font-serif text-5xl">Wednesday archive</h1>
-        <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
-          Recovered issues from the original Naples List build. {missingIssueNote}
-        </p>
-        <div className="mt-10 grid gap-5">
+        <div className="grid gap-5">
           {newsletterIssues
             .slice()
             .reverse()
             .map((issue) => (
-              <article key={issue.slug} className="card p-6">
+              <article key={issue.slug} className="card p-7">
                 <p className="eyebrow">Issue #{issue.number}</p>
                 <h2 className="mt-2 font-serif text-3xl">{issue.dateLabel}</h2>
                 <p className="mt-3 text-[var(--muted)]">{issue.intro}</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BUCKET_LABELS,
   DEFAULT_WEIGHTS,
@@ -9,6 +9,7 @@ import {
   rankExceptions,
 } from "@/lib/triage-scoring";
 import type {
+  AutonomyReadiness,
   ExceptionItem,
   ExceptionType,
   PriorityBreakdown,
@@ -25,24 +26,33 @@ const TYPE_LABELS: Record<ExceptionType, string> = {
   renewal: "Renewal & Churn Risk",
 };
 
+const RAIL: Record<TriageBucket, string> = {
+  P0: "rail-p0",
+  P1: "rail-p1",
+  P2: "rail-p2",
+  P3: "rail-p3",
+};
+
 type Telemetry = {
   mrr: number;
   goalMonthly: number;
   openExceptions: number;
   autoResolvedPct: number;
   learnedRules: number;
+  preferredCount: number;
+  anchorCount: number;
 };
 
 export function TriageQueue({
   exceptions,
   telemetry,
   initialWeights,
-  ruleReadyByType,
+  autonomyByType,
 }: {
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
   initialWeights: ScoringWeights;
-  ruleReadyByType: Partial<Record<ExceptionType, boolean>>;
+  autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
 }) {
   const [type, setType] = useState<ExceptionType | "all">("all");
   const [bucket, setBucket] = useState<TriageBucket | "all">("all");
@@ -53,6 +63,12 @@ export function TriageQueue({
   const [ruleText, setRuleText] = useState("");
   const [promote, setPromote] = useState(false);
   const [message, setMessage] = useState("");
+
+  const ruleReadyByType = useMemo(() => {
+    return Object.fromEntries(
+      Object.entries(autonomyByType).map(([key, value]) => [key, Boolean(value?.ready)]),
+    ) as Partial<Record<ExceptionType, boolean>>;
+  }, [autonomyByType]);
 
   const open = exceptions.filter((item) => item.status === "open");
   const ranked = useMemo(
@@ -79,6 +95,12 @@ export function TriageQueue({
     });
   }, [ranked]);
 
+  const distribution = useMemo(() => {
+    const counts = { P0: 0, P1: 0, P2: 0, P3: 0 };
+    for (const item of ranked) counts[item.priority.bucket] += 1;
+    return counts;
+  }, [ranked]);
+
   function updateWeight(key: keyof ScoringWeights, value: number) {
     setWeights((current) => normalizeWeights({ ...current, [key]: value }));
   }
@@ -89,7 +111,7 @@ export function TriageQueue({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(weights),
     });
-    setSaveMessage(response.ok ? "Weights saved for Studio and Grok Bot." : "Could not save weights.");
+    setSaveMessage(response.ok ? "Weights saved to agent rules." : "Could not save weights.");
   }
 
   async function decide(decision: TriageDecision) {
@@ -113,13 +135,73 @@ export function TriageQueue({
     }
   }
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      const index = visible.findIndex((item) => item.exception.id === selected?.exception.id);
+      if (event.key === "j" || event.key === "J") {
+        const next = visible[Math.min(visible.length - 1, index + 1)];
+        if (next) setSelectedId(next.exception.id);
+      }
+      if (event.key === "k" || event.key === "K") {
+        const prev = visible[Math.max(0, index - 1)];
+        if (prev) setSelectedId(prev.exception.id);
+      }
+      if (event.key === "a" || event.key === "A") void decide("approve");
+      if (event.key === "d" || event.key === "D") void decide("defer");
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const pacing = Math.min(100, Math.round((telemetry.mrr / telemetry.goalMonthly) * 100));
+  const autonomy = selected ? autonomyByType[selected.exception.type] : undefined;
+
   return (
     <div className="space-y-5">
       <section className="grid gap-3 md:grid-cols-4">
-        <TelemetryCard label="Pacing to $4,000 / 2 weeks" value={`$${telemetry.mrr.toLocaleString()} / $${telemetry.goalMonthly.toLocaleString()}`} />
-        <TelemetryCard label="Open Exceptions" value={String(telemetry.openExceptions)} />
-        <TelemetryCard label="Auto-Resolved by Agent" value={`${telemetry.autoResolvedPct}%`} />
-        <TelemetryCard label="Learned Decision Rules" value={String(telemetry.learnedRules)} />
+        <div className="studio-panel p-4">
+          <p className="studio-kicker">Pacing to $4,000 / 2 weeks</p>
+          <p className="studio-mono mt-2 text-2xl font-semibold">
+            ${telemetry.mrr.toLocaleString()} / ${telemetry.goalMonthly.toLocaleString()}
+          </p>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/40">
+            <div className="flex h-full">
+              <div className="bg-[#d4af6a]" style={{ width: `${Math.min(100, telemetry.anchorCount * 8)}%` }} />
+              <div className="bg-[#2a9d8f]" style={{ width: `${Math.min(100, telemetry.preferredCount * 4)}%` }} />
+              <div className="bg-[#0e5664]" style={{ width: `${pacing}%` }} />
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-[#8aa0a8]">
+            {telemetry.anchorCount} Anchor · {telemetry.preferredCount} Preferred showcase seats
+          </p>
+        </div>
+        <div className="studio-panel p-4">
+          <p className="studio-kicker">Open Exceptions</p>
+          <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.openExceptions}</p>
+          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-black/40">
+            <div className="bg-[#ff5c5c]" style={{ width: `${(distribution.P0 / Math.max(1, ranked.length)) * 100}%` }} />
+            <div className="bg-[#d4af6a]" style={{ width: `${(distribution.P1 / Math.max(1, ranked.length)) * 100}%` }} />
+            <div className="bg-[#2a9d8f]" style={{ width: `${(distribution.P2 / Math.max(1, ranked.length)) * 100}%` }} />
+            <div className="bg-[#64748b]" style={{ width: `${(distribution.P3 / Math.max(1, ranked.length)) * 100}%` }} />
+          </div>
+          <p className="studio-mono mt-2 text-xs text-[#8aa0a8]">
+            P0 {distribution.P0} · P1 {distribution.P1} · P2 {distribution.P2} · P3 {distribution.P3}
+          </p>
+        </div>
+        <div className="studio-panel flex items-center gap-4 p-4">
+          <Ring value={telemetry.autoResolvedPct} />
+          <div>
+            <p className="studio-kicker">Auto-Resolved by Agent</p>
+            <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.autoResolvedPct}%</p>
+          </div>
+        </div>
+        <div className="studio-panel p-4">
+          <p className="studio-kicker">Learned Decision Rules</p>
+          <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.learnedRules}</p>
+          <p className="mt-2 text-xs text-[#8aa0a8]">Standing rules Grok Bot can inherit</p>
+        </div>
       </section>
 
       <section className="studio-panel p-4">
@@ -130,19 +212,19 @@ export function TriageQueue({
         >
           <span>
             <span className="studio-kicker">Tune Scoring Weights</span>
-            <span className="mt-1 block text-sm text-[#9bb0b6]">
+            <span className="mt-1 block text-sm text-[#8aa0a8]">
               Six factors, normalized to 100%. Live re-rank as you move a slider.
             </span>
           </span>
-          <span className="text-sm text-[#C5A059]">{tuneOpen ? "Hide" : "Show"}</span>
+          <span className="text-sm text-[#d4af6a]">{tuneOpen ? "Hide" : "Show"}</span>
         </button>
         {tuneOpen ? (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             {(Object.keys(FACTOR_LABELS) as (keyof ScoringWeights)[]).map((key) => (
               <label key={key} className="text-sm">
                 <span className="flex justify-between">
                   <span>{FACTOR_LABELS[key]}</span>
-                  <span>{weights[key].toFixed(1)}%</span>
+                  <span className="studio-mono text-[#d4af6a]">{weights[key].toFixed(1)}%</span>
                 </span>
                 <input
                   type="range"
@@ -157,16 +239,16 @@ export function TriageQueue({
             ))}
             <div className="flex flex-wrap gap-2 md:col-span-2">
               <button className="btn btn-teal" type="button" onClick={saveWeights}>
-                Save weights
+                Save Weights to Agent Rules
               </button>
               <button
                 className="btn btn-ghost"
                 type="button"
                 onClick={() => setWeights({ ...DEFAULT_WEIGHTS })}
               >
-                Reset defaults
+                Reset to Defaults
               </button>
-              {saveMessage ? <p className="self-center text-sm text-[#C5A059]">{saveMessage}</p> : null}
+              {saveMessage ? <p className="self-center text-sm text-[#d4af6a]">{saveMessage}</p> : null}
             </div>
           </div>
         ) : null}
@@ -178,7 +260,7 @@ export function TriageQueue({
             key={item}
             type="button"
             onClick={() => setBucket(item)}
-            className={`rounded-full px-3 py-1 text-sm ${bucket === item ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
+            className={`rounded-full px-3 py-1 text-sm ${bucket === item ? "bg-[#0e5664]" : "border border-white/10"}`}
           >
             {item === "all" ? "All buckets" : BUCKET_LABELS[item]}
           </button>
@@ -191,7 +273,7 @@ export function TriageQueue({
           <button
             type="button"
             onClick={() => setType("all")}
-            className={`mt-3 w-full rounded-lg px-3 py-2 text-left text-sm ${type === "all" ? "bg-[#0E5664]" : "bg-transparent"}`}
+            className={`mt-3 w-full rounded-xl px-3 py-2 text-left text-sm ${type === "all" ? "bg-[#0e5664]" : "bg-transparent"}`}
           >
             All open · {open.length}
           </button>
@@ -200,10 +282,10 @@ export function TriageQueue({
               key={batch.key}
               type="button"
               onClick={() => setType(batch.key)}
-              className={`mt-2 w-full rounded-lg px-3 py-2 text-left text-sm ${type === batch.key ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
+              className={`mt-2 w-full rounded-xl px-3 py-2 text-left text-sm ${type === batch.key ? "bg-[#0e5664]" : "border border-white/10"}`}
             >
               <div>{batch.label}</div>
-              <div className="text-xs text-[#9bb0b6]">
+              <div className="studio-mono text-xs text-[#8aa0a8]">
                 {batch.count} open · ${batch.impact} impact
               </div>
             </button>
@@ -212,25 +294,36 @@ export function TriageQueue({
 
         <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
           <div className="space-y-3">
-            {visible.map(({ exception, priority }) => (
-              <button
-                key={exception.id}
-                type="button"
-                onClick={() => setSelectedId(exception.id)}
-                className={`studio-panel w-full p-4 text-left ${selected?.exception.id === exception.id ? "border-[#C5A059]" : ""}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <p className="studio-kicker">{TYPE_LABELS[exception.type]}</p>
-                  <BucketPill bucket={priority.bucket} score={priority.score} />
-                </div>
-                <h2 className="mt-1 text-lg font-semibold">{exception.title}</h2>
-                <p className="mt-2 text-sm text-[#9bb0b6]">
-                  {exception.entityLabel} · {priority.reasonCode}
-                </p>
-              </button>
-            ))}
+            {visible.map(({ exception, priority }) => {
+              const active = selected?.exception.id === exception.id;
+              return (
+                <button
+                  key={exception.id}
+                  type="button"
+                  onClick={() => setSelectedId(exception.id)}
+                  className={`studio-panel w-full p-4 text-left ${RAIL[priority.bucket]} ${active ? "selected-glow" : "hover:border-white/14"}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="studio-kicker">{TYPE_LABELS[exception.type]}</p>
+                    <BucketPill bucket={priority.bucket} score={priority.score} />
+                  </div>
+                  <h2 className="mt-1 text-lg font-semibold">{exception.title}</h2>
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                    <span className="rounded-full border border-white/10 px-2 py-1 text-[#d4af6a]">
+                      {priority.reasonCode}
+                    </span>
+                    {exception.revenueImpact ? (
+                      <span className="studio-mono rounded-full border border-white/10 px-2 py-1">
+                        ${exception.revenueImpact}
+                      </span>
+                    ) : null}
+                    <span className="text-[#8aa0a8]">{exception.entityLabel}</span>
+                  </div>
+                </button>
+              );
+            })}
             {visible.length === 0 ? (
-              <div className="studio-panel p-6 text-[#9bb0b6]">No open exceptions in this batch.</div>
+              <div className="studio-panel p-6 text-[#8aa0a8]">No open exceptions in this batch.</div>
             ) : null}
           </div>
 
@@ -243,15 +336,24 @@ export function TriageQueue({
                 </div>
                 <BucketPill bucket={selected.priority.bucket} score={selected.priority.score} />
               </div>
-              <p className="mt-3 text-sm text-[#C5A059]">{selected.priority.reasonCode}</p>
+              <p className="mt-3 text-sm text-[#d4af6a]">{selected.priority.reasonCode}</p>
               <ScoreWaterfall priority={selected.priority} />
-              <p className="mt-4 text-sm text-[#C5A059]">Why it surfaced</p>
+              {autonomy ? (
+                <div className="mt-4 flex items-center gap-4 rounded-xl border border-white/10 p-3">
+                  <Ring value={Math.round((autonomy.consistentDecisions / autonomy.threshold) * 100)} />
+                  <div>
+                    <p className="studio-kicker">Autonomy readiness</p>
+                    <p className="mt-1 text-sm">{autonomy.label}</p>
+                  </div>
+                </div>
+              ) : null}
+              <p className="mt-4 text-sm text-[#d4af6a]">Why it surfaced</p>
               <p className="mt-1">{selected.exception.why}</p>
-              <p className="mt-4 text-sm text-[#9bb0b6]">
+              <p className="mt-4 text-sm text-[#8aa0a8]">
                 Confidence {(selected.exception.confidence * 100).toFixed(0)}% · {selected.exception.impact}
               </p>
               <div className="mt-4">
-                <p className="text-sm text-[#C5A059]">Evidence</p>
+                <p className="text-sm text-[#d4af6a]">Evidence</p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {selected.exception.evidence.map((link) => (
                     <li key={link.href}>
@@ -262,14 +364,14 @@ export function TriageQueue({
                   ))}
                 </ul>
               </div>
-              <p className="mt-4 text-sm text-[#C5A059]">Recommended action</p>
+              <p className="mt-4 text-sm text-[#d4af6a]">Recommended action</p>
               <p className="mt-1">{selected.exception.recommendation}</p>
               <label className="mt-5 block text-sm">
                 Decision note
                 <textarea
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
-                  className="mt-2 min-h-20 w-full rounded-lg border border-[#2a353a] bg-[#12181b] p-3 text-white"
+                  className="mt-2 min-h-20 w-full rounded-xl border border-white/10 bg-[#090d10] p-3 text-white"
                 />
               </label>
               <label className="mt-3 flex items-center gap-2 text-sm">
@@ -281,7 +383,7 @@ export function TriageQueue({
                   value={ruleText}
                   onChange={(event) => setRuleText(event.target.value)}
                   placeholder="Always hold Preferred eligibility if public rating < 4.0"
-                  className="mt-2 min-h-12 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
+                  className="mt-2 min-h-12 w-full rounded-xl border border-white/10 bg-[#090d10] px-3 text-white"
                 />
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
@@ -290,7 +392,10 @@ export function TriageQueue({
                 <button className="btn btn-ghost" type="button" onClick={() => decide("defer")}>Defer</button>
                 <button className="btn btn-coral" type="button" onClick={() => decide("reject")}>Reject</button>
               </div>
-              {message ? <p className="mt-3 text-sm text-[#C5A059]">{message}</p> : null}
+              <p className="studio-mono mt-4 text-xs text-[#8aa0a8]">
+                J / K move · A approve · D defer
+              </p>
+              {message ? <p className="mt-3 text-sm text-[#d4af6a]">{message}</p> : null}
             </article>
           ) : null}
         </div>
@@ -301,32 +406,35 @@ export function TriageQueue({
 
 function ScoreWaterfall({ priority }: { priority: PriorityBreakdown }) {
   return (
-    <div className="mt-4 rounded-lg border border-[#2a353a] p-3">
+    <div className="mt-4 rounded-xl border border-white/10 p-4">
       <p className="studio-kicker">Score breakdown</p>
-      <div className="mt-3 space-y-2">
+      <div className="mt-3 space-y-3">
         {priority.factors.map((factor) => (
           <div key={factor.key}>
-            <div className="flex justify-between text-xs text-[#9bb0b6]">
+            <div className="flex justify-between text-xs text-[#8aa0a8]">
               <span>{factor.label}</span>
-              <span>
+              <span className="studio-mono">
                 {factor.raw} × {factor.weight}% = {factor.points}
               </span>
             </div>
-            <div className="mt-1 h-2 rounded-full bg-[#12181b]">
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/40">
               <div
-                className="h-2 rounded-full bg-[#0E5664]"
-                style={{ width: `${Math.min(100, factor.points * 3.2)}%` }}
+                className="h-2 rounded-full bg-gradient-to-r from-[#0e5664] to-[#d4af6a] transition-all duration-300"
+                style={{ width: `${Math.min(100, factor.raw)}%` }}
               />
             </div>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-sm text-[#9bb0b6]">
+      <p className="studio-mono mt-3 text-sm text-[#8aa0a8]">
         Weighted {priority.weightedScore} × {priority.multiplier} = {priority.multipliedScore}
-        {priority.floorApplied != null ? ` · floor ${priority.floorApplied}` : ""}
       </p>
-      {priority.floorReason ? <p className="mt-1 text-sm text-[#C5A059]">{priority.floorReason}</p> : null}
-      <p className="mt-2 text-lg font-semibold">Priority Score {priority.score}</p>
+      {priority.floorReason ? (
+        <p className="mt-2 inline-flex rounded-full border border-[#d4af6a]/40 px-3 py-1 text-sm text-[#d4af6a]">
+          {priority.floorReason}
+        </p>
+      ) : null}
+      <p className="studio-mono mt-3 text-xl font-semibold">Priority Score {priority.score.toFixed(1)}</p>
     </div>
   );
 }
@@ -334,24 +442,31 @@ function ScoreWaterfall({ priority }: { priority: PriorityBreakdown }) {
 function BucketPill({ bucket, score }: { bucket: TriageBucket; score: number }) {
   const color =
     bucket === "P0"
-      ? "bg-[#FF6B6B] text-white"
+      ? "bg-[#ff5c5c] text-white"
       : bucket === "P1"
-        ? "bg-[#C5A059] text-[#1F2A2E]"
+        ? "bg-[#d4af6a] text-[#1f2a2e]"
         : bucket === "P2"
-          ? "bg-[#0E5664] text-white"
-          : "bg-[#2a353a] text-[#d5e0e3]";
+          ? "bg-[#2a9d8f] text-white"
+          : "bg-[#64748b] text-white";
   return (
-    <span className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${color}`}>
-      {bucket} · {score}
+    <span className={`studio-mono whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${color}`}>
+      {bucket} · {score.toFixed(1)}
     </span>
   );
 }
 
-function TelemetryCard({ label, value }: { label: string; value: string }) {
+function Ring({ value }: { value: number }) {
+  const clamped = Math.max(0, Math.min(100, value));
   return (
-    <div className="studio-panel p-4">
-      <p className="studio-kicker">{label}</p>
-      <p className="mt-2 text-2xl font-semibold">{value}</p>
+    <div
+      className="grid h-14 w-14 place-items-center rounded-full"
+      style={{
+        background: `conic-gradient(#d4af6a ${clamped}%, rgba(255,255,255,0.08) 0)`,
+      }}
+    >
+      <div className="grid h-10 w-10 place-items-center rounded-full bg-[#0f151a] text-[11px] studio-mono">
+        {clamped}
+      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export default function RevenuePage() {
       <section className="grid gap-3 md:grid-cols-4">
         <div className="studio-panel p-4">
           <p className="studio-kicker">Current MRR</p>
-          <p className="mt-2 text-3xl">${summary.mrr.toLocaleString()}</p>
+          <p className="studio-mono mt-2 text-3xl">${summary.mrr.toLocaleString()}</p>
         </div>
         <div className="studio-panel p-4">
           <p className="studio-kicker">Goal</p>
@@ -65,7 +65,7 @@ export default function RevenuePage() {
         <h2 className="font-serif text-2xl">Seat scarcity</h2>
         <div className="mt-4 grid gap-2 md:grid-cols-2">
           {seats.map((row) => (
-            <div key={row.category} className="rounded-lg border border-[#2a353a] px-3 py-2 text-sm">
+            <div key={row.category} className="rounded-lg border border-white/10 px-3 py-2 text-sm">
               {row.label}
             </div>
           ))}

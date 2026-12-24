@@ -26,21 +26,23 @@ export default function AdminHomePage() {
   const autoResolvedPct = decisions.length
     ? Math.round((autoResolved / decisions.length) * 100)
     : 0;
-  const ruleReadyByType = Object.fromEntries(
-    TYPES.map((type) => [type, autonomyFor(type).ready]),
-  ) as Partial<Record<ExceptionType, boolean>>;
+  const autonomyByType = Object.fromEntries(
+    TYPES.map((type) => [type, autonomyFor(type)]),
+  );
 
   return (
     <TriageQueue
       exceptions={exceptions}
       initialWeights={getWeights()}
-      ruleReadyByType={ruleReadyByType}
+      autonomyByType={autonomyByType}
       telemetry={{
         mrr: summary.mrr,
         goalMonthly: REVENUE_GOAL.monthly,
         openExceptions: summary.openExceptions,
         autoResolvedPct,
         learnedRules: listRules().length,
+        preferredCount: summary.preferredCount,
+        anchorCount: summary.anchorCount,
       }}
     />
   );
