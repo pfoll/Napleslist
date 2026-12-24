@@ -20,8 +20,8 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[#fbf9f5]/92 backdrop-blur-md">
-      <div className="container-nl flex items-center justify-between gap-4 py-2.5">
-        <BrandLogo />
+      <div className="container-nl flex items-center justify-between gap-4 py-2 md:py-2.5">
+        <BrandLogo className="h-[7.5rem] w-[7.5rem] md:h-32 md:w-32" />
         <div className="md:hidden">
           <button
             className="btn btn-ghost"

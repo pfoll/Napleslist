@@ -20,7 +20,7 @@ const pills = [
 
 export default function HomePage() {
   const vendors = listVendors();
-  const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic").slice(0, 3);
+  const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const issue = latestIssue();
 
   return (

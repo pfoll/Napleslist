@@ -21,9 +21,9 @@ export function BrandLogo({
     <Image
       src={src}
       alt="Naples List"
-      width={220}
-      height={220}
-      className={`h-[5.25rem] w-[5.25rem] object-contain ${variant === "light" ? "mix-blend-multiply" : ""} ${className}`}
+      width={256}
+      height={256}
+      className={`object-contain ${variant === "light" ? "mix-blend-multiply" : ""} ${className || "h-[5.25rem] w-[5.25rem]"}`}
       priority
     />
   );
