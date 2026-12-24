@@ -39,7 +39,7 @@ const vendorSchema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ vendors: listVendors() });
+  return NextResponse.json({ vendors: await listVendors() });
 }
 
 export async function POST(request: Request) {
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     mrr: data.mrr ?? 0,
     verifiedLicense: data.verifiedLicense ?? false,
   };
-  return NextResponse.json({ vendor: upsertVendor(vendor) });
+  return NextResponse.json({ vendor: await upsertVendor(vendor) });
 }
 
 export async function PATCH(request: Request) {
@@ -90,7 +90,7 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid patch" }, { status: 400 });
   }
-  const vendor = updateVendor(parsed.data.id, parsed.data.patch as Partial<Vendor>);
+  const vendor = await updateVendor(parsed.data.id, parsed.data.patch as Partial<Vendor>);
   if (!vendor) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ vendor });
 }

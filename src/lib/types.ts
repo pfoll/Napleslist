@@ -142,6 +142,8 @@ export type ExceptionScoringInput = {
   listingTier: ListingTier;
 };
 
+export type AgentStatus = "idle" | "dispatched" | "working" | "completed" | "failed";
+
 export type ExceptionItem = {
   id: string;
   type: ExceptionType;
@@ -157,6 +159,9 @@ export type ExceptionItem = {
   status: ExceptionStatus;
   reasonCode: ReasonCode;
   scoring: ExceptionScoringInput;
+  agentStatus?: AgentStatus;
+  agentDispatchedAt?: string;
+  agentSummary?: string;
 };
 
 export type ScoringWeights = {
@@ -201,6 +206,9 @@ export type DecisionRecord = {
   reason: string;
   promotedToRule: boolean;
   ruleText?: string;
+  agentStatus?: AgentStatus;
+  agentDispatchedAt?: string;
+  agentSummary?: string;
 };
 
 export type StandingRule = {
@@ -227,4 +235,88 @@ export type AutonomyReadiness = {
   threshold: number;
   ready: boolean;
   label: string;
+};
+
+export type InteractionChannel =
+  | "phone_call"
+  | "email"
+  | "sms"
+  | "in_person"
+  | "voicemail";
+
+export type InteractionDirection = "outbound" | "inbound";
+
+export type InteractionOutcome =
+  | "interested"
+  | "booked_followup"
+  | "closed_won"
+  | "price_objection"
+  | "no_answer"
+  | "not_interested";
+
+export type Interaction = {
+  id: string;
+  vendorId: string;
+  vendorName: string;
+  category: string;
+  channel: InteractionChannel;
+  direction: InteractionDirection;
+  outcome: InteractionOutcome;
+  summary: string;
+  lessonLearned: string;
+  nextStepDate: string | null;
+  createdAt: string;
+};
+
+export type IdeaStatus = "captured" | "exploring" | "active" | "parked";
+
+export type Idea = {
+  id: string;
+  title: string;
+  category: string;
+  notes: string;
+  status: IdeaStatus;
+  createdAt: string;
+};
+
+export type ConversionBucket = {
+  key: string;
+  total: number;
+  positive: number;
+  rate: number;
+};
+
+export type ConversionSignals = {
+  byChannel: ConversionBucket[];
+  byCategory: ConversionBucket[];
+  recentLessons: string[];
+  interactionCount: number;
+};
+
+export type GrokEventType =
+  | "exception_approved"
+  | "exception_rejected"
+  | "rule_saved"
+  | "weights_updated"
+  | "interaction_logged"
+  | "ping";
+
+export type GrokWebhookPayload = {
+  eventType: GrokEventType;
+  exceptionId: string | null;
+  vendorId: string | null;
+  vendorName: string | null;
+  category: string | null;
+  reasonCode: string | null;
+  actionTaken: string | null;
+  note: string | null;
+  recommendedAction: string | null;
+  ruleText: string | null;
+  timestamp: string;
+};
+
+export type StorageStatus = {
+  mode: "persistent" | "memory";
+  label: string;
+  path: string;
 };

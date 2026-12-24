@@ -1,18 +1,29 @@
+import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
+import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
+  AgentStatus,
   Application,
+  ConversionBucket,
+  ConversionSignals,
   DecisionRecord,
   ExceptionItem,
   ExceptionType,
+  Idea,
+  Interaction,
   ScoringWeights,
   StandingRule,
+  StorageStatus,
   Subscriber,
   TriageDecision,
   Vendor,
   VendorMetrics,
 } from "@/lib/types";
+
+const BLOB_PATH = "ops/napleslist-state.json";
+const POSITIVE_OUTCOMES = new Set(["interested", "booked_followup", "closed_won"]);
 
 type StoreShape = {
   vendors: Vendor[];
@@ -23,127 +34,254 @@ type StoreShape = {
   rules: StandingRule[];
   metrics: VendorMetrics[];
   weights: ScoringWeights;
+  interactions: Interaction[];
+  ideas: Idea[];
 };
 
 const globalStore = globalThis as typeof globalThis & {
   __naplesListStore?: StoreShape;
+  __naplesListHydrate?: Promise<StoreShape>;
 };
+
+function blobEnabled(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+export function storageStatus(): StorageStatus {
+  if (blobEnabled()) {
+    return {
+      mode: "persistent",
+      label: "Persistent (Vercel Blob)",
+      path: BLOB_PATH,
+    };
+  }
+  return {
+    mode: "memory",
+    label: "Local Memory",
+    path: BLOB_PATH,
+  };
+}
 
 function createStore(): StoreShape {
   return {
     vendors: structuredClone(seedVendors),
     applications: [],
     subscribers: [],
-    exceptions: structuredClone(seedExceptions),
+    exceptions: structuredClone(seedExceptions).map(normalizeException),
     decisions: [],
     rules: [],
     metrics: structuredClone(seedMetrics),
     weights: { ...DEFAULT_WEIGHTS },
+    interactions: [],
+    ideas: structuredClone(seedIdeas),
   };
 }
 
-function store(): StoreShape {
+function normalizeException(exception: ExceptionItem): ExceptionItem {
+  return {
+    ...exception,
+    agentStatus: exception.agentStatus ?? "idle",
+  };
+}
+
+function mergeSeedRecords<T>(current: T[], seed: T[], key: (item: T) => string): T[] {
+  const seen = new Set(current.map(key));
+  const missing = seed.filter((item) => !seen.has(key(item)));
+  return missing.length ? [...current, ...structuredClone(missing)] : current;
+}
+
+function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
+  const seeded = createStore();
+  if (!raw || !Array.isArray(raw.vendors)) return seeded;
+  return {
+    vendors: mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id),
+    applications: Array.isArray(raw.applications) ? raw.applications : [],
+    subscribers: Array.isArray(raw.subscribers) ? raw.subscribers : [],
+    exceptions: mergeSeedRecords(
+      (raw.exceptions ?? []).map(normalizeException),
+      seedExceptions.map(normalizeException),
+      (item) => item.id,
+    ),
+    decisions: Array.isArray(raw.decisions) ? raw.decisions : [],
+    rules: Array.isArray(raw.rules) ? raw.rules : [],
+    metrics: mergeSeedRecords(raw.metrics ?? [], seedMetrics, (item) => item.vendorId),
+    weights: raw.weights ? normalizeWeights(raw.weights) : { ...DEFAULT_WEIGHTS },
+    interactions: Array.isArray(raw.interactions) ? raw.interactions : [],
+    ideas: mergeSeedRecords(raw.ideas ?? [], seedIdeas, (item) => item.id),
+  };
+}
+
+async function readBlobState(): Promise<StoreShape | null> {
+  const result = await get(BLOB_PATH, {
+    access: "private",
+    useCache: false,
+  });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    return null;
+  }
+  const text = await new Response(result.stream).text();
+  if (!text.trim()) return null;
+  return hydrateShape(JSON.parse(text) as Partial<StoreShape>);
+}
+
+async function writeBlobState(state: StoreShape): Promise<void> {
+  await put(BLOB_PATH, JSON.stringify(state), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+    cacheControlMaxAge: 60,
+  });
+}
+
+function memoryStore(): StoreShape {
   if (!globalStore.__naplesListStore) {
     globalStore.__naplesListStore = createStore();
   }
   if (!globalStore.__naplesListStore.weights) {
     globalStore.__naplesListStore.weights = { ...DEFAULT_WEIGHTS };
   }
+  if (!globalStore.__naplesListStore.interactions) {
+    globalStore.__naplesListStore.interactions = [];
+  }
+  if (!globalStore.__naplesListStore.ideas) {
+    globalStore.__naplesListStore.ideas = structuredClone(seedIdeas);
+  }
   return globalStore.__naplesListStore;
 }
 
-export function listVendors(): Vendor[] {
-  return store().vendors;
-}
-
-export function getVendorBySlug(slug: string): Vendor | undefined {
-  return store().vendors.find((vendor) => vendor.slug === slug);
-}
-
-export function getVendorById(id: string): Vendor | undefined {
-  return store().vendors.find((vendor) => vendor.id === id);
-}
-
-export function upsertVendor(vendor: Vendor): Vendor {
-  const vendors = store().vendors;
-  const index = vendors.findIndex((item) => item.id === vendor.id);
-  if (index >= 0) {
-    vendors[index] = vendor;
-  } else {
-    vendors.push(vendor);
+async function hydrateFromBlob(): Promise<StoreShape> {
+  try {
+    const remote = await readBlobState();
+    if (remote) {
+      globalStore.__naplesListStore = remote;
+      return remote;
+    }
+    const seeded = createStore();
+    globalStore.__naplesListStore = seeded;
+    await writeBlobState(seeded);
+    return seeded;
+  } catch {
+    return memoryStore();
   }
+}
+
+async function ready(): Promise<StoreShape> {
+  if (!blobEnabled()) {
+    return memoryStore();
+  }
+  if (!globalStore.__naplesListHydrate) {
+    globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
+      globalStore.__naplesListHydrate = undefined;
+    });
+  }
+  return globalStore.__naplesListHydrate;
+}
+
+async function persist(state: StoreShape): Promise<void> {
+  globalStore.__naplesListStore = state;
+  if (!blobEnabled()) return;
+  await writeBlobState(state);
+}
+
+export async function listVendors(): Promise<Vendor[]> {
+  return (await ready()).vendors;
+}
+
+export async function getVendorBySlug(slug: string): Promise<Vendor | undefined> {
+  return (await ready()).vendors.find((vendor) => vendor.slug === slug);
+}
+
+export async function getVendorById(id: string): Promise<Vendor | undefined> {
+  return (await ready()).vendors.find((vendor) => vendor.id === id);
+}
+
+export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
+  const state = await ready();
+  const index = state.vendors.findIndex((item) => item.id === vendor.id);
+  if (index >= 0) {
+    state.vendors[index] = vendor;
+  } else {
+    state.vendors.push(vendor);
+  }
+  await persist(state);
   return vendor;
 }
 
-export function updateVendor(
+export async function updateVendor(
   id: string,
   patch: Partial<Vendor>,
-): Vendor | undefined {
-  const vendor = getVendorById(id);
+): Promise<Vendor | undefined> {
+  const vendor = await getVendorById(id);
   if (!vendor) return undefined;
   const next = { ...vendor, ...patch, id: vendor.id, slug: vendor.slug };
   return upsertVendor(next);
 }
 
-export function addApplication(application: Application): Application {
-  store().applications.unshift(application);
+export async function addApplication(application: Application): Promise<Application> {
+  const state = await ready();
+  state.applications.unshift(application);
+  await persist(state);
   return application;
 }
 
-export function listApplications(): Application[] {
-  return store().applications;
+export async function listApplications(): Promise<Application[]> {
+  return (await ready()).applications;
 }
 
-export function addSubscriber(subscriber: Subscriber): Subscriber {
-  const existing = store().subscribers.find(
-    (item) => item.email === subscriber.email,
-  );
+export async function addSubscriber(subscriber: Subscriber): Promise<Subscriber> {
+  const state = await ready();
+  const existing = state.subscribers.find((item) => item.email === subscriber.email);
   if (existing) return existing;
-  store().subscribers.unshift(subscriber);
+  state.subscribers.unshift(subscriber);
+  await persist(state);
   return subscriber;
 }
 
-export function listSubscribers(): Subscriber[] {
-  return store().subscribers;
+export async function listSubscribers(): Promise<Subscriber[]> {
+  return (await ready()).subscribers;
 }
 
-export function listExceptions(): ExceptionItem[] {
-  return store().exceptions;
+export async function listExceptions(): Promise<ExceptionItem[]> {
+  return (await ready()).exceptions;
 }
 
-export function getException(id: string): ExceptionItem | undefined {
-  return store().exceptions.find((item) => item.id === id);
+export async function getException(id: string): Promise<ExceptionItem | undefined> {
+  return (await ready()).exceptions.find((item) => item.id === id);
 }
 
-export function listDecisions(): DecisionRecord[] {
-  return store().decisions;
+export async function listDecisions(): Promise<DecisionRecord[]> {
+  return (await ready()).decisions;
 }
 
-export function listRules(): StandingRule[] {
-  return store().rules;
+export async function listRules(): Promise<StandingRule[]> {
+  return (await ready()).rules;
 }
 
-export function listMetrics(): VendorMetrics[] {
-  return store().metrics;
+export async function listMetrics(): Promise<VendorMetrics[]> {
+  return (await ready()).metrics;
 }
 
-export function getWeights(): ScoringWeights {
-  return store().weights;
+export async function getWeights(): Promise<ScoringWeights> {
+  return (await ready()).weights;
 }
 
-export function saveWeights(weights: ScoringWeights): ScoringWeights {
-  store().weights = normalizeWeights(weights);
-  return store().weights;
+export async function saveWeights(weights: ScoringWeights): Promise<ScoringWeights> {
+  const state = await ready();
+  state.weights = normalizeWeights(weights);
+  await persist(state);
+  return state.weights;
 }
 
-export function recordDecision(input: {
+export async function recordDecision(input: {
   exceptionId: string;
   patrickDecision: TriageDecision;
   reason: string;
   promotedToRule: boolean;
   ruleText?: string;
-}): { decision: DecisionRecord; exception: ExceptionItem; rule?: StandingRule } {
-  const exception = getException(input.exceptionId);
+}): Promise<{ decision: DecisionRecord; exception: ExceptionItem; rule?: StandingRule }> {
+  const state = await ready();
+  const exception = state.exceptions.find((item) => item.id === input.exceptionId);
   if (!exception) {
     throw new Error("Exception not found");
   }
@@ -168,8 +306,9 @@ export function recordDecision(input: {
     reason: input.reason,
     promotedToRule: input.promotedToRule,
     ruleText: input.ruleText,
+    agentStatus: "idle",
   };
-  store().decisions.unshift(decision);
+  state.decisions.unshift(decision);
 
   let rule: StandingRule | undefined;
   if (input.promotedToRule && input.ruleText) {
@@ -179,36 +318,162 @@ export function recordDecision(input: {
       rule: input.ruleText,
       createdAt: decision.timestamp,
       sourceDecisionId: decision.id,
-      consistentDecisions: countConsistentDecisions(exception.type),
+      consistentDecisions: countConsistentDecisions(state, exception.type),
     };
-    store().rules.unshift(rule);
+    state.rules.unshift(rule);
   }
 
+  await persist(state);
   return { decision, exception, rule };
 }
 
-export function addRule(rule: StandingRule): StandingRule {
-  store().rules.unshift(rule);
+export async function addRule(rule: StandingRule): Promise<StandingRule> {
+  const state = await ready();
+  state.rules.unshift(rule);
+  await persist(state);
   return rule;
 }
 
-function countConsistentDecisions(type: ExceptionType): number {
-  const decisions = store().decisions.filter((item) => item.exceptionType === type);
+export async function updateAgentStatus(input: {
+  exceptionId?: string;
+  decisionId?: string;
+  agentStatus: AgentStatus;
+  agentSummary?: string;
+  agentDispatchedAt?: string;
+}): Promise<{ exception?: ExceptionItem; decision?: DecisionRecord }> {
+  const state = await ready();
+  const dispatchedAt = input.agentDispatchedAt ?? new Date().toISOString();
+  let exception: ExceptionItem | undefined;
+  let decision: DecisionRecord | undefined;
+
+  if (input.exceptionId) {
+    exception = state.exceptions.find((item) => item.id === input.exceptionId);
+    if (exception) {
+      exception.agentStatus = input.agentStatus;
+      exception.agentSummary = input.agentSummary ?? exception.agentSummary;
+      if (input.agentStatus === "dispatched" || input.agentStatus === "working") {
+        exception.agentDispatchedAt = exception.agentDispatchedAt ?? dispatchedAt;
+      }
+    }
+    decision =
+      state.decisions.find((item) => item.exceptionId === input.exceptionId) ??
+      undefined;
+  }
+
+  if (input.decisionId) {
+    decision = state.decisions.find((item) => item.id === input.decisionId) ?? decision;
+  }
+
+  if (decision) {
+    decision.agentStatus = input.agentStatus;
+    decision.agentSummary = input.agentSummary ?? decision.agentSummary;
+    if (input.agentStatus === "dispatched" || input.agentStatus === "working") {
+      decision.agentDispatchedAt = decision.agentDispatchedAt ?? dispatchedAt;
+    }
+    if (!exception) {
+      exception = state.exceptions.find((item) => item.id === decision?.exceptionId);
+      if (exception) {
+        exception.agentStatus = input.agentStatus;
+        exception.agentSummary = input.agentSummary ?? exception.agentSummary;
+        exception.agentDispatchedAt =
+          exception.agentDispatchedAt ?? decision.agentDispatchedAt;
+      }
+    }
+  }
+
+  await persist(state);
+  return { exception, decision };
+}
+
+export async function listInteractions(): Promise<Interaction[]> {
+  return (await ready()).interactions;
+}
+
+export async function addInteraction(interaction: Interaction): Promise<Interaction> {
+  const state = await ready();
+  state.interactions.unshift(interaction);
+  await persist(state);
+  return interaction;
+}
+
+export async function listIdeas(): Promise<Idea[]> {
+  return (await ready()).ideas;
+}
+
+export async function addIdea(idea: Idea): Promise<Idea> {
+  const state = await ready();
+  state.ideas.unshift(idea);
+  await persist(state);
+  return idea;
+}
+
+export async function updateIdea(
+  id: string,
+  patch: Partial<Pick<Idea, "title" | "category" | "notes" | "status">>,
+): Promise<Idea | undefined> {
+  const state = await ready();
+  const idea = state.ideas.find((item) => item.id === id);
+  if (!idea) return undefined;
+  Object.assign(idea, patch);
+  await persist(state);
+  return idea;
+}
+
+function bucketize(
+  items: Interaction[],
+  keyFor: (item: Interaction) => string,
+): ConversionBucket[] {
+  const groups = new Map<string, Interaction[]>();
+  for (const item of items) {
+    const key = keyFor(item);
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  return [...groups.entries()]
+    .map(([key, group]) => {
+      const positive = group.filter((item) => POSITIVE_OUTCOMES.has(item.outcome)).length;
+      return {
+        key,
+        total: group.length,
+        positive,
+        rate: group.length ? Math.round((positive / group.length) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.key.localeCompare(b.key));
+}
+
+export async function conversionSignals(): Promise<ConversionSignals> {
+  const interactions = await listInteractions();
+  return {
+    byChannel: bucketize(interactions, (item) => item.channel),
+    byCategory: bucketize(interactions, (item) => item.category || "Uncategorized"),
+    recentLessons: interactions
+      .map((item) => item.lessonLearned.trim())
+      .filter(Boolean)
+      .slice(0, 6),
+    interactionCount: interactions.length,
+  };
+}
+
+function countConsistentDecisions(state: StoreShape, type: ExceptionType): number {
+  const decisions = state.decisions.filter((item) => item.exceptionType === type);
   if (decisions.length === 0) return 0;
   const latest = decisions[0]?.patrickDecision;
   return decisions.filter((item) => item.patrickDecision === latest).length;
 }
 
-export function autonomyFor(type: ExceptionType) {
-  const consistentDecisions = countConsistentDecisions(type);
+export async function autonomyFor(type: ExceptionType) {
+  const state = await ready();
+  const consistentDecisions = countConsistentDecisions(state, type);
   const threshold = 5;
-  const ready = consistentDecisions >= threshold;
+  const readyForAgent = consistentDecisions >= threshold;
   return {
     exceptionType: type,
     consistentDecisions,
     threshold,
-    ready,
-    label: ready
+    ready: readyForAgent,
+    label: readyForAgent
       ? "Ready for Agent Auto-Run"
       : consistentDecisions === 0
         ? "Human-in-the-Loop"
@@ -216,8 +481,8 @@ export function autonomyFor(type: ExceptionType) {
   };
 }
 
-export function revenueSummary() {
-  const vendors = listVendors();
+export async function revenueSummary() {
+  const vendors = await listVendors();
   const paying = vendors.filter((vendor) => vendor.mrr > 0);
   const mrr = paying.reduce((sum, vendor) => sum + vendor.mrr, 0);
   return {
@@ -227,10 +492,13 @@ export function revenueSummary() {
     preferredCount: vendors.filter((vendor) => vendor.listingTier === "preferred")
       .length,
     anchorCount: vendors.filter((vendor) => vendor.listingTier === "anchor").length,
-    applicationCount: listApplications().length,
-    subscriberCount: listSubscribers().length,
-    openExceptions: listExceptions().filter((item) => item.status === "open").length,
-    decisionCount: listDecisions().length,
-    ruleCount: listRules().length,
+    applicationCount: (await listApplications()).length,
+    subscriberCount: (await listSubscribers()).length,
+    openExceptions: (await listExceptions()).filter((item) => item.status === "open")
+      .length,
+    decisionCount: (await listDecisions()).length,
+    ruleCount: (await listRules()).length,
+    interactionCount: (await listInteractions()).length,
+    ideaCount: (await listIdeas()).length,
   };
 }

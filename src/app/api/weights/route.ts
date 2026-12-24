@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
+import { sendGrokWebhook } from "@/lib/grok-webhook";
 import { getWeights, saveWeights } from "@/lib/store";
 import { DEFAULT_WEIGHTS } from "@/lib/triage-scoring";
 
@@ -15,7 +16,7 @@ const schema = z.object({
 
 export async function GET() {
   return NextResponse.json({
-    weights: getWeights(),
+    weights: await getWeights(),
     defaults: DEFAULT_WEIGHTS,
   });
 }
@@ -29,5 +30,18 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid weights" }, { status: 400 });
   }
-  return NextResponse.json({ weights: saveWeights(parsed.data) });
+  const weights = await saveWeights(parsed.data);
+  const webhook = await sendGrokWebhook({
+    eventType: "weights_updated",
+    exceptionId: null,
+    vendorId: null,
+    vendorName: null,
+    category: null,
+    reasonCode: null,
+    actionTaken: "weights_updated",
+    note: JSON.stringify(weights),
+    recommendedAction: null,
+    ruleText: null,
+  });
+  return NextResponse.json({ weights, webhook });
 }

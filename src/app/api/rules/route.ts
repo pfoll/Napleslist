@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
+import { sendGrokWebhook } from "@/lib/grok-webhook";
 import { addRule, getWeights, listRules } from "@/lib/store";
 
 const schema = z.object({
@@ -16,7 +17,7 @@ const schema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ rules: listRules(), weights: getWeights() });
+  return NextResponse.json({ rules: await listRules(), weights: await getWeights() });
 }
 
 export async function POST(request: Request) {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid rule" }, { status: 400 });
   }
-  const rule = addRule({
+  const rule = await addRule({
     id: `rule-${Date.now()}`,
     exceptionType: parsed.data.exceptionType,
     rule: parsed.data.rule,
@@ -36,5 +37,17 @@ export async function POST(request: Request) {
     sourceDecisionId: parsed.data.sourceDecisionId ?? "manual",
     consistentDecisions: 0,
   });
-  return NextResponse.json({ rule });
+  const webhook = await sendGrokWebhook({
+    eventType: "rule_saved",
+    exceptionId: null,
+    vendorId: null,
+    vendorName: null,
+    category: parsed.data.exceptionType,
+    reasonCode: null,
+    actionTaken: "rule_saved",
+    note: parsed.data.rule,
+    recommendedAction: null,
+    ruleText: parsed.data.rule,
+  });
+  return NextResponse.json({ rule, webhook });
 }

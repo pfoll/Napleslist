@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
-import { listDecisions, recordDecision } from "@/lib/store";
+import { sendGrokWebhook } from "@/lib/grok-webhook";
+import {
+  getVendorById,
+  listDecisions,
+  recordDecision,
+  updateAgentStatus,
+} from "@/lib/store";
 
 const schema = z.object({
   exceptionId: z.string().min(1),
@@ -12,7 +18,7 @@ const schema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ decisions: listDecisions() });
+  return NextResponse.json({ decisions: await listDecisions() });
 }
 
 export async function POST(request: Request) {
@@ -25,7 +31,67 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid decision" }, { status: 400 });
   }
   try {
-    const result = recordDecision(parsed.data);
+    const result = await recordDecision(parsed.data);
+    const shouldDispatch =
+      parsed.data.patrickDecision === "approve" ||
+      parsed.data.patrickDecision === "reject";
+
+    if (shouldDispatch) {
+      const vendor = await getVendorById(result.exception.entityId);
+      const dispatchedAt = new Date().toISOString();
+      await updateAgentStatus({
+        exceptionId: result.exception.id,
+        decisionId: result.decision.id,
+        agentStatus: "dispatched",
+        agentDispatchedAt: dispatchedAt,
+        agentSummary: "Sent to Grok Bot · Working",
+      });
+      const webhook = await sendGrokWebhook({
+        eventType:
+          parsed.data.patrickDecision === "approve"
+            ? "exception_approved"
+            : "exception_rejected",
+        exceptionId: result.exception.id,
+        vendorId: vendor?.id ?? result.exception.entityId,
+        vendorName: vendor?.displayName ?? result.exception.entityLabel,
+        category: vendor?.category ?? null,
+        reasonCode: result.exception.reasonCode,
+        actionTaken: parsed.data.patrickDecision,
+        note: parsed.data.reason,
+        recommendedAction: result.exception.recommendation,
+        ruleText: parsed.data.ruleText ?? null,
+        timestamp: dispatchedAt,
+      });
+      if (result.rule) {
+        await sendGrokWebhook({
+          eventType: "rule_saved",
+          exceptionId: result.exception.id,
+          vendorId: vendor?.id ?? result.exception.entityId,
+          vendorName: vendor?.displayName ?? result.exception.entityLabel,
+          category: vendor?.category ?? result.exception.type,
+          reasonCode: result.exception.reasonCode,
+          actionTaken: "rule_saved",
+          note: result.rule.rule,
+          recommendedAction: result.exception.recommendation,
+          ruleText: result.rule.rule,
+        });
+      }
+      const agent = await updateAgentStatus({
+        exceptionId: result.exception.id,
+        decisionId: result.decision.id,
+        agentStatus: webhook.ok ? "working" : "failed",
+        agentSummary: webhook.ok
+          ? "Sent to Grok Bot · Working"
+          : webhook.reason,
+      });
+      return NextResponse.json({
+        ...result,
+        exception: agent.exception ?? result.exception,
+        decision: agent.decision ?? result.decision,
+        webhook,
+      });
+    }
+
     return NextResponse.json(result);
   } catch {
     return NextResponse.json({ error: "Exception not found" }, { status: 404 });

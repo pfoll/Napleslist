@@ -1,4 +1,5 @@
-import { autonomyFor, getWeights, listDecisions, listRules } from "@/lib/store";
+import { StandingRuleForm } from "@/components/admin/StandingRuleForm";
+import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
 import { FACTOR_LABELS } from "@/lib/triage-scoring";
 import type { ExceptionType, ScoringWeights } from "@/lib/types";
 
@@ -18,16 +19,25 @@ const LABELS: Record<ExceptionType, string> = {
   renewal: "Renewal & Churn",
 };
 
-export default function MemoryPage() {
-  const decisions = listDecisions();
-  const rules = listRules();
-  const weights = getWeights();
+const CHANNEL_LABELS: Record<string, string> = {
+  phone_call: "Phone call",
+  email: "Email",
+  sms: "SMS",
+  in_person: "In person",
+  voicemail: "Voicemail",
+};
+
+export default async function MemoryPage() {
+  const decisions = await listDecisions();
+  const rules = await listRules();
+  const weights = await getWeights();
+  const conversion = await conversionSignals();
+  const meters = await Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const));
 
   return (
     <div className="space-y-6">
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-        {TYPES.map((type) => {
-          const meter = autonomyFor(type);
+        {meters.map(([type, meter]) => {
           const pct = Math.round((meter.consistentDecisions / meter.threshold) * 100);
           return (
             <div key={type} className="studio-panel flex items-center gap-4 p-4">
@@ -49,6 +59,52 @@ export default function MemoryPage() {
       </section>
 
       <section className="studio-panel p-5">
+        <p className="studio-kicker">Channel & trade conversion signals</p>
+        <h2 className="mt-2 font-serif text-3xl">What actually converts in Naples</h2>
+        <p className="mt-2 text-sm text-[#8aa0a8]">
+          Reply and interest rates from logged calls, emails, and other touchpoints. Grok Bot inherits these signals with the decision ledger.
+        </p>
+        {conversion.interactionCount === 0 ? (
+          <p className="mt-4 text-[#8aa0a8]">No interactions logged yet. Record a call or email to start the learning loop.</p>
+        ) : (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <p className="text-sm text-[#d4af6a]">By channel</p>
+              <ul className="mt-2 space-y-2 text-sm">
+                {conversion.byChannel.map((bucket) => (
+                  <li key={bucket.key} className="rounded-xl border border-white/10 px-3 py-2">
+                    {CHANNEL_LABELS[bucket.key] ?? bucket.key} · {bucket.rate}% interest · {bucket.positive}/{bucket.total}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-sm text-[#d4af6a]">By trade</p>
+              <ul className="mt-2 space-y-2 text-sm">
+                {conversion.byCategory.map((bucket) => (
+                  <li key={bucket.key} className="rounded-xl border border-white/10 px-3 py-2">
+                    {bucket.key} · {bucket.rate}% interest · {bucket.positive}/{bucket.total}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {conversion.recentLessons.length ? (
+              <div className="md:col-span-2">
+                <p className="text-sm text-[#d4af6a]">Recent lessons learned</p>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {conversion.recentLessons.map((lesson) => (
+                    <li key={lesson} className="rounded-xl border border-white/10 px-3 py-2">
+                      {lesson}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      <section className="studio-panel p-5">
         <p className="studio-kicker">Inherited scoring weights</p>
         <h2 className="mt-2 font-serif text-3xl">Patrick&apos;s prioritization math</h2>
         <ul className="mt-4 grid gap-2 md:grid-cols-2">
@@ -63,6 +119,7 @@ export default function MemoryPage() {
       <section className="studio-panel p-5">
         <p className="studio-kicker">Standing rules</p>
         <h2 className="mt-2 font-serif text-3xl">What agents may graduate to</h2>
+        <StandingRuleForm />
         {rules.length === 0 ? (
           <p className="mt-4 text-[#8aa0a8]">No standing rules yet. Promote a triage decision to teach the next agent.</p>
         ) : (
@@ -91,6 +148,7 @@ export default function MemoryPage() {
                   <th>Type</th>
                   <th>Entity</th>
                   <th>Decision</th>
+                  <th>Agent</th>
                   <th>Rule</th>
                 </tr>
               </thead>
@@ -101,6 +159,7 @@ export default function MemoryPage() {
                     <td>{decision.exceptionType}</td>
                     <td>{decision.entityId}</td>
                     <td>{decision.patrickDecision}</td>
+                    <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "—"}</td>
                     <td>{decision.promotedToRule ? decision.ruleText : "—"}</td>
                   </tr>
                 ))}

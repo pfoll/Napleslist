@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { PublicShell } from "@/components/site/PublicShell";
 import { QuoteModal } from "@/components/site/QuoteModal";
-import { getVendorBySlug, listVendors } from "@/lib/store";
+import { seedVendors } from "@/data/vendors";
+import { getVendorBySlug } from "@/lib/store";
 
 export function generateStaticParams() {
-  return listVendors().map((vendor) => ({ slug: vendor.slug }));
+  return seedVendors.map((vendor) => ({ slug: vendor.slug }));
 }
 
 export default async function VendorProfilePage({
@@ -15,7 +16,7 @@ export default async function VendorProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const vendor = getVendorBySlug(slug);
+  const vendor = await getVendorBySlug(slug);
   if (!vendor) notFound();
   const featured = vendor.listingTier !== "basic";
 
