@@ -1,0 +1,112 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { VendorCard } from "@/components/site/VendorCard";
+import { TRADE_CATEGORIES, type Vendor } from "@/lib/types";
+
+type SortKey = "preferred" | "name" | "category";
+
+export function ServicesDirectory({
+  vendors,
+  initialQuery = "",
+}: {
+  vendors: Vendor[];
+  initialQuery?: string;
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState<string>("All");
+  const [preferredOnly, setPreferredOnly] = useState(false);
+  const [sort, setSort] = useState<SortKey>("preferred");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const next = vendors.filter((vendor) => {
+      if (category !== "All" && vendor.category !== category) return false;
+      if (preferredOnly && vendor.listingTier === "basic") return false;
+      if (!q) return true;
+      return [vendor.displayName, vendor.category, vendor.blurb, ...vendor.services]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+    next.sort((a, b) => {
+      if (sort === "name") return a.displayName.localeCompare(b.displayName);
+      if (sort === "category") return a.category.localeCompare(b.category);
+      const rank = { anchor: 0, preferred: 1, basic: 2 };
+      return rank[a.listingTier] - rank[b.listingTier] || a.displayName.localeCompare(b.displayName);
+    });
+    return next;
+  }, [vendors, query, category, preferredOnly, sort]);
+
+  const anchors = filtered.filter((vendor) => vendor.listingTier === "anchor");
+  const preferred = filtered.filter((vendor) => vendor.listingTier === "preferred");
+  const basic = filtered.filter((vendor) => vendor.listingTier === "basic");
+
+  return (
+    <div>
+      <div className="card grid gap-4 p-5 md:grid-cols-[1fr_auto_auto]">
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search a trade, company, or neighborhood"
+          className="min-h-12 rounded-full border border-[var(--border)] px-5"
+        />
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={preferredOnly}
+            onChange={(event) => setPreferredOnly(event.target.checked)}
+          />
+          Preferred Vendors Only
+        </label>
+        <select
+          value={sort}
+          onChange={(event) => setSort(event.target.value as SortKey)}
+          className="min-h-12 rounded-full border border-[var(--border)] px-4"
+        >
+          <option value="preferred">Preferred first</option>
+          <option value="name">Name</option>
+          <option value="category">Category</option>
+        </select>
+      </div>
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+        {["All", ...TRADE_CATEGORIES].map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setCategory(item)}
+            className={`rounded-full px-4 py-2 text-sm font-medium ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-sm text-[var(--muted)]">
+        {filtered.length} {filtered.length === 1 ? "vendor" : "vendors"}
+      </p>
+      <div className="mt-6 space-y-8">
+        {anchors.length ? (
+          <section>
+            <p className="eyebrow">Pinned first</p>
+            <h2 className="mt-2 font-serif text-3xl">Category Anchors</h2>
+            <div className="mt-4 grid gap-5">{anchors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>
+        ) : null}
+        {preferred.length ? (
+          <section>
+            <p className="eyebrow">Capped at three per trade</p>
+            <h2 className="mt-2 font-serif text-3xl">Preferred Vendors</h2>
+            <div className="mt-4 grid gap-5">{preferred.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>
+        ) : null}
+        {basic.length ? (
+          <section>
+            <p className="eyebrow">Public listings</p>
+            <h2 className="mt-2 font-serif text-3xl">The rest of the list</h2>
+            <div className="mt-4 grid gap-5">{basic.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>
+        ) : null}
+      </div>
+    </div>
+  );
+}

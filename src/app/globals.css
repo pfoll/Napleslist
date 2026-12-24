@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root {
+  --alabaster: #fbf9f5;
+  --linen: #f3ede2;
+  --sand: #f3ede2;
+  --ivory: #fbf9f5;
+  --ink: #1f2a2e;
+  --teal: #0e5664;
+  --teal-deep: #0b3f4a;
+  --coral: #ff6b6b;
+  --gold: #c5a059;
+  --gold-soft: #d4af6a;
+  --border: rgba(31, 42, 46, 0.09);
+  --muted: #4d5a5e;
+  --studio: #090d10;
+  --studio-panel: #0f151a;
+  --studio-raised: #131b22;
+  --studio-line: rgba(255, 255, 255, 0.07);
+}
+
+@theme inline {
+  --color-sand: var(--sand);
+  --color-ivory: var(--ivory);
+  --color-ink: var(--ink);
+  --color-teal: var(--teal);
+  --color-coral: var(--coral);
+  --color-gold: var(--gold);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-fraunces);
+  --font-mono: var(--font-jetbrains);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--alabaster);
+  color: var(--ink);
+  font-family: var(--font-inter), Inter, sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3,
+.font-serif {
+  font-family: var(--font-fraunces), Fraunces, Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+a {
+  color: inherit;
+}
+
+.container-nl {
+  width: min(1180px, calc(100% - 2.5rem));
+  margin-inline: auto;
+}
+
+.eyebrow {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.eyebrow-light {
+  color: #f3e2b8;
+}
+
+.hairline {
+  border-color: var(--border);
+}
+
+.card {
+  background: var(--alabaster);
+  border: 1px solid var(--border);
+  border-radius: 1.35rem;
+}
+
+.band-linen {
+  background: var(--linen);
+}
+
+.band-teal {
+  background: var(--teal-deep);
+  color: #f7f1e6;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.75rem 1.2rem;
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: var(--alabaster);
+}
+
+.btn-coral {
+  background: var(--coral);
+  color: white;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+.btn-gold {
+  background: var(--gold);
+  color: #1f2a2e;
+}
+
+.btn-ivory {
+  background: rgba(251, 249, 245, 0.92);
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--ink);
+}
+
+.studio-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 420px at 50% -80px, rgba(14, 86, 100, 0.18), transparent 60%),
+    var(--studio);
+  color: #e8eef0;
+  font-size: 15px;
+}
+
+.studio-shell .btn-ghost {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e8eef0;
+}
+
+.studio-shell input[type="range"] {
+  accent-color: #d4af6a;
+}
+
+.studio-panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 28%), var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.studio-kicker {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #8aa0a8;
+  font-weight: 700;
+}
+
+.studio-mono {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-p0 { box-shadow: inset 3px 0 0 #ff5c5c; }
+.rail-p1 { box-shadow: inset 3px 0 0 #d4af6a; }
+.rail-p2 { box-shadow: inset 3px 0 0 #2a9d8f; }
+.rail-p3 { box-shadow: inset 3px 0 0 #64748b; }
+
+.selected-glow {
+  box-shadow:
+    inset 3px 0 0 currentColor,
+    0 0 0 1px rgba(212, 175, 106, 0.35),
+    0 12px 40px rgba(0, 0, 0, 0.28);
+}

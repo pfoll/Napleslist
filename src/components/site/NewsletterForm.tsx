@@ -1,0 +1,45 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+
+export function NewsletterForm({ id = "newsletter-email" }: { id?: string }) {
+  const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const email = String(new FormData(form).get("email") ?? "");
+    const response = await fetch("/api/newsletter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    setStatus(response.ok ? "ok" : "error");
+    if (response.ok) form.reset();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-3 sm:flex-row">
+      <label className="sr-only" htmlFor={id}>
+        Email address
+      </label>
+      <input
+        id={id}
+        name="email"
+        type="email"
+        required
+        placeholder="you@email.com"
+        className="min-h-12 flex-1 rounded-full border border-[var(--border)] bg-white px-5"
+      />
+      <button className="btn btn-coral" type="submit">
+        Subscribe
+      </button>
+      {status === "ok" ? (
+        <p className="text-sm text-[var(--teal)] sm:self-center">You are on the Wednesday list.</p>
+      ) : null}
+      {status === "error" ? (
+        <p className="text-sm text-[var(--coral)] sm:self-center">Please try a valid email.</p>
+      ) : null}
+    </form>
+  );
+}

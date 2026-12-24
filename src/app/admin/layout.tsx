@@ -1,0 +1,19 @@
+import { AdminGate } from "@/components/admin/AdminGate";
+import { StudioShell } from "@/components/admin/StudioShell";
+import { adminKeyConfigured, isStudioAuthorized } from "@/lib/admin-auth";
+
+export const metadata = { title: "Naples List Studio" };
+
+export default async function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const authorized = await isStudioAuthorized();
+  if (!authorized) {
+    return <AdminGate />;
+  }
+  return (
+    <StudioShell preview={!adminKeyConfigured()}>{children}</StudioShell>
+  );
+}

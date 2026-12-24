@@ -1,0 +1,22 @@
+import { cookies } from "next/headers";
+
+export const ADMIN_COOKIE = "nl_studio";
+
+export function adminKeyConfigured(): boolean {
+  return Boolean(process.env.ADMIN_ACCESS_KEY);
+}
+
+export async function isStudioAuthorized(): Promise<boolean> {
+  const key = process.env.ADMIN_ACCESS_KEY;
+  if (!key) return true;
+  const jar = await cookies();
+  return jar.get(ADMIN_COOKIE)?.value === key;
+}
+
+export function requestHasAdminKey(request: Request): boolean {
+  const key = process.env.ADMIN_ACCESS_KEY;
+  if (!key) return true;
+  const header = request.headers.get("x-admin-key");
+  const cookie = request.headers.get("cookie") ?? "";
+  return header === key || cookie.includes(`${ADMIN_COOKIE}=${key}`);
+}
