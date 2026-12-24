@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
-  const application = addApplication({
+  const application = await addApplication({
     id: `app-${Date.now()}`,
     createdAt: new Date().toISOString(),
     ...parsed.data,

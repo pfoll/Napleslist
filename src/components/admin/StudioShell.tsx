@@ -2,10 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
+
+const titles: Record<string, string> = {
+  "/admin": "Exception Triage Command Center",
+  "/admin/memory": "Decision Memory & Rules",
+  "/admin/interactions": "Calls, Emails & Outcomes",
+  "/admin/ideas": "Ideas Vault",
+  "/admin/vendors": "Vendor Directory & Pipeline",
+  "/admin/revenue": "Revenue & Pacing",
+  "/admin/newsletter": "Newsletter Studio",
+};
 
 const tabs = [
   { href: "/admin", label: "Triage Queue" },
   { href: "/admin/memory", label: "Decision Memory & Rules" },
+  { href: "/admin/interactions", label: "Calls & Emails" },
+  { href: "/admin/ideas", label: "Ideas Vault" },
   { href: "/admin/vendors", label: "Vendor Directory & Pipeline" },
   { href: "/admin/revenue", label: "Revenue & Pacing" },
   { href: "/admin/newsletter", label: "Newsletter Studio" },
@@ -27,11 +40,12 @@ export function StudioShell({
           Preview mode: ADMIN_ACCESS_KEY is unset, so Studio is open for inspection. Set the env var in production to lock this surface.
         </div>
       ) : null}
+      <StudioOpsBar />
       <header className="border-b border-white/10 px-4 py-5">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-[240px]">
             <p className="studio-kicker">Naples List Studio</p>
-            <h1 className="mt-1 font-serif text-3xl tracking-tight">Exception Triage Command Center</h1>
+            <h1 className="mt-1 font-serif text-3xl tracking-tight">{titles[pathname] ?? "Naples List Studio"}</h1>
           </div>
           <nav className="flex flex-wrap gap-2">
             {tabs.map((tab) => {

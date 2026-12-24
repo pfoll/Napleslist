@@ -18,8 +18,8 @@ const pills = [
   { href: "/directory/events", label: "Events" },
 ];
 
-export default function HomePage() {
-  const vendors = listVendors();
+export default async function HomePage() {
+  const vendors = await listVendors();
   const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const issue = latestIssue();
 

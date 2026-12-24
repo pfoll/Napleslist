@@ -14,7 +14,7 @@ export default async function ForVendorsPage({
   searchParams: Promise<{ claim?: string }>;
 }) {
   const { claim } = await searchParams;
-  const seats = scarcityGrid(listVendors());
+  const seats = scarcityGrid(await listVendors());
   const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
   <img src="https://napleslist.com/badges/preferred-vendor-badge-light.jpg" alt="Naples List Preferred Vendor" width="180" height="180" />
 </a>`;

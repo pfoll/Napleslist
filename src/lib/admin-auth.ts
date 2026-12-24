@@ -17,6 +17,14 @@ export function requestHasAdminKey(request: Request): boolean {
   const key = process.env.ADMIN_ACCESS_KEY;
   if (!key) return true;
   const header = request.headers.get("x-admin-key");
+  const authorization = request.headers.get("authorization") ?? "";
+  const bearer = authorization.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length)
+    : "";
   const cookie = request.headers.get("cookie") ?? "";
-  return header === key || cookie.includes(`${ADMIN_COOKIE}=${key}`);
+  return (
+    header === key ||
+    bearer === key ||
+    cookie.includes(`${ADMIN_COOKIE}=${key}`)
+  );
 }

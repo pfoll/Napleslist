@@ -11,7 +11,7 @@ export default async function ServicesPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
-  const vendors = listVendors();
+  const vendors = await listVendors();
 
   return (
     <PublicShell>

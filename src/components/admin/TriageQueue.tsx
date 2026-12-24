@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AgentBadge } from "@/components/admin/AgentBadge";
 import {
   BUCKET_LABELS,
   DEFAULT_WEIGHTS,
@@ -38,6 +39,8 @@ type Telemetry = {
   goalMonthly: number;
   openExceptions: number;
   autoResolvedPct: number;
+  decisionCount: number;
+  approveCount: number;
   learnedRules: number;
   preferredCount: number;
   anchorCount: number;
@@ -63,6 +66,10 @@ export function TriageQueue({
   const [ruleText, setRuleText] = useState("");
   const [promote, setPromote] = useState(false);
   const [message, setMessage] = useState("");
+  const [items, setItems] = useState(exceptions);
+  const [decisionCount, setDecisionCount] = useState(telemetry.decisionCount);
+  const [approveCount, setApproveCount] = useState(telemetry.approveCount);
+  const [learnedRules, setLearnedRules] = useState(telemetry.learnedRules);
 
   const ruleReadyByType = useMemo(() => {
     return Object.fromEntries(
@@ -70,7 +77,10 @@ export function TriageQueue({
     ) as Partial<Record<ExceptionType, boolean>>;
   }, [autonomyByType]);
 
-  const open = exceptions.filter((item) => item.status === "open");
+  const open = items.filter((item) => item.status === "open");
+  const liveAgent = items.filter(
+    (item) => item.agentStatus && item.agentStatus !== "idle",
+  );
   const ranked = useMemo(
     () => rankExceptions(open, weights, ruleReadyByType),
     [open, weights, ruleReadyByType],
@@ -128,8 +138,20 @@ export function TriageQueue({
       }),
     });
     if (response.ok) {
-      setMessage(`Recorded ${decision}.`);
-      window.location.reload();
+      const data = (await response.json()) as { exception?: ExceptionItem };
+      if (data.exception) {
+        setItems((current) =>
+          current.map((item) => (item.id === data.exception?.id ? { ...item, ...data.exception } : item)),
+        );
+      }
+      setDecisionCount((count) => count + 1);
+      if (decision === "approve") setApproveCount((count) => count + 1);
+      if (promote && ruleText) setLearnedRules((count) => count + 1);
+      const dispatched =
+        decision === "approve" || decision === "reject"
+          ? data.exception?.agentSummary || "Sent to Grok Bot · Working"
+          : `Recorded ${decision}.`;
+      setMessage(dispatched);
     } else {
       setMessage("Could not record that decision.");
     }
@@ -156,6 +178,7 @@ export function TriageQueue({
   });
 
   const pacing = Math.min(100, Math.round((telemetry.mrr / telemetry.goalMonthly) * 100));
+  const autoResolvedPct = decisionCount ? Math.round((approveCount / decisionCount) * 100) : 0;
   const autonomy = selected ? autonomyByType[selected.exception.type] : undefined;
 
   return (
@@ -179,7 +202,7 @@ export function TriageQueue({
         </div>
         <div className="studio-panel p-4">
           <p className="studio-kicker">Open Exceptions</p>
-          <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.openExceptions}</p>
+          <p className="studio-mono mt-2 text-2xl font-semibold">{open.length}</p>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-black/40">
             <div className="bg-[#ff5c5c]" style={{ width: `${(distribution.P0 / Math.max(1, ranked.length)) * 100}%` }} />
             <div className="bg-[#d4af6a]" style={{ width: `${(distribution.P1 / Math.max(1, ranked.length)) * 100}%` }} />
@@ -191,15 +214,15 @@ export function TriageQueue({
           </p>
         </div>
         <div className="studio-panel flex items-center gap-4 p-4">
-          <Ring value={telemetry.autoResolvedPct} />
+          <Ring value={autoResolvedPct} />
           <div>
             <p className="studio-kicker">Auto-Resolved by Agent</p>
-            <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.autoResolvedPct}%</p>
+            <p className="studio-mono mt-2 text-2xl font-semibold">{autoResolvedPct}%</p>
           </div>
         </div>
         <div className="studio-panel p-4">
           <p className="studio-kicker">Learned Decision Rules</p>
-          <p className="studio-mono mt-2 text-2xl font-semibold">{telemetry.learnedRules}</p>
+          <p className="studio-mono mt-2 text-2xl font-semibold">{learnedRules}</p>
           <p className="mt-2 text-xs text-[#8aa0a8]">Standing rules Grok Bot can inherit</p>
         </div>
       </section>
@@ -253,6 +276,20 @@ export function TriageQueue({
           </div>
         ) : null}
       </section>
+
+      {liveAgent.length ? (
+        <section className="studio-panel p-4">
+          <p className="studio-kicker">Grok Bot execution</p>
+          <ul className="mt-3 space-y-2">
+            {liveAgent.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{item.title}</span>
+                <AgentBadge status={item.agentStatus} summary={item.agentSummary} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {(["all", "P0", "P1", "P2", "P3"] as const).map((item) => (
@@ -335,6 +372,9 @@ export function TriageQueue({
                   <h2 className="mt-2 font-serif text-3xl">{selected.exception.title}</h2>
                 </div>
                 <BucketPill bucket={selected.priority.bucket} score={selected.priority.score} />
+              </div>
+              <div className="mt-3">
+                <AgentBadge status={selected.exception.agentStatus} summary={selected.exception.agentSummary} />
               </div>
               <p className="mt-3 text-sm text-[#d4af6a]">{selected.priority.reasonCode}</p>
               <ScoreWaterfall priority={selected.priority} />

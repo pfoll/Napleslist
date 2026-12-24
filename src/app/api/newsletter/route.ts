@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
-  const subscriber = addSubscriber({
+  const subscriber = await addSubscriber({
     id: `sub-${Date.now()}`,
     email: parsed.data.email.toLowerCase(),
     createdAt: new Date().toISOString(),

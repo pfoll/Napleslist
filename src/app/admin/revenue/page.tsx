@@ -2,9 +2,9 @@ import { pricing, REVENUE_GOAL, SEAT_CAPS } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
 import { listVendors, revenueSummary } from "@/lib/store";
 
-export default function RevenuePage() {
-  const summary = revenueSummary();
-  const seats = scarcityGrid(listVendors());
+export default async function RevenuePage() {
+  const summary = await revenueSummary();
+  const seats = scarcityGrid(await listVendors());
   const progress = Math.min(100, Math.round((summary.mrr / REVENUE_GOAL.monthly) * 100));
   const modelAccounts = `${REVENUE_GOAL.accountTargetMin}–${REVENUE_GOAL.accountTargetMax}`;
 
