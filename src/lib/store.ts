@@ -5,6 +5,7 @@ import { seedVendors } from "@/data/vendors";
 import { scarcityGrid } from "@/lib/scarcity";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
+  AgentDeliverable,
   AgentStatus,
   Application,
   ConversionBucket,
@@ -210,6 +211,61 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     ...exception,
     agentStatus: exception.agentStatus ?? "idle",
   };
+}
+
+export function mergeDeliverable(
+  current: AgentDeliverable | undefined,
+  incoming: Partial<AgentDeliverable>,
+): AgentDeliverable {
+  return {
+    channel: incoming.channel ?? current?.channel ?? "email",
+    to: incoming.to ?? current?.to ?? "",
+    subject: incoming.subject ?? current?.subject ?? "",
+    body: incoming.body ?? current?.body ?? "",
+    checkoutLinks: incoming.checkoutLinks ?? current?.checkoutLinks,
+    heyDraftUrl:
+      incoming.heyDraftUrl !== undefined
+        ? incoming.heyDraftUrl
+        : (current?.heyDraftUrl ?? null),
+    heyDraftId:
+      incoming.heyDraftId !== undefined
+        ? incoming.heyDraftId
+        : (current?.heyDraftId ?? null),
+    updatedAt: incoming.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+function applyAgentPatch(
+  target: {
+    agentStatus?: AgentStatus;
+    agentSummary?: string;
+    agentDispatchedAt?: string;
+    deliverable?: AgentDeliverable;
+  },
+  input: {
+    agentStatus?: AgentStatus;
+    agentSummary?: string;
+    agentDispatchedAt?: string;
+    deliverable?: Partial<AgentDeliverable>;
+  },
+  dispatchedAt: string,
+) {
+  if (input.agentStatus) {
+    target.agentStatus = input.agentStatus;
+    if (
+      input.agentStatus === "dispatched" ||
+      input.agentStatus === "working" ||
+      input.agentStatus === "saving_draft"
+    ) {
+      target.agentDispatchedAt = target.agentDispatchedAt ?? dispatchedAt;
+    }
+  }
+  if (input.agentSummary !== undefined) {
+    target.agentSummary = input.agentSummary;
+  }
+  if (input.deliverable) {
+    target.deliverable = mergeDeliverable(target.deliverable, input.deliverable);
+  }
 }
 
 function mergeSeedRecords<T>(current: T[], seed: T[], key: (item: T) => string): T[] {
@@ -561,9 +617,10 @@ export async function addRule(rule: StandingRule): Promise<StandingRule> {
 export async function updateAgentStatus(input: {
   exceptionId?: string;
   decisionId?: string;
-  agentStatus: AgentStatus;
+  agentStatus?: AgentStatus;
   agentSummary?: string;
   agentDispatchedAt?: string;
+  deliverable?: Partial<AgentDeliverable>;
 }): Promise<{ exception?: ExceptionItem; decision?: DecisionRecord }> {
   const state = await ready();
   const dispatchedAt = input.agentDispatchedAt ?? new Date().toISOString();
@@ -573,11 +630,7 @@ export async function updateAgentStatus(input: {
   if (input.exceptionId) {
     exception = state.exceptions.find((item) => item.id === input.exceptionId);
     if (exception) {
-      exception.agentStatus = input.agentStatus;
-      exception.agentSummary = input.agentSummary ?? exception.agentSummary;
-      if (input.agentStatus === "dispatched" || input.agentStatus === "working") {
-        exception.agentDispatchedAt = exception.agentDispatchedAt ?? dispatchedAt;
-      }
+      applyAgentPatch(exception, input, dispatchedAt);
     }
     decision =
       state.decisions.find((item) => item.exceptionId === input.exceptionId) ??
@@ -589,16 +642,11 @@ export async function updateAgentStatus(input: {
   }
 
   if (decision) {
-    decision.agentStatus = input.agentStatus;
-    decision.agentSummary = input.agentSummary ?? decision.agentSummary;
-    if (input.agentStatus === "dispatched" || input.agentStatus === "working") {
-      decision.agentDispatchedAt = decision.agentDispatchedAt ?? dispatchedAt;
-    }
+    applyAgentPatch(decision, input, dispatchedAt);
     if (!exception) {
       exception = state.exceptions.find((item) => item.id === decision?.exceptionId);
       if (exception) {
-        exception.agentStatus = input.agentStatus;
-        exception.agentSummary = input.agentSummary ?? exception.agentSummary;
+        applyAgentPatch(exception, input, dispatchedAt);
         exception.agentDispatchedAt =
           exception.agentDispatchedAt ?? decision.agentDispatchedAt;
       }
@@ -607,6 +655,34 @@ export async function updateAgentStatus(input: {
 
   await persist(state);
   return { exception, decision };
+}
+
+export async function saveDeliverableEdits(input: {
+  exceptionId: string;
+  deliverable: Pick<AgentDeliverable, "channel" | "to" | "subject" | "body">;
+  agentStatus?: AgentStatus;
+  agentSummary?: string;
+}): Promise<{ exception: ExceptionItem; decision?: DecisionRecord }> {
+  const existing = await getException(input.exceptionId);
+  if (!existing) {
+    throw new Error("Exception not found");
+  }
+  const result = await updateAgentStatus({
+    exceptionId: input.exceptionId,
+    agentStatus: input.agentStatus,
+    agentSummary: input.agentSummary,
+    deliverable: {
+      ...input.deliverable,
+      checkoutLinks: existing.deliverable?.checkoutLinks,
+      heyDraftUrl: existing.deliverable?.heyDraftUrl ?? null,
+      heyDraftId: existing.deliverable?.heyDraftId ?? null,
+      updatedAt: new Date().toISOString(),
+    },
+  });
+  if (!result.exception) {
+    throw new Error("Exception not found");
+  }
+  return { exception: result.exception, decision: result.decision };
 }
 
 export async function listInteractions(): Promise<Interaction[]> {

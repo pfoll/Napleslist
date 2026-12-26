@@ -153,9 +153,7 @@ select {
 
 .studio-shell {
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 420px at 50% -80px, rgba(14, 86, 100, 0.18), transparent 60%),
-    var(--studio);
+  background: var(--studio);
   color: #e8eef0;
   font-size: 15px;
 }
@@ -181,10 +179,9 @@ select {
 }
 
 .studio-panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 28%), var(--studio-panel);
+  background: var(--studio-panel);
   border: 1px solid var(--studio-line);
-  border-radius: 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-radius: 20px;
 }
 
 .studio-kicker {

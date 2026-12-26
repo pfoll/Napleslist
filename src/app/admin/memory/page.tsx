@@ -1,7 +1,7 @@
 import { StandingRuleForm } from "@/components/admin/StandingRuleForm";
+import { WeightsTuner } from "@/components/admin/WeightsTuner";
 import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
-import { FACTOR_LABELS } from "@/lib/triage-scoring";
-import type { ExceptionType, ScoringWeights } from "@/lib/types";
+import type { ExceptionType } from "@/lib/types";
 
 const TYPES: ExceptionType[] = [
   "data-license",
@@ -107,13 +107,7 @@ export default async function MemoryPage() {
       <section className="studio-panel p-5">
         <p className="studio-kicker">Inherited scoring weights</p>
         <h2 className="mt-2 font-serif text-3xl">Patrick&apos;s prioritization math</h2>
-        <ul className="mt-4 grid gap-2 md:grid-cols-2">
-          {(Object.keys(FACTOR_LABELS) as (keyof ScoringWeights)[]).map((key) => (
-            <li key={key} className="rounded-xl border border-white/10 px-3 py-2 text-sm">
-              {FACTOR_LABELS[key]} · <span className="studio-mono">{weights[key].toFixed(1)}%</span>
-            </li>
-          ))}
-        </ul>
+        <WeightsTuner initialWeights={weights} />
       </section>
 
       <section className="studio-panel p-5">

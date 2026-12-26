@@ -49,6 +49,9 @@ export async function sendGrokWebhook(
           note: payload.note ?? null,
           recommendedAction: payload.recommendedAction ?? null,
           ruleText: payload.ruleText ?? null,
+          to: payload.to ?? null,
+          subject: payload.subject ?? null,
+          body: payload.body ?? null,
           timestamp: payload.timestamp ?? new Date().toISOString(),
         };
 
