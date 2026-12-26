@@ -1,3 +1,11 @@
+import {
+  demandRadarFactor,
+  marketSignalDetail,
+  matchDemandCategory,
+  maxCommercialValue,
+  type DemandRadarSignal,
+  type MarketSignalContext,
+} from "@/lib/demand-radar";
 import type {
   ExceptionItem,
   FactorContribution,
@@ -8,12 +16,13 @@ import type {
 } from "@/lib/types";
 
 export const DEFAULT_WEIGHTS: ScoringWeights = {
-  revenue: 30,
-  trust: 20,
-  sla: 20,
-  conversion: 15,
-  scarcity: 10,
-  effort: 5,
+  revenue: 26,
+  trust: 16,
+  sla: 16,
+  conversion: 12,
+  scarcity: 8,
+  effort: 4,
+  demandRadar: 18,
 };
 
 export const FACTOR_LABELS: Record<keyof ScoringWeights, string> = {
@@ -23,6 +32,7 @@ export const FACTOR_LABELS: Record<keyof ScoringWeights, string> = {
   conversion: "Conversion / Resolution Probability",
   scarcity: "Category Scarcity & Strategic Leverage",
   effort: "Effort / Friction Efficiency",
+  demandRadar: "Demand Radar Market Signal",
 };
 
 export const REASON_MULTIPLIERS: Record<ReasonCode, number> = {
@@ -35,6 +45,7 @@ export const REASON_MULTIPLIERS: Record<ReasonCode, number> = {
   DATA_DOMAIN_PARKED: 1.02,
   DATA_POSSIBLE_DUPE: 0.98,
   SLA_NEWSLETTER_LOCK: 1.12,
+  DEMAND_RADAR_PROSPECT: 1.08,
 };
 
 export const BUCKET_LABELS: Record<TriageBucket, string> = {
@@ -44,8 +55,9 @@ export const BUCKET_LABELS: Record<TriageBucket, string> = {
   P3: "P3 — Monitor / Auto-Candidate",
 };
 
-export function normalizeWeights(weights: ScoringWeights): ScoringWeights {
-  const entries = Object.entries(weights) as [keyof ScoringWeights, number][];
+export function normalizeWeights(weights: Partial<ScoringWeights> | ScoringWeights): ScoringWeights {
+  const merged = { ...DEFAULT_WEIGHTS, ...weights };
+  const entries = Object.entries(merged) as [keyof ScoringWeights, number][];
   const total = entries.reduce((sum, [, value]) => sum + Math.max(0, value), 0);
   if (total <= 0) return { ...DEFAULT_WEIGHTS };
   const normalized = { ...DEFAULT_WEIGHTS };
@@ -119,12 +131,30 @@ export function bucketFor(score: number, ruleReady: boolean, floorApplied: numbe
   return "P3";
 }
 
+export function resolveMarketSignal(
+  exception: ExceptionItem,
+  context?: MarketSignalContext | null,
+): DemandRadarSignal | null {
+  if (!context?.signals.length) return null;
+  const demandCategory =
+    exception.scoring.demandCategory ||
+    matchDemandCategory(
+      exception.scoring.vendorCategory,
+      exception.scoring.vendorServices ?? [],
+      context.signals,
+    );
+  if (!demandCategory) return null;
+  return context.signals.find((signal) => signal.category === demandCategory) ?? null;
+}
+
 export function scoreException(
   exception: ExceptionItem,
   weights: ScoringWeights = DEFAULT_WEIGHTS,
   ruleReady = false,
+  market?: MarketSignalContext | null,
 ): PriorityBreakdown {
   const normalized = normalizeWeights(weights);
+  const signal = resolveMarketSignal(exception, market);
   const raw = {
     revenue: revenueFactor(exception.scoring),
     trust: trustFactor(exception.scoring),
@@ -132,6 +162,7 @@ export function scoreException(
     conversion: conversionFactor(exception.scoring),
     scarcity: scarcityFactor(exception.scoring),
     effort: effortFactor(exception.scoring.effortMinutes),
+    demandRadar: demandRadarFactor(signal, market?.maxCommercialValue ?? maxCommercialValue(market?.signals ?? [])),
   };
 
   const factors: FactorContribution[] = (Object.keys(FACTOR_LABELS) as (keyof ScoringWeights)[]).map(
@@ -141,6 +172,7 @@ export function scoreException(
       raw: round(raw[key]),
       weight: round(normalized[key]),
       points: round((raw[key] * normalized[key]) / 100),
+      detail: key === "demandRadar" ? marketSignalDetail(signal) : undefined,
     }),
   );
 
@@ -177,6 +209,11 @@ export function scoreException(
     floorReason = "Paid Stripe enrollment awaiting a published listing floors at 85";
   }
 
+  if (exception.reasonCode === "DEMAND_RADAR_PROSPECT") {
+    floorApplied = Math.max(floorApplied ?? 0, 80);
+    floorReason = "Demand Radar prospect outreach floors at 80";
+  }
+
   if (floorApplied != null) {
     score = Math.max(score, floorApplied);
   }
@@ -200,13 +237,30 @@ export function rankExceptions(
   exceptions: ExceptionItem[],
   weights: ScoringWeights = DEFAULT_WEIGHTS,
   ruleReadyByType: Partial<Record<ExceptionItem["type"], boolean>> = {},
+  market?: MarketSignalContext | null,
 ) {
   return exceptions
     .map((exception) => ({
       exception,
-      priority: scoreException(exception, weights, Boolean(ruleReadyByType[exception.type])),
+      priority: scoreException(exception, weights, Boolean(ruleReadyByType[exception.type]), market),
     }))
     .sort((a, b) => b.priority.score - a.priority.score || a.exception.title.localeCompare(b.exception.title));
+}
+
+export function attachVendorMarketContext(
+  exception: ExceptionItem,
+  vendor?: { category?: string | null; services?: string[]; demandCategory?: string | null } | null,
+): ExceptionItem {
+  if (!vendor) return exception;
+  return {
+    ...exception,
+    scoring: {
+      ...exception.scoring,
+      vendorCategory: vendor.category ?? exception.scoring.vendorCategory ?? null,
+      vendorServices: vendor.services ?? exception.scoring.vendorServices ?? [],
+      demandCategory: vendor.demandCategory ?? exception.scoring.demandCategory ?? null,
+    },
+  };
 }
 
 function clamp(value: number): number {

@@ -1,13 +1,17 @@
 import { TriageQueue } from "@/components/admin/TriageQueue";
 import { REVENUE_GOAL } from "@/config/pricing";
+import { topMismatchOpportunities } from "@/lib/demand-radar";
+import { loadMarketSignalContext } from "@/lib/demand-radar-ops";
 import {
   autonomyFor,
   getWeights,
   listDecisions,
   listExceptions,
   listRules,
+  listVendors,
   revenueSummary,
 } from "@/lib/store";
+import { attachVendorMarketContext } from "@/lib/triage-scoring";
 import type { ExceptionType } from "@/lib/types";
 
 const TYPES: ExceptionType[] = [
@@ -19,12 +23,14 @@ const TYPES: ExceptionType[] = [
 ];
 
 export default async function AdminHomePage() {
-  const [exceptions, summary, decisions, weights, rules, autonomyEntries] = await Promise.all([
+  const [exceptions, summary, decisions, weights, rules, vendors, market, autonomyEntries] = await Promise.all([
     listExceptions(),
     revenueSummary(),
     listDecisions(),
     getWeights(),
     listRules(),
+    listVendors(),
+    loadMarketSignalContext(),
     Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const)),
   ]);
   const autoResolved = decisions.filter((item) => item.patrickDecision === "approve").length;
@@ -32,12 +38,17 @@ export default async function AdminHomePage() {
     ? Math.round((autoResolved / decisions.length) * 100)
     : 0;
   const autonomyByType = Object.fromEntries(autonomyEntries);
+  const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
 
   return (
     <TriageQueue
-      exceptions={exceptions}
+      exceptions={exceptions.map((exception) =>
+        attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
+      )}
       initialWeights={weights}
       autonomyByType={autonomyByType}
+      market={market}
+      topOpportunities={topMismatchOpportunities(market.signals)}
       telemetry={{
         mrr: summary.mrr,
         goalMonthly: REVENUE_GOAL.monthly,

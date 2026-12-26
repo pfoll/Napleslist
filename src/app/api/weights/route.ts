@@ -12,6 +12,7 @@ const schema = z.object({
   conversion: z.number(),
   scarcity: z.number(),
   effort: z.number(),
+  demandRadar: z.number().optional(),
 });
 
 export async function GET() {
@@ -30,7 +31,11 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid weights" }, { status: 400 });
   }
-  const weights = await saveWeights(parsed.data);
+  const weights = await saveWeights({
+    ...DEFAULT_WEIGHTS,
+    ...parsed.data,
+    demandRadar: parsed.data.demandRadar ?? DEFAULT_WEIGHTS.demandRadar,
+  });
   const webhook = await sendGrokWebhook({
     eventType: "weights_updated",
     exceptionId: null,

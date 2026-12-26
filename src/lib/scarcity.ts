@@ -1,8 +1,12 @@
 import { SEAT_CAPS } from "@/config/pricing";
-import { TRADE_CATEGORIES, type TradeCategory, type Vendor } from "@/lib/types";
+import {
+  FEATURED_VENDOR_CATEGORIES,
+  type Vendor,
+  type VendorCategory,
+} from "@/lib/types";
 
 export type SeatRow = {
-  category: TradeCategory;
+  category: VendorCategory;
   anchorsTaken: number;
   preferredTaken: number;
   anchorsOpen: number;
@@ -10,8 +14,15 @@ export type SeatRow = {
   label: string;
 };
 
+export function scarcityCategories(vendors: Vendor[]): VendorCategory[] {
+  const extras = vendors
+    .map((vendor) => vendor.category)
+    .filter((category) => !FEATURED_VENDOR_CATEGORIES.includes(category as (typeof FEATURED_VENDOR_CATEGORIES)[number]));
+  return [...FEATURED_VENDOR_CATEGORIES, ...new Set(extras)];
+}
+
 export function scarcityGrid(vendors: Vendor[]): SeatRow[] {
-  return TRADE_CATEGORIES.map((category) => {
+  return scarcityCategories(vendors).map((category) => {
     const inTrade = vendors.filter((vendor) => vendor.category === category);
     const anchorsTaken = inTrade.filter((vendor) => vendor.listingTier === "anchor")
       .length;

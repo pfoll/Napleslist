@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
+import { scarcityGrid } from "@/lib/scarcity";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
   AgentStatus,
@@ -39,6 +40,7 @@ type StoreShape = {
   ideas: Idea[];
   stripeSubscriptions: StripeSubscriptionRecord[];
   processedStripeEvents: string[];
+  quoteRequests: Record<string, number>;
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -66,7 +68,7 @@ export function storageStatus(): StorageStatus {
 }
 
 function createStore(): StoreShape {
-  return {
+  const seeded: StoreShape = {
     vendors: structuredClone(seedVendors),
     applications: [],
     subscribers: [],
@@ -79,7 +81,128 @@ function createStore(): StoreShape {
     ideas: structuredClone(seedIdeas),
     stripeSubscriptions: [],
     processedStripeEvents: [],
+    quoteRequests: {},
   };
+  ensureFoundingPitchExceptions(seeded);
+  return seeded;
+}
+
+export function normalizeVendorCategory(category: string): string {
+  const trimmed = category.trim();
+  if (!trimmed) {
+    throw new Error("Vendor category is required");
+  }
+  return trimmed;
+}
+
+function normalizeVendorRecord(vendor: Vendor): Vendor {
+  return {
+    ...vendor,
+    category: vendor.category?.trim() ? vendor.category.trim() : vendor.category,
+  };
+}
+
+function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
+  const seen = new Set<string>();
+  const unique: Vendor[] = [];
+  for (const vendor of vendors) {
+    const slug = vendor.slug.trim();
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    unique.push(normalizeVendorRecord(vendor));
+  }
+  return unique;
+}
+
+function foundingPitchException(vendor: Vendor, vendors: Vendor[]): ExceptionItem {
+  const seats = scarcityGrid(vendors).find((row) => row.category === vendor.category);
+  const anchorsOpen = seats?.anchorsOpen ?? 1;
+  const preferredOpen = seats?.preferredOpen ?? 3;
+  return {
+    id: `ex-founding-${vendor.slug}`,
+    type: "founding-pitch",
+    entityId: vendor.id,
+    entityLabel: vendor.displayName,
+    title: `${vendor.displayName} is ready for a founding pitch`,
+    why: `${vendor.displayName} is a basic ${vendor.category} listing in the founding-pitch pipeline and does not yet have an open outreach exception. ${vendor.category} still has ${anchorsOpen} Anchor and ${preferredOpen} Preferred seats open.`,
+    confidence: 0.86,
+    evidence: [
+      { label: "Public profile", href: `/services/${vendor.slug}` },
+      { label: "Vendor pipeline", href: "/admin/vendors" },
+    ],
+    impact: `Founding outreach · ${vendor.category}`,
+    revenueImpact: anchorsOpen > 0 ? 349 : 99,
+    recommendation:
+      "Approve and execute founding outreach. Lead with the Exclusive Category Anchor if the seat is open, otherwise the $99/mo founding Preferred offer.",
+    status: "open",
+    reasonCode: anchorsOpen > 0 ? "REV_ANCHOR_READY" : "REV_FOUNDING_BATCH",
+    scoring: {
+      mrrAtStake: anchorsOpen > 0 ? 349 : 99,
+      dealKind: anchorsOpen > 0 ? "anchor" : "preferred",
+      inactiveEntity: false,
+      wrongContact: false,
+      parkedUrl: false,
+      lowReview: false,
+      preferredListing: false,
+      hoursToDeadline: 72,
+      ownerOperated: true,
+      liveProfile: Boolean(vendor.website || vendor.phone),
+      unverified: !vendor.verifiedLicense,
+      anchorsOpen,
+      preferredOpen,
+      lastPreferredSeat: preferredOpen === 1,
+      effortMinutes: 15,
+      listingTier: "basic",
+      demandCategory: vendor.demandCategory ?? null,
+      vendorCategory: vendor.category,
+      vendorServices: vendor.services,
+    },
+    agentStatus: "idle",
+  };
+}
+
+function ensureFoundingPitchExceptions(state: StoreShape): boolean {
+  let changed = false;
+  for (const vendor of state.vendors) {
+    if (vendor.pipelineStage !== "founding-pitch" || vendor.listingTier !== "basic") {
+      continue;
+    }
+    if (vendor.demandCategory) {
+      continue;
+    }
+    const stableId = `ex-founding-${vendor.slug}`;
+    const related = state.exceptions.filter(
+      (exception) =>
+        exception.id === stableId ||
+        exception.id.startsWith(`${stableId}-`) ||
+        (exception.entityId === vendor.id && exception.reasonCode !== "DEMAND_RADAR_PROSPECT" && exception.type === "founding-pitch"),
+    );
+    const openRelated = related.filter((exception) => exception.status === "open");
+    if (openRelated.length) {
+      const keeper =
+        openRelated.find((exception) => exception.id === stableId) ?? openRelated[0];
+      if (keeper.entityId !== vendor.id || keeper.entityLabel !== vendor.displayName) {
+        keeper.entityId = vendor.id;
+        keeper.entityLabel = vendor.displayName;
+        changed = true;
+      }
+      for (const extra of openRelated) {
+        if (extra.id !== keeper.id) {
+          extra.status = "deferred";
+          changed = true;
+        }
+      }
+      continue;
+    }
+    const existing = state.exceptions.find((exception) => exception.id === stableId);
+    const exception = foundingPitchException(vendor, state.vendors);
+    if (existing) {
+      exception.id = `${stableId}-${Date.now()}`;
+    }
+    state.exceptions.unshift(normalizeException(exception));
+    changed = true;
+  }
+  return changed;
 }
 
 function normalizeException(exception: ExceptionItem): ExceptionItem {
@@ -98,8 +221,8 @@ function mergeSeedRecords<T>(current: T[], seed: T[], key: (item: T) => string):
 function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
   const seeded = createStore();
   if (!raw || !Array.isArray(raw.vendors)) return seeded;
-  return {
-    vendors: mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id),
+  const hydrated: StoreShape = {
+    vendors: dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
     applications: Array.isArray(raw.applications) ? raw.applications : [],
     subscribers: Array.isArray(raw.subscribers) ? raw.subscribers : [],
     exceptions: mergeSeedRecords(
@@ -119,7 +242,11 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
     processedStripeEvents: Array.isArray(raw.processedStripeEvents)
       ? raw.processedStripeEvents
       : [],
+    quoteRequests:
+      raw.quoteRequests && typeof raw.quoteRequests === "object" ? raw.quoteRequests : {},
   };
+  ensureFoundingPitchExceptions(hydrated);
+  return hydrated;
 }
 
 async function readBlobState(): Promise<StoreShape | null> {
@@ -132,7 +259,16 @@ async function readBlobState(): Promise<StoreShape | null> {
   }
   const text = await new Response(result.stream).text();
   if (!text.trim()) return null;
-  return hydrateShape(JSON.parse(text) as Partial<StoreShape>);
+  const parsed = JSON.parse(text) as Partial<StoreShape>;
+  const hydrated = hydrateShape(parsed);
+  const vendorsChanged =
+    Array.isArray(parsed.vendors) && parsed.vendors.length !== hydrated.vendors.length;
+  const exceptionsChanged =
+    Array.isArray(parsed.exceptions) && parsed.exceptions.length !== hydrated.exceptions.length;
+  if (vendorsChanged || exceptionsChanged) {
+    await writeBlobState(hydrated);
+  }
+  return hydrated;
 }
 
 async function writeBlobState(state: StoreShape): Promise<void> {
@@ -164,6 +300,13 @@ function memoryStore(): StoreShape {
   if (!globalStore.__naplesListStore.processedStripeEvents) {
     globalStore.__naplesListStore.processedStripeEvents = [];
   }
+  if (!globalStore.__naplesListStore.quoteRequests) {
+    globalStore.__naplesListStore.quoteRequests = {};
+  }
+  globalStore.__naplesListStore.vendors = dedupeVendorsBySlug(
+    globalStore.__naplesListStore.vendors,
+  );
+  ensureFoundingPitchExceptions(globalStore.__naplesListStore);
   return globalStore.__naplesListStore;
 }
 
@@ -184,15 +327,20 @@ async function hydrateFromBlob(): Promise<StoreShape> {
 }
 
 async function ready(): Promise<StoreShape> {
-  if (!blobEnabled()) {
-    return memoryStore();
+  const state = !blobEnabled()
+    ? memoryStore()
+    : await (() => {
+        if (!globalStore.__naplesListHydrate) {
+          globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
+            globalStore.__naplesListHydrate = undefined;
+          });
+        }
+        return globalStore.__naplesListHydrate;
+      })();
+  if (ensureFoundingPitchExceptions(state)) {
+    await persist(state);
   }
-  if (!globalStore.__naplesListHydrate) {
-    globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
-      globalStore.__naplesListHydrate = undefined;
-    });
-  }
-  return globalStore.__naplesListHydrate;
+  return state;
 }
 
 async function persist(state: StoreShape): Promise<void> {
@@ -215,12 +363,41 @@ export async function getVendorById(id: string): Promise<Vendor | undefined> {
 
 export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const state = await ready();
-  const index = state.vendors.findIndex((item) => item.id === vendor.id);
-  if (index >= 0) {
-    state.vendors[index] = vendor;
+  vendor = { ...vendor, category: normalizeVendorCategory(vendor.category) };
+  state.vendors = dedupeVendorsBySlug(state.vendors);
+  const slugIndex = state.vendors.findIndex((item) => item.slug === vendor.slug);
+  const idIndex = state.vendors.findIndex((item) => item.id === vendor.id);
+  if (slugIndex >= 0) {
+    const existing = state.vendors[slugIndex];
+    const next = { ...vendor, id: existing.id, slug: existing.slug };
+    state.vendors[slugIndex] = next;
+    if (idIndex >= 0 && idIndex !== slugIndex) {
+      state.vendors.splice(idIndex, 1);
+    }
+    await persist(state);
+    return next;
+  }
+  if (idIndex >= 0) {
+    state.vendors[idIndex] = vendor;
   } else {
     state.vendors.push(vendor);
   }
+  await persist(state);
+  return vendor;
+}
+
+export async function ensureFoundingPitchQueue(): Promise<void> {
+  const state = await ready();
+  if (ensureFoundingPitchExceptions(state)) {
+    await persist(state);
+  }
+}
+
+export async function deleteVendor(id: string): Promise<Vendor | undefined> {
+  const state = await ready();
+  const vendor = state.vendors.find((item) => item.id === id);
+  if (!vendor) return undefined;
+  state.vendors = state.vendors.filter((item) => item.id !== id);
   await persist(state);
   return vendor;
 }
@@ -231,15 +408,45 @@ export async function updateVendor(
 ): Promise<Vendor | undefined> {
   const vendor = await getVendorById(id);
   if (!vendor) return undefined;
-  const next = { ...vendor, ...patch, id: vendor.id, slug: vendor.slug };
+  const next = {
+    ...vendor,
+    ...patch,
+    id: vendor.id,
+    slug: vendor.slug,
+    category: patch.category ? normalizeVendorCategory(patch.category) : vendor.category,
+  };
   return upsertVendor(next);
 }
 
 export async function addApplication(application: Application): Promise<Application> {
   const state = await ready();
   state.applications.unshift(application);
+  if (application.kind === "quote-request") {
+    const vendor = application.vendorSlug
+      ? state.vendors.find((item) => item.slug === application.vendorSlug)
+      : undefined;
+    const keys = [
+      application.category,
+      vendor?.demandCategory,
+      vendor?.category,
+    ].filter((value): value is string => Boolean(value));
+    for (const key of new Set(keys)) {
+      state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
+    }
+  }
   await persist(state);
   return application;
+}
+
+export async function listQuoteRequests(): Promise<Record<string, number>> {
+  return { ...(await ready()).quoteRequests };
+}
+
+export async function incrementQuoteRequests(category: string): Promise<Record<string, number>> {
+  const state = await ready();
+  state.quoteRequests[category] = (state.quoteRequests[category] ?? 0) + 1;
+  await persist(state);
+  return { ...state.quoteRequests };
 }
 
 export async function listApplications(): Promise<Application[]> {

@@ -46,3 +46,9 @@ next-env.d.ts
 data/vendors.csv
 data/vendors.json
 data/vendors.*
+
+# Private Demand Radar / DataForSEO matrices and operator lists
+dataforseo-matrix.json
+**/dataforseo-matrix.json
+ops/demand-radar.json
+naples-supply-demand/

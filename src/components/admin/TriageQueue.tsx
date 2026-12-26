@@ -10,6 +10,7 @@ import {
   normalizeWeights,
   rankExceptions,
 } from "@/lib/triage-scoring";
+import type { DemandRadarSignal, MarketSignalContext } from "@/lib/demand-radar";
 import type {
   AutonomyReadiness,
   ExceptionItem,
@@ -52,11 +53,15 @@ export function TriageQueue({
   telemetry,
   initialWeights,
   autonomyByType,
+  market,
+  topOpportunities,
 }: {
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
+  market: MarketSignalContext;
+  topOpportunities: DemandRadarSignal[];
 }) {
   const [type, setType] = useState<ExceptionType | "all">("all");
   const [bucket, setBucket] = useState<TriageBucket | "all">("all");
@@ -83,8 +88,8 @@ export function TriageQueue({
     (item) => item.agentStatus && item.agentStatus !== "idle",
   );
   const ranked = useMemo(
-    () => rankExceptions(open, weights, ruleReadyByType),
-    [open, weights, ruleReadyByType],
+    () => rankExceptions(open, weights, ruleReadyByType, market),
+    [open, weights, ruleReadyByType, market],
   );
   const visible = ranked.filter(({ exception, priority }) => {
     if (type !== "all" && exception.type !== type) return false;
@@ -229,6 +234,28 @@ export function TriageQueue({
       </section>
 
       <section className="studio-panel p-4">
+        <p className="studio-kicker">Market Intelligence Driving Priority</p>
+        {topOpportunities.length ? (
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {topOpportunities.map((item, index) => (
+              <div key={item.category} className="rounded-xl border border-white/10 p-3">
+                <p className="text-xs text-[#8aa0a8]">#{index + 1} mismatch</p>
+                <p className="mt-1 font-medium">{item.category}</p>
+                <p className="studio-mono mt-2 text-sm text-[#d4af6a]">
+                  Mismatch {Math.round(item.mismatchScore)} · ${Math.round(item.monthlyCommercialSearchValue).toLocaleString()}/mo
+                </p>
+                <p className="mt-1 text-xs text-[#8aa0a8]">{item.monetizationPlay}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-[#8aa0a8]">
+            Upload the private Demand Radar matrix to let Naples market mismatch steer this queue.
+          </p>
+        )}
+      </section>
+
+      <section className="studio-panel p-4">
         <button
           type="button"
           className="flex w-full items-center justify-between text-left"
@@ -237,7 +264,7 @@ export function TriageQueue({
           <span>
             <span className="studio-kicker">Tune Scoring Weights</span>
             <span className="mt-1 block text-sm text-[#8aa0a8]">
-              Six factors, normalized to 100%. Live re-rank as you move a slider.
+              Seven factors, normalized to 100%. Live re-rank as you move a slider.
             </span>
           </span>
           <span className="text-sm text-[#d4af6a]">{tuneOpen ? "Hide" : "Show"}</span>
@@ -453,9 +480,13 @@ function ScoreWaterfall({ priority }: { priority: PriorityBreakdown }) {
       <div className="mt-3 space-y-3">
         {priority.factors.map((factor) => (
           <div key={factor.key}>
-            <div className="flex justify-between text-xs text-[#8aa0a8]">
-              <span>{factor.label}</span>
-              <span className="studio-mono">
+            <div className="flex justify-between gap-3 text-xs text-[#8aa0a8]">
+              <span>
+                {factor.key === "demandRadar"
+                  ? `Market Signal: +${factor.points} pts${factor.detail ? ` · ${factor.detail}` : ""}`
+                  : factor.label}
+              </span>
+              <span className="studio-mono whitespace-nowrap">
                 {factor.raw} × {factor.weight}% = {factor.points}
               </span>
             </div>

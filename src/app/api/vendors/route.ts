@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
-import { listVendors, updateVendor, upsertVendor } from "@/lib/store";
-import { TRADE_CATEGORIES, type Vendor } from "@/lib/types";
+import { deleteVendor, ensureFoundingPitchQueue, getVendorBySlug, listVendors, updateVendor, upsertVendor } from "@/lib/store";
+import { normalizeVendorCategory } from "@/lib/store";
+import type { Vendor } from "@/lib/types";
 
 const vendorSchema = z.object({
   id: z.string().optional(),
   slug: z.string().min(1),
   name: z.string().min(1),
   displayName: z.string().min(1),
-  category: z.enum(TRADE_CATEGORIES),
+  category: z.string().trim().min(1),
   services: z.array(z.string()).default([]),
   website: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
@@ -36,6 +37,7 @@ const vendorSchema = z.object({
     .optional(),
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
+  demandCategory: z.string().nullable().optional(),
   billingStatus: z.enum(["active", "past_due", "canceled"]).optional(),
   stripeCustomerId: z.string().nullable().optional(),
   stripeSubscriptionId: z.string().nullable().optional(),
@@ -55,31 +57,55 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid vendor", details: parsed.error.flatten() }, { status: 400 });
   }
   const data = parsed.data;
+  const existing = await getVendorBySlug(data.slug);
   const vendor: Vendor = {
-    id: data.id ?? `v-${Date.now()}`,
+    id: existing?.id ?? data.id ?? `v-${Date.now()}`,
     slug: data.slug,
     name: data.name,
     displayName: data.displayName,
-    category: data.category,
+    category: normalizeVendorCategory(data.category),
     services: data.services,
-    website: data.website ?? null,
-    phone: data.phone ?? null,
-    phoneHref: data.phoneHref ?? null,
-    email: data.email ?? null,
-    address: data.address ?? null,
-    serviceArea: data.serviceArea ?? null,
-    hours: data.hours ?? null,
-    founded: data.founded ?? null,
-    license: data.license ?? null,
+    website: data.website ?? existing?.website ?? null,
+    phone: data.phone ?? existing?.phone ?? null,
+    phoneHref: data.phoneHref ?? existing?.phoneHref ?? null,
+    email: data.email ?? existing?.email ?? null,
+    address: data.address ?? existing?.address ?? null,
+    serviceArea: data.serviceArea ?? existing?.serviceArea ?? null,
+    hours: data.hours ?? existing?.hours ?? null,
+    founded: data.founded ?? existing?.founded ?? null,
+    license: data.license ?? existing?.license ?? null,
     blurb: data.blurb,
-    listingTier: data.listingTier ?? "basic",
-    preferred: data.preferred ?? data.listingTier === "preferred",
-    claimed: data.claimed ?? false,
-    pipelineStage: data.pipelineStage ?? "spotted",
-    mrr: data.mrr ?? 0,
-    verifiedLicense: data.verifiedLicense ?? false,
+    listingTier: data.listingTier ?? existing?.listingTier ?? "basic",
+    preferred: data.preferred ?? existing?.preferred ?? data.listingTier === "preferred",
+    claimed: data.claimed ?? existing?.claimed ?? false,
+    pipelineStage: data.pipelineStage ?? existing?.pipelineStage ?? "spotted",
+    mrr: data.mrr ?? existing?.mrr ?? 0,
+    verifiedLicense: data.verifiedLicense ?? existing?.verifiedLicense ?? false,
+    demandCategory: data.demandCategory ?? existing?.demandCategory ?? null,
   };
-  return NextResponse.json({ vendor: await upsertVendor(vendor) });
+  try {
+    const saved = await upsertVendor(vendor);
+    await ensureFoundingPitchQueue();
+    return NextResponse.json({ vendor: saved });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not save vendor" },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!requestHasAdminKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const id = new URL(request.url).searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json({ error: "Missing vendor id" }, { status: 400 });
+  }
+  const vendor = await deleteVendor(id);
+  if (!vendor) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ ok: true, vendor });
 }
 
 export async function PATCH(request: Request) {
@@ -95,5 +121,6 @@ export async function PATCH(request: Request) {
   }
   const vendor = await updateVendor(parsed.data.id, parsed.data.patch as Partial<Vendor>);
   if (!vendor) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  await ensureFoundingPitchQueue();
   return NextResponse.json({ vendor });
 }
