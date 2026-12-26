@@ -162,7 +162,32 @@ export type ExceptionScoringInput = {
   vendorServices?: string[];
 };
 
-export type AgentStatus = "idle" | "dispatched" | "working" | "completed" | "failed";
+export type AgentStatus =
+  | "idle"
+  | "dispatched"
+  | "working"
+  | "ready_for_review"
+  | "saving_draft"
+  | "completed"
+  | "failed";
+
+export type DeliverableChannel = "email" | "sms_call";
+
+export type DeliverableCheckoutLink = {
+  label: string;
+  url: string;
+};
+
+export type AgentDeliverable = {
+  channel: DeliverableChannel;
+  to: string;
+  subject: string;
+  body: string;
+  checkoutLinks?: DeliverableCheckoutLink[];
+  heyDraftUrl?: string | null;
+  heyDraftId?: string | null;
+  updatedAt?: string;
+};
 
 export type ExceptionItem = {
   id: string;
@@ -182,6 +207,7 @@ export type ExceptionItem = {
   agentStatus?: AgentStatus;
   agentDispatchedAt?: string;
   agentSummary?: string;
+  deliverable?: AgentDeliverable;
 };
 
 export type ScoringWeights = {
@@ -231,6 +257,7 @@ export type DecisionRecord = {
   agentStatus?: AgentStatus;
   agentDispatchedAt?: string;
   agentSummary?: string;
+  deliverable?: AgentDeliverable;
 };
 
 export type StandingRule = {
@@ -323,6 +350,7 @@ export type GrokEventType =
   | "interaction_logged"
   | "stripe_payment_received"
   | "stripe_payment_failed"
+  | "save_hey_draft"
   | "ping";
 
 export type GrokWebhookPayload = {
@@ -336,6 +364,9 @@ export type GrokWebhookPayload = {
   note: string | null;
   recommendedAction: string | null;
   ruleText: string | null;
+  to?: string | null;
+  subject?: string | null;
+  body?: string | null;
   timestamp: string;
 };
 

@@ -3,11 +3,40 @@ import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { addInteraction, getVendorById, updateAgentStatus } from "@/lib/store";
 
+const deliverableSchema = z.object({
+  channel: z.enum(["email", "sms_call"]).optional(),
+  to: z.string().optional(),
+  subject: z.string().optional(),
+  body: z.string().optional(),
+  checkoutLinks: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        url: z.string().min(1),
+      }),
+    )
+    .optional(),
+  heyDraftUrl: z.string().nullable().optional(),
+  heyDraftId: z.string().nullable().optional(),
+  updatedAt: z.string().optional(),
+});
+
 const schema = z.object({
   exceptionId: z.string().optional(),
   decisionId: z.string().optional(),
-  agentStatus: z.enum(["idle", "dispatched", "working", "completed", "failed"]).optional(),
+  agentStatus: z
+    .enum([
+      "idle",
+      "dispatched",
+      "working",
+      "ready_for_review",
+      "saving_draft",
+      "completed",
+      "failed",
+    ])
+    .optional(),
   agentSummary: z.string().optional(),
+  deliverable: deliverableSchema.optional(),
   interaction: z
     .object({
       vendorId: z.string().min(1),
@@ -41,12 +70,20 @@ export async function POST(request: Request) {
   }
 
   let agent = null;
-  if (parsed.data.agentStatus && (parsed.data.exceptionId || parsed.data.decisionId)) {
+  const canWriteAgent =
+    Boolean(parsed.data.exceptionId || parsed.data.decisionId) &&
+    Boolean(
+      parsed.data.agentStatus ||
+        parsed.data.agentSummary !== undefined ||
+        parsed.data.deliverable,
+    );
+  if (canWriteAgent) {
     agent = await updateAgentStatus({
       exceptionId: parsed.data.exceptionId,
       decisionId: parsed.data.decisionId,
       agentStatus: parsed.data.agentStatus,
       agentSummary: parsed.data.agentSummary,
+      deliverable: parsed.data.deliverable,
     });
   }
 
