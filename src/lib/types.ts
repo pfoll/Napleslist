@@ -14,6 +14,14 @@ export const TRADE_CATEGORIES = [
 
 export type TradeCategory = (typeof TRADE_CATEGORIES)[number];
 
+/** Original directory trades plus any Demand Radar / Studio category string. */
+export type VendorCategory = TradeCategory | (string & {});
+
+export const FEATURED_VENDOR_CATEGORIES = [
+  ...TRADE_CATEGORIES,
+  "Lawn & Landscaping",
+] as const;
+
 export type ListingTier = "basic" | "preferred" | "anchor";
 
 export type BillingStatus = "active" | "past_due" | "canceled";
@@ -33,7 +41,7 @@ export type Vendor = {
   slug: string;
   name: string;
   displayName: string;
-  category: TradeCategory;
+  category: VendorCategory;
   services: string[];
   website: string | null;
   phone: string | null;
@@ -51,6 +59,7 @@ export type Vendor = {
   pipelineStage: PipelineStage;
   mrr: number;
   verifiedLicense: boolean;
+  demandCategory?: string | null;
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
@@ -126,7 +135,8 @@ export type ReasonCode =
   | "DATA_PHONE_MISMATCH"
   | "DATA_DOMAIN_PARKED"
   | "DATA_POSSIBLE_DUPE"
-  | "SLA_NEWSLETTER_LOCK";
+  | "SLA_NEWSLETTER_LOCK"
+  | "DEMAND_RADAR_PROSPECT";
 
 export type DealKind = "anchor" | "preferred" | "founding-annual" | "sponsor" | "basic" | "none";
 
@@ -147,6 +157,9 @@ export type ExceptionScoringInput = {
   lastPreferredSeat: boolean;
   effortMinutes: number;
   listingTier: ListingTier;
+  demandCategory?: string | null;
+  vendorCategory?: string | null;
+  vendorServices?: string[];
 };
 
 export type AgentStatus = "idle" | "dispatched" | "working" | "completed" | "failed";
@@ -178,6 +191,7 @@ export type ScoringWeights = {
   conversion: number;
   scarcity: number;
   effort: number;
+  demandRadar: number;
 };
 
 export type TriageBucket = "P0" | "P1" | "P2" | "P3";
@@ -188,6 +202,7 @@ export type FactorContribution = {
   raw: number;
   weight: number;
   points: number;
+  detail?: string;
 };
 
 export type PriorityBreakdown = {

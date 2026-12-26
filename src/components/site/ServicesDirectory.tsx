@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { VendorCard } from "@/components/site/VendorCard";
-import { TRADE_CATEGORIES, type Vendor } from "@/lib/types";
+import { FEATURED_VENDOR_CATEGORIES, type Vendor } from "@/lib/types";
 
 type SortKey = "preferred" | "name" | "category";
 
@@ -17,6 +17,13 @@ export function ServicesDirectory({
   const [category, setCategory] = useState<string>("All");
   const [preferredOnly, setPreferredOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("preferred");
+
+  const categories = useMemo(() => {
+    const extras = vendors
+      .map((vendor) => vendor.category)
+      .filter((item) => !FEATURED_VENDOR_CATEGORIES.includes(item as (typeof FEATURED_VENDOR_CATEGORIES)[number]));
+    return ["All", ...FEATURED_VENDOR_CATEGORIES, ...new Set(extras)];
+  }, [vendors]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,7 +77,7 @@ export function ServicesDirectory({
         </select>
       </div>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-        {["All", ...TRADE_CATEGORIES].map((item) => (
+        {categories.map((item) => (
           <button
             key={item}
             type="button"

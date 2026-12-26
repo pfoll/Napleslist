@@ -1,0 +1,533 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  MONETIZATION_PLAYS,
+  type EnrichedDemandRadarCategory,
+  type EnrichedDemandRadarMatrix,
+  type MonetizationPlay,
+} from "@/lib/demand-radar";
+
+const PLAY_COLORS: Record<MonetizationPlay, string> = {
+  "Priority Anchor & Lead Rental": "#d4af6a",
+  "Fast-Start Preferred & Lead Rental": "#2a9d8f",
+  "Established / High-Competition": "#64748b",
+};
+
+type SortKey =
+  | "mismatch_score"
+  | "monthly_commercial_search_value"
+  | "naples_city_searches"
+  | "dma_searches"
+  | "cpc"
+  | "top5_avg_reviews"
+  | "leader_reviews"
+  | "quoteRequests"
+  | "category";
+
+export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMatrix }) {
+  const [matrix, setMatrix] = useState(initial);
+  const [play, setPlay] = useState<MonetizationPlay | "all">("all");
+  const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("mismatch_score");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [promoted, setPromoted] = useState<Record<string, boolean>>({});
+  const [uploadText, setUploadText] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return matrix.categories
+      .filter((row) => (play === "all" ? true : row.monetizationPlay === play))
+      .filter((row) => (q ? row.category.toLowerCase().includes(q) : true))
+      .sort((a, b) => {
+        const left = sortValue(a, sortKey);
+        const right = sortValue(b, sortKey);
+        if (typeof left === "string" && typeof right === "string") {
+          return sortDir === "asc" ? left.localeCompare(right) : right.localeCompare(left);
+        }
+        return sortDir === "asc" ? Number(left) - Number(right) : Number(right) - Number(left);
+      });
+  }, [matrix.categories, play, query, sortKey, sortDir]);
+
+  async function refresh() {
+    const response = await fetch("/api/demand-radar");
+    if (response.ok) {
+      setMatrix((await response.json()) as EnrichedDemandRadarMatrix);
+    }
+  }
+
+  async function uploadMatrix() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const payload = JSON.parse(uploadText) as unknown;
+      const response = await fetch("/api/demand-radar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json()) as EnrichedDemandRadarMatrix & { error?: string };
+      if (!response.ok) {
+        setMessage(data.error ?? "Could not save Demand Radar.");
+        return;
+      }
+      setMatrix(data);
+      setUploadText("");
+      setMessage(`Saved ${data.categories.length} categories to private Demand Radar storage.`);
+    } catch {
+      setMessage("Paste a valid Demand Radar JSON matrix.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function promote(category: string, prospect: EnrichedDemandRadarCategory["supply"]["sweet_spot_prospects"][number]) {
+    const key = `${category}::${prospect.name}`;
+    setBusy(true);
+    const response = await fetch("/api/demand-radar/promote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category,
+        prospect: {
+          name: prospect.name,
+          rating: prospect.rating,
+          reviews: prospect.reviews,
+          website: prospect.website,
+          phone: prospect.phone,
+        },
+      }),
+    });
+    setBusy(false);
+    if (response.ok) {
+      setPromoted((current) => ({ ...current, [key]: true }));
+      setMessage(`${prospect.name} is in the vendor pipeline and triage queue.`);
+      await refresh();
+    } else {
+      setMessage("Could not promote that prospect.");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-3 md:grid-cols-4">
+        <Stat label="Categories" value={String(matrix.categories.length)} hint={matrix.pulled_at ? `Pulled ${matrix.pulled_at}` : "Awaiting private upload"} />
+        <Stat
+          label="Sweet-spot operators"
+          value={String(matrix.categories.reduce((sum, row) => sum + row.supply.sweet_spot_prospects.length, 0))}
+          hint="4.7+ stars · 15–75 reviews"
+        />
+        <Stat
+          label="Monthly commercial value"
+          value={`$${Math.round(matrix.categories.reduce((sum, row) => sum + row.demand.monthly_commercial_search_value, 0)).toLocaleString()}`}
+          hint="Searches × CPC"
+        />
+        <Stat
+          label="Live quote requests"
+          value={String(matrix.categories.reduce((sum, row) => sum + row.quoteRequests, 0))}
+          hint="Studio demand captured from homeowner quotes"
+        />
+      </section>
+
+      {matrix.empty ? (
+        <section className="studio-panel p-5">
+          <p className="studio-kicker">Private matrix</p>
+          <h2 className="mt-2 font-serif text-3xl">Demand Radar is empty</h2>
+          <p className="mt-2 max-w-3xl text-sm text-[#8aa0a8]">
+            Upload the private DataForSEO matrix here. Prospect names, phones, and websites stay in private Vercel Blob storage and never enter the public repository.
+          </p>
+        </section>
+      ) : (
+        <section className="grid gap-5 xl:grid-cols-2">
+          <ScatterPlot categories={matrix.categories} />
+          <ParetoChart categories={matrix.categories} />
+        </section>
+      )}
+
+      <section className="studio-panel p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="studio-kicker">32-category operating table</p>
+            <p className="mt-1 text-sm text-[#8aa0a8]">Default sort is mismatch score, highest first.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search categories"
+              className="min-h-10 rounded-full border border-white/10 bg-[#090d10] px-3 text-sm"
+            />
+            <select
+              value={sortKey}
+              onChange={(event) => setSortKey(event.target.value as SortKey)}
+              className="min-h-10 rounded-full border border-white/10 bg-[#090d10] px-3 text-sm"
+            >
+              <option value="mismatch_score">Mismatch Score</option>
+              <option value="monthly_commercial_search_value">Commercial Value</option>
+              <option value="naples_city_searches">Naples Searches</option>
+              <option value="dma_searches">DMA Searches</option>
+              <option value="cpc">CPC</option>
+              <option value="top5_avg_reviews">Top-5 Avg Reviews</option>
+              <option value="leader_reviews">Leader Reviews</option>
+              <option value="quoteRequests">Quote Requests</option>
+              <option value="category">Category</option>
+            </select>
+            <button
+              type="button"
+              className="rounded-full border border-white/10 px-3 py-1 text-sm"
+              onClick={() => setSortDir((value) => (value === "desc" ? "asc" : "desc"))}
+            >
+              {sortDir === "desc" ? "High to low" : "Low to high"}
+            </button>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(["all", ...MONETIZATION_PLAYS] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setPlay(item)}
+              className={`rounded-full px-3 py-1 text-sm ${play === item ? "bg-[#0e5664]" : "border border-white/10"}`}
+            >
+              {item === "all" ? "All" : item}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-[0.14em] text-[#8aa0a8]">
+              <tr>
+                {["Category", "Naples", "DMA", "CPC", "$/mo", "Top-5 Avg", "Leader Rev", "FL Licensing", "Mismatch", "Quotes"].map((label) => (
+                  <th key={label} className="px-2 py-2 font-semibold">{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const open = expanded === row.category;
+                return (
+                  <FragmentRow
+                    key={row.category}
+                    row={row}
+                    open={open}
+                    promoted={promoted}
+                    busy={busy}
+                    onToggle={() => setExpanded(open ? null : row.category)}
+                    onPromote={promote}
+                  />
+                );
+              })}
+            </tbody>
+          </table>
+          {rows.length === 0 ? <p className="px-2 py-6 text-[#8aa0a8]">No categories match this filter.</p> : null}
+        </div>
+      </section>
+
+      <section className="studio-panel p-4">
+        <p className="studio-kicker">Upload private matrix</p>
+        <p className="mt-1 text-sm text-[#8aa0a8]">
+          Paste the Demand Radar JSON. It is stored at ops/demand-radar.json with private Blob access.
+        </p>
+        <textarea
+          value={uploadText}
+          onChange={(event) => setUploadText(event.target.value)}
+          placeholder='{"title":"Naples Demand Radar","categories":[...]}'
+          className="mt-3 min-h-32 w-full rounded-xl border border-white/10 bg-[#090d10] p-3 text-sm"
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button className="btn btn-teal" type="button" disabled={busy || !uploadText.trim()} onClick={() => void uploadMatrix()}>
+            Save to private storage
+          </button>
+          {message ? <p className="text-sm text-[#d4af6a]">{message}</p> : null}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function FragmentRow({
+  row,
+  open,
+  promoted,
+  busy,
+  onToggle,
+  onPromote,
+}: {
+  row: EnrichedDemandRadarCategory;
+  open: boolean;
+  promoted: Record<string, boolean>;
+  busy: boolean;
+  onToggle: () => void;
+  onPromote: (
+    category: string,
+    prospect: EnrichedDemandRadarCategory["supply"]["sweet_spot_prospects"][number],
+  ) => Promise<void>;
+}) {
+  return (
+    <>
+      <tr className="cursor-pointer border-t border-white/8 hover:bg-white/3" onClick={onToggle}>
+        <td className="px-2 py-3">
+          <div className="font-medium">{row.category}</div>
+          <div className="text-xs" style={{ color: PLAY_COLORS[row.monetizationPlay] }}>{row.monetizationPlay}</div>
+        </td>
+        <td className="studio-mono px-2 py-3">{row.demand.naples_city_searches.toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">{row.demand.dma_searches.toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">${row.demand.cpc_used_for_commercial_value.toFixed(2)}</td>
+        <td className="studio-mono px-2 py-3">${Math.round(row.demand.monthly_commercial_search_value).toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">{row.supply.top5_avg_reviews.toFixed(0)}</td>
+        <td className="studio-mono px-2 py-3">{row.supply.leader_reviews.toLocaleString()}</td>
+        <td className="px-2 py-3">{row.licensing ?? "—"}</td>
+        <td className="studio-mono px-2 py-3 text-[#d4af6a]">{row.mismatch_score.toFixed(0)}</td>
+        <td className="studio-mono px-2 py-3">{row.quoteRequests}</td>
+      </tr>
+      {open ? (
+        <tr className="border-t border-white/5 bg-black/20">
+          <td colSpan={10} className="px-3 py-4">
+            <p className="studio-kicker">Sweet-spot Naples operators</p>
+            <p className="mt-1 text-xs text-[#8aa0a8]">
+              {row.vendorCount} Naples List vendors currently map to this trade · {row.supply.sweet_spot_count} sweet-spot prospects
+            </p>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {row.supply.sweet_spot_prospects.map((prospect) => {
+                const key = `${row.category}::${prospect.name}`;
+                const done = Boolean(promoted[key]);
+                return (
+                  <div key={key} className="rounded-xl border border-white/10 p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-medium">{prospect.name}</p>
+                        <p className="studio-mono text-xs text-[#8aa0a8]">
+                          {prospect.rating.toFixed(1)}★ · {prospect.reviews} reviews
+                          {prospect.rank != null ? ` · Maps #${prospect.rank}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`rounded-full px-3 py-1 text-xs ${done ? "bg-[#2a9d8f] text-white" : "bg-[#d4af6a] text-[#1f2a2e]"}`}
+                        disabled={busy || done}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void onPromote(row.category, prospect);
+                        }}
+                      >
+                        {done ? "Promoted ✓" : "Promote to Outreach"}
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                      {prospect.phone ? <span className="studio-mono">{prospect.phone}</span> : <span className="text-[#8aa0a8]">No phone listed</span>}
+                      {prospect.website ? (
+                        <a href={prospect.website} target="_blank" rel="noreferrer" className="text-[#7ec8d4] underline" onClick={(event) => event.stopPropagation()}>
+                          Website
+                        </a>
+                      ) : (
+                        <span className="text-[#8aa0a8]">No website listed</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {row.supply.sweet_spot_prospects.length === 0 ? (
+                <p className="text-sm text-[#8aa0a8]">No sweet-spot operators in this category yet.</p>
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+function ScatterPlot({ categories }: { categories: EnrichedDemandRadarCategory[] }) {
+  const [hover, setHover] = useState<EnrichedDemandRadarCategory | null>(null);
+  const width = 560;
+  const height = 340;
+  const pad = { l: 52, r: 18, t: 18, b: 42 };
+  const maxX = Math.max(80, ...categories.map((row) => row.supply.top5_avg_reviews));
+  const maxY = Math.max(1, ...categories.map((row) => row.demand.monthly_commercial_search_value));
+  const xSplit = median(categories.map((row) => row.supply.top5_avg_reviews));
+  const ySplit = median(categories.map((row) => row.demand.monthly_commercial_search_value));
+  const x = (value: number) => pad.l + (value / maxX) * (width - pad.l - pad.r);
+  const y = (value: number) => height - pad.b - (value / maxY) * (height - pad.t - pad.b);
+
+  return (
+    <div className="studio-panel relative p-4">
+      <p className="studio-kicker">Demand vs supply</p>
+      <h2 className="mt-1 font-serif text-2xl">Sweet-spot scatter</h2>
+      <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 w-full">
+        <rect
+          x={pad.l}
+          y={pad.t}
+          width={Math.max(0, x(xSplit) - pad.l)}
+          height={Math.max(0, y(ySplit) - pad.t)}
+          fill="rgba(212,175,106,0.12)"
+        />
+        <text x={pad.l + 8} y={pad.t + 16} fill="#d4af6a" fontSize="11">
+          High-Demand · Thin-Supply Sweet Spot
+        </text>
+        <line x1={pad.l} y1={height - pad.b} x2={width - pad.r} y2={height - pad.b} stroke="rgba(255,255,255,0.18)" />
+        <line x1={pad.l} y1={pad.t} x2={pad.l} y2={height - pad.b} stroke="rgba(255,255,255,0.18)" />
+        <text x={width / 2} y={height - 10} fill="#8aa0a8" fontSize="11" textAnchor="middle">Top-5 Avg Reviews</text>
+        <text x={14} y={height / 2} fill="#8aa0a8" fontSize="11" transform={`rotate(-90 14 ${height / 2})`} textAnchor="middle">
+          Monthly Commercial Search Value
+        </text>
+        {categories.map((row) => (
+          <circle
+            key={row.category}
+            cx={x(row.supply.top5_avg_reviews)}
+            cy={y(row.demand.monthly_commercial_search_value)}
+            r={hover?.category === row.category ? 8 : 6}
+            fill={PLAY_COLORS[row.monetizationPlay]}
+            opacity={0.92}
+            onMouseEnter={() => setHover(row)}
+            onMouseLeave={() => setHover(null)}
+          />
+        ))}
+      </svg>
+      {hover ? (
+        <div className="pointer-events-none absolute right-4 top-16 max-w-xs rounded-xl border border-white/10 bg-[#090d10] p-3 text-xs shadow-xl">
+          <p className="font-medium">{hover.category}</p>
+          <p className="mt-1 text-[#8aa0a8]">{hover.monetizationPlay}</p>
+          <p className="studio-mono mt-2">Naples {hover.demand.naples_city_searches.toLocaleString()} · DMA {hover.demand.dma_searches.toLocaleString()}</p>
+          <p className="studio-mono">CPC ${hover.demand.cpc_used_for_commercial_value.toFixed(2)} · ${Math.round(hover.demand.monthly_commercial_search_value).toLocaleString()}/mo</p>
+          <p className="studio-mono">Top-5 avg {hover.supply.top5_avg_reviews.toFixed(0)} reviews · Mismatch {hover.mismatch_score.toFixed(0)}</p>
+        </div>
+      ) : null}
+      <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#8aa0a8]">
+        {MONETIZATION_PLAYS.map((play) => (
+          <span key={play} className="inline-flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: PLAY_COLORS[play] }} />
+            {play}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ParetoChart({ categories }: { categories: EnrichedDemandRadarCategory[] }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const ranked = [...categories].sort(
+    (a, b) => b.demand.monthly_commercial_search_value - a.demand.monthly_commercial_search_value,
+  );
+  const top = ranked.slice(0, 12);
+  const total = ranked.reduce((sum, row) => sum + row.demand.monthly_commercial_search_value, 0) || 1;
+  let running = 0;
+  const points = top.map((row) => {
+    running += row.demand.monthly_commercial_search_value;
+    return { row, cumulative: (running / total) * 100 };
+  });
+  const width = 560;
+  const height = 340;
+  const pad = { l: 48, r: 36, t: 18, b: 78 };
+  const maxY = Math.max(1, ...top.map((row) => row.demand.monthly_commercial_search_value));
+  const barW = top.length ? (width - pad.l - pad.r) / top.length : 0;
+  const y = (value: number) => height - pad.b - (value / maxY) * (height - pad.t - pad.b);
+  const yPct = (value: number) => height - pad.b - (value / 100) * (height - pad.t - pad.b);
+  const line = points
+    .map((point, index) => `${pad.l + index * barW + barW / 2},${yPct(point.cumulative)}`)
+    .join(" ");
+
+  return (
+    <div className="studio-panel relative p-4">
+      <p className="studio-kicker">Pareto of commercial demand</p>
+      <h2 className="mt-1 font-serif text-2xl">Where search dollars concentrate</h2>
+      <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 w-full">
+        <line x1={pad.l} y1={height - pad.b} x2={width - pad.r} y2={height - pad.b} stroke="rgba(255,255,255,0.18)" />
+        {points.map((point, index) => {
+          const x = pad.l + index * barW + 6;
+          const barHeight = height - pad.b - y(point.row.demand.monthly_commercial_search_value);
+          return (
+            <g key={point.row.category} onMouseEnter={() => setHover(point.row.category)} onMouseLeave={() => setHover(null)}>
+              <rect
+                x={x}
+                y={y(point.row.demand.monthly_commercial_search_value)}
+                width={Math.max(8, barW - 12)}
+                height={Math.max(0, barHeight)}
+                fill={PLAY_COLORS[point.row.monetizationPlay]}
+                opacity={hover === point.row.category ? 1 : 0.82}
+              />
+              <text
+                x={x + Math.max(8, barW - 12) / 2}
+                y={height - pad.b + 14}
+                fill="#8aa0a8"
+                fontSize="9"
+                textAnchor="end"
+                transform={`rotate(-40 ${x + Math.max(8, barW - 12) / 2} ${height - pad.b + 14})`}
+              >
+                {point.row.category.length > 18 ? `${point.row.category.slice(0, 16)}…` : point.row.category}
+              </text>
+            </g>
+          );
+        })}
+        {line ? <polyline fill="none" stroke="#d4af6a" strokeWidth="2" points={line} /> : null}
+        {points.map((point, index) => (
+          <circle
+            key={`${point.row.category}-dot`}
+            cx={pad.l + index * barW + barW / 2}
+            cy={yPct(point.cumulative)}
+            r={3}
+            fill="#d4af6a"
+          />
+        ))}
+      </svg>
+      {hover ? (
+        <div className="pointer-events-none absolute right-4 top-16 rounded-xl border border-white/10 bg-[#090d10] p-3 text-xs shadow-xl">
+          {(() => {
+            const point = points.find((item) => item.row.category === hover);
+            if (!point) return null;
+            return (
+              <>
+                <p className="font-medium">{point.row.category}</p>
+                <p className="studio-mono mt-1">${Math.round(point.row.demand.monthly_commercial_search_value).toLocaleString()}/mo</p>
+                <p className="studio-mono text-[#d4af6a]">{point.cumulative.toFixed(1)}% cumulative</p>
+              </>
+            );
+          })()}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="studio-panel p-4">
+      <p className="studio-kicker">{label}</p>
+      <p className="studio-mono mt-2 text-2xl font-semibold">{value}</p>
+      <p className="mt-2 text-xs text-[#8aa0a8]">{hint}</p>
+    </div>
+  );
+}
+
+function sortValue(row: EnrichedDemandRadarCategory, key: SortKey): string | number {
+  switch (key) {
+    case "category":
+      return row.category;
+    case "monthly_commercial_search_value":
+      return row.demand.monthly_commercial_search_value;
+    case "naples_city_searches":
+      return row.demand.naples_city_searches;
+    case "dma_searches":
+      return row.demand.dma_searches;
+    case "cpc":
+      return row.demand.cpc_used_for_commercial_value;
+    case "top5_avg_reviews":
+      return row.supply.top5_avg_reviews;
+    case "leader_reviews":
+      return row.supply.leader_reviews;
+    case "quoteRequests":
+      return row.quoteRequests;
+    default:
+      return row.mismatch_score;
+  }
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}

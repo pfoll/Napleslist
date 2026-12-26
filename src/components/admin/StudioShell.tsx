@@ -6,6 +6,7 @@ import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
 
 const titles: Record<string, string> = {
   "/admin": "Exception Triage Command Center",
+  "/admin/demand-radar": "Demand Radar",
   "/admin/memory": "Decision Memory & Rules",
   "/admin/interactions": "Calls, Emails & Outcomes",
   "/admin/ideas": "Ideas Vault",
@@ -16,6 +17,7 @@ const titles: Record<string, string> = {
 
 const tabs = [
   { href: "/admin", label: "Triage Queue" },
+  { href: "/admin/demand-radar", label: "Demand Radar" },
   { href: "/admin/memory", label: "Decision Memory & Rules" },
   { href: "/admin/interactions", label: "Calls & Emails" },
   { href: "/admin/ideas", label: "Ideas Vault" },
