@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import { shouldDispatchAgentWork } from "@/lib/queue-review";
 import {
   getVendorById,
   listDecisions,
@@ -32,12 +33,24 @@ export async function POST(request: Request) {
   }
   try {
     const result = await recordDecision(parsed.data);
-    const shouldDispatch =
-      parsed.data.patrickDecision === "approve" ||
-      parsed.data.patrickDecision === "reject";
+    const vendor = await getVendorById(result.exception.entityId);
 
-    if (shouldDispatch) {
-      const vendor = await getVendorById(result.exception.entityId);
+    if (result.rule) {
+      await sendGrokWebhook({
+        eventType: "rule_saved",
+        exceptionId: result.exception.id,
+        vendorId: vendor?.id ?? result.exception.entityId,
+        vendorName: vendor?.displayName ?? result.exception.entityLabel,
+        category: vendor?.category ?? result.exception.type,
+        reasonCode: result.exception.reasonCode,
+        actionTaken: "rule_saved",
+        note: result.rule.rule,
+        recommendedAction: result.exception.recommendation,
+        ruleText: result.rule.rule,
+      });
+    }
+
+    if (shouldDispatchAgentWork(parsed.data.patrickDecision)) {
       const dispatchedAt = new Date().toISOString();
       await updateAgentStatus({
         exceptionId: result.exception.id,
@@ -47,10 +60,7 @@ export async function POST(request: Request) {
         agentSummary: "Sent to Grok Bot · Working",
       });
       const webhook = await sendGrokWebhook({
-        eventType:
-          parsed.data.patrickDecision === "approve"
-            ? "exception_approved"
-            : "exception_rejected",
+        eventType: "exception_approved",
         exceptionId: result.exception.id,
         vendorId: vendor?.id ?? result.exception.entityId,
         vendorName: vendor?.displayName ?? result.exception.entityLabel,
@@ -62,20 +72,6 @@ export async function POST(request: Request) {
         ruleText: parsed.data.ruleText ?? null,
         timestamp: dispatchedAt,
       });
-      if (result.rule) {
-        await sendGrokWebhook({
-          eventType: "rule_saved",
-          exceptionId: result.exception.id,
-          vendorId: vendor?.id ?? result.exception.entityId,
-          vendorName: vendor?.displayName ?? result.exception.entityLabel,
-          category: vendor?.category ?? result.exception.type,
-          reasonCode: result.exception.reasonCode,
-          actionTaken: "rule_saved",
-          note: result.rule.rule,
-          recommendedAction: result.exception.recommendation,
-          ruleText: result.rule.rule,
-        });
-      }
       const agent = await updateAgentStatus({
         exceptionId: result.exception.id,
         decisionId: result.decision.id,

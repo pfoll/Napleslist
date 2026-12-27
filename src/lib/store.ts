@@ -2,7 +2,8 @@ import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
-import { scarcityGrid } from "@/lib/scarcity";
+import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
+import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
   AgentDeliverable,
@@ -85,6 +86,7 @@ function createStore(): StoreShape {
     quoteRequests: {},
   };
   ensureFoundingPitchExceptions(seeded);
+  clearInactiveQueueAgentWork(seeded.exceptions, seeded.decisions);
   return seeded;
 }
 
@@ -115,102 +117,43 @@ function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
   return unique;
 }
 
-function foundingPitchException(vendor: Vendor, vendors: Vendor[]): ExceptionItem {
-  const seats = scarcityGrid(vendors).find((row) => row.category === vendor.category);
-  const anchorsOpen = seats?.anchorsOpen ?? 1;
-  const preferredOpen = seats?.preferredOpen ?? 3;
-  return {
-    id: `ex-founding-${vendor.slug}`,
-    type: "founding-pitch",
-    entityId: vendor.id,
-    entityLabel: vendor.displayName,
-    title: `${vendor.displayName} is ready for a founding pitch`,
-    why: `${vendor.displayName} is a basic ${vendor.category} listing in the founding-pitch pipeline and does not yet have an open outreach exception. ${vendor.category} still has ${anchorsOpen} Anchor and ${preferredOpen} Preferred seats open.`,
-    confidence: 0.86,
-    evidence: [
-      { label: "Public profile", href: `/services/${vendor.slug}` },
-      { label: "Vendor pipeline", href: "/admin/vendors" },
-    ],
-    impact: `Founding outreach · ${vendor.category}`,
-    revenueImpact: anchorsOpen > 0 ? 349 : 99,
-    recommendation:
-      "Approve and execute founding outreach. Lead with the Exclusive Category Anchor if the seat is open, otherwise the $99/mo founding Preferred offer.",
-    status: "open",
-    reasonCode: anchorsOpen > 0 ? "REV_ANCHOR_READY" : "REV_FOUNDING_BATCH",
-    scoring: {
-      mrrAtStake: anchorsOpen > 0 ? 349 : 99,
-      dealKind: anchorsOpen > 0 ? "anchor" : "preferred",
-      inactiveEntity: false,
-      wrongContact: false,
-      parkedUrl: false,
-      lowReview: false,
-      preferredListing: false,
-      hoursToDeadline: 72,
-      ownerOperated: true,
-      liveProfile: Boolean(vendor.website || vendor.phone),
-      unverified: !vendor.verifiedLicense,
-      anchorsOpen,
-      preferredOpen,
-      lastPreferredSeat: preferredOpen === 1,
-      effortMinutes: 15,
-      listingTier: "basic",
-      demandCategory: vendor.demandCategory ?? null,
-      vendorCategory: vendor.category,
-      vendorServices: vendor.services,
-    },
-    agentStatus: "idle",
-  };
-}
-
-function ensureFoundingPitchExceptions(state: StoreShape): boolean {
-  let changed = false;
-  for (const vendor of state.vendors) {
-    if (vendor.pipelineStage !== "founding-pitch" || vendor.listingTier !== "basic") {
-      continue;
-    }
-    if (vendor.demandCategory) {
-      continue;
-    }
-    const stableId = `ex-founding-${vendor.slug}`;
-    const related = state.exceptions.filter(
-      (exception) =>
-        exception.id === stableId ||
-        exception.id.startsWith(`${stableId}-`) ||
-        (exception.entityId === vendor.id && exception.reasonCode !== "DEMAND_RADAR_PROSPECT" && exception.type === "founding-pitch"),
-    );
-    const openRelated = related.filter((exception) => exception.status === "open");
-    if (openRelated.length) {
-      const keeper =
-        openRelated.find((exception) => exception.id === stableId) ?? openRelated[0];
-      if (keeper.entityId !== vendor.id || keeper.entityLabel !== vendor.displayName) {
-        keeper.entityId = vendor.id;
-        keeper.entityLabel = vendor.displayName;
-        changed = true;
-      }
-      for (const extra of openRelated) {
-        if (extra.id !== keeper.id) {
-          extra.status = "deferred";
-          changed = true;
-        }
-      }
-      continue;
-    }
-    const existing = state.exceptions.find((exception) => exception.id === stableId);
-    const exception = foundingPitchException(vendor, state.vendors);
-    if (existing) {
-      exception.id = `${stableId}-${Date.now()}`;
-    }
-    state.exceptions.unshift(normalizeException(exception));
-    changed = true;
-  }
-  return changed;
-}
-
 function normalizeException(exception: ExceptionItem): ExceptionItem {
   return {
     ...exception,
     agentStatus: exception.agentStatus ?? "idle",
   };
+}
+
+function foundingPitchExceptionsNeedPersist(
+  before: ExceptionItem[] | undefined,
+  after: ExceptionItem[],
+): boolean {
+  if (!Array.isArray(before)) return after.length > 0;
+  if (before.length !== after.length) return true;
+  const previous = new Map(before.map((item) => [item.id, item]));
+  return after.some((item) => {
+    const prior = previous.get(item.id);
+    return (
+      !prior ||
+      prior.status !== item.status ||
+      prior.entityId !== item.entityId ||
+      prior.entityLabel !== item.entityLabel ||
+      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle")
+    );
+  });
+}
+
+function queueDecisionsNeedPersist(
+  before: StoreShape["decisions"] | undefined,
+  after: StoreShape["decisions"],
+): boolean {
+  if (!Array.isArray(before)) return false;
+  if (before.length !== after.length) return true;
+  const previous = new Map(before.map((item) => [item.id, item]));
+  return after.some((item) => {
+    const prior = previous.get(item.id);
+    return !prior || (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle");
+  });
 }
 
 export function mergeDeliverable(
@@ -302,6 +245,7 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       raw.quoteRequests && typeof raw.quoteRequests === "object" ? raw.quoteRequests : {},
   };
   ensureFoundingPitchExceptions(hydrated);
+  clearInactiveQueueAgentWork(hydrated.exceptions, hydrated.decisions);
   return hydrated;
 }
 
@@ -319,9 +263,15 @@ async function readBlobState(): Promise<StoreShape | null> {
   const hydrated = hydrateShape(parsed);
   const vendorsChanged =
     Array.isArray(parsed.vendors) && parsed.vendors.length !== hydrated.vendors.length;
-  const exceptionsChanged =
-    Array.isArray(parsed.exceptions) && parsed.exceptions.length !== hydrated.exceptions.length;
-  if (vendorsChanged || exceptionsChanged) {
+  const exceptionsChanged = foundingPitchExceptionsNeedPersist(
+    parsed.exceptions,
+    hydrated.exceptions,
+  );
+  const decisionsChanged = queueDecisionsNeedPersist(
+    parsed.decisions,
+    hydrated.decisions,
+  );
+  if (vendorsChanged || exceptionsChanged || decisionsChanged) {
     await writeBlobState(hydrated);
   }
   return hydrated;
@@ -363,6 +313,10 @@ function memoryStore(): StoreShape {
     globalStore.__naplesListStore.vendors,
   );
   ensureFoundingPitchExceptions(globalStore.__naplesListStore);
+  clearInactiveQueueAgentWork(
+    globalStore.__naplesListStore.exceptions,
+    globalStore.__naplesListStore.decisions,
+  );
   return globalStore.__naplesListStore;
 }
 
@@ -393,7 +347,12 @@ async function ready(): Promise<StoreShape> {
         }
         return globalStore.__naplesListHydrate;
       })();
-  if (ensureFoundingPitchExceptions(state)) {
+  const foundingPitchChanged = ensureFoundingPitchExceptions(state);
+  const inactiveQueueChanged = clearInactiveQueueAgentWork(
+    state.exceptions,
+    state.decisions,
+  );
+  if (foundingPitchChanged || inactiveQueueChanged) {
     await persist(state);
   }
   return state;
@@ -444,7 +403,12 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
 
 export async function ensureFoundingPitchQueue(): Promise<void> {
   const state = await ready();
-  if (ensureFoundingPitchExceptions(state)) {
+  const foundingPitchChanged = ensureFoundingPitchExceptions(state);
+  const inactiveQueueChanged = clearInactiveQueueAgentWork(
+    state.exceptions,
+    state.decisions,
+  );
+  if (foundingPitchChanged || inactiveQueueChanged) {
     await persist(state);
   }
 }
@@ -574,6 +538,11 @@ export async function recordDecision(input: {
   } as const;
 
   exception.status = statusMap[input.patrickDecision];
+  if (input.patrickDecision === "reject" || input.patrickDecision === "defer") {
+    exception.agentStatus = "idle";
+    exception.agentSummary = undefined;
+    exception.agentDispatchedAt = undefined;
+  }
 
   const decision: DecisionRecord = {
     id: `dec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
