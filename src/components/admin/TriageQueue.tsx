@@ -5,6 +5,10 @@ import {
   DraftReviewCard,
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
+import {
+  flattenGroupedQueue,
+  groupPriorityQueue,
+} from "@/lib/queue-groups";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import { rankExceptions } from "@/lib/triage-scoring";
 import type { MarketSignalContext } from "@/lib/demand-radar";
@@ -38,6 +42,13 @@ function twoSentences(text: string) {
     .join(" ");
 }
 
+function decisionToast(decision: TriageDecision) {
+  if (decision === "approve") return "Sent to Grok Bot · added to Ready for Review";
+  if (decision === "defer") return "Skipped · removed from Priority Queue";
+  if (decision === "reject") return "Rejected · removed from Priority Queue";
+  return "Decision recorded";
+}
+
 export function TriageQueue({
   exceptions,
   telemetry,
@@ -54,6 +65,8 @@ export function TriageQueue({
   const [view, setView] = useState<QueueView>("priority");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
+  const [toast, setToast] = useState("");
+  const [query, setQuery] = useState("");
   const [scoreOpen, setScoreOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [items, setItems] = useState(exceptions);
@@ -71,6 +84,8 @@ export function TriageQueue({
     () => rankExceptions(open, initialWeights, ruleReadyByType, market),
     [open, initialWeights, ruleReadyByType, market],
   );
+  const grouped = useMemo(() => groupPriorityQueue(ranked, query), [ranked, query]);
+  const visiblePriority = useMemo(() => flattenGroupedQueue(grouped), [grouped]);
   const rankedReview = useMemo(() => {
     const order: Record<string, number> = {
       ready_for_review: 0,
@@ -102,6 +117,10 @@ export function TriageQueue({
     setMessage("");
   }
 
+  function showToast(text: string) {
+    setToast(text);
+  }
+
   function openItem(id: string) {
     setSelectedId(id);
     setDrawerOpen(true);
@@ -126,6 +145,12 @@ export function TriageQueue({
       document.body.style.overflow = previous;
     };
   }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   async function refreshExceptions() {
     const response = await fetch("/api/exceptions");
@@ -156,14 +181,9 @@ export function TriageQueue({
       const data = (await response.json()) as { exception?: ExceptionItem };
       if (data.exception) replaceException(data.exception);
       setReason("");
-      if (decision === "approve") {
-        setView("review");
-        setSelectedId(selectedException.id);
-        setDrawerOpen(true);
-        setMessage(data.exception?.agentSummary || "Sent to Grok Bot.");
-      } else {
-        closeDrawer();
-      }
+      setView("priority");
+      closeDrawer();
+      showToast(decisionToast(decision));
     } else {
       setMessage("Could not record that decision.");
     }
@@ -180,7 +200,7 @@ export function TriageQueue({
       const list =
         view === "review"
           ? rankedReview.map((item) => item.id)
-          : ranked.map((item) => item.exception.id);
+          : visiblePriority.map((item) => item.exception.id);
       const index = list.findIndex((id) => id === selectedId);
       if (event.key === "j" || event.key === "J") {
         const next = list[Math.min(list.length - 1, Math.max(0, index) + (index < 0 ? 0 : 1))];
@@ -227,6 +247,7 @@ export function TriageQueue({
             className={`rounded-full px-3 py-1.5 text-sm ${
               view === "priority" ? "bg-white/10 text-white" : "text-[#8aa0a8]"
             }`}
+            aria-pressed={view === "priority"}
           >
             Priority Queue
           </button>
@@ -239,29 +260,59 @@ export function TriageQueue({
             className={`rounded-full px-3 py-1.5 text-sm ${
               view === "review" ? "bg-white/10 text-white" : "text-[#8aa0a8]"
             }`}
+            aria-pressed={view === "review"}
           >
             Ready for Review ({reviewCount})
           </button>
         </div>
       </div>
 
-      <div className="space-y-1">
+      {view === "priority" ? (
+        <label className="block">
+          <span className="sr-only">Search Priority Queue</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search actions"
+            className="min-h-10 w-full rounded-full border border-white/10 bg-[#090d10] px-4 text-sm"
+          />
+        </label>
+      ) : null}
+
+      <div className="space-y-5">
         {view === "priority"
-          ? ranked.map(({ exception, priority }) => (
-              <button
-                key={exception.id}
-                type="button"
-                onClick={() => openItem(exception.id)}
-                className="w-full rounded-2xl px-4 py-4 text-left hover:bg-white/4"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-medium">{exception.entityLabel}</p>
-                  <span className="studio-mono text-xs text-[#8aa0a8]">
-                    {priority.bucket} · {priority.score.toFixed(0)}
+          ? grouped.map((group) => (
+              <section key={group.id} aria-labelledby={`queue-group-${group.id}`}>
+                <div className="mb-1 flex items-center justify-between gap-3 px-4">
+                  <h2
+                    id={`queue-group-${group.id}`}
+                    className="studio-kicker text-[#c5d2d6]"
+                  >
+                    {group.label}
+                  </h2>
+                  <span className="studio-mono rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-[#8aa0a8]">
+                    {group.items.length}
                   </span>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-[#8aa0a8]">{oneLine(exception.why)}</p>
-              </button>
+                <div className="space-y-1">
+                  {group.items.map(({ exception, priority }) => (
+                    <button
+                      key={exception.id}
+                      type="button"
+                      onClick={() => openItem(exception.id)}
+                      className="w-full rounded-2xl px-4 py-4 text-left hover:bg-white/4"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="font-medium">{exception.entityLabel}</p>
+                        <span className="studio-mono text-xs text-[#8aa0a8]">
+                          {priority.bucket} · {priority.score.toFixed(0)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm leading-6 text-[#8aa0a8]">{oneLine(exception.why)}</p>
+                    </button>
+                  ))}
+                </div>
+              </section>
             ))
           : rankedReview.map((exception) => (
               <button
@@ -291,6 +342,9 @@ export function TriageQueue({
             ))}
         {view === "priority" && ranked.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">The priority queue is clear.</p>
+        ) : null}
+        {view === "priority" && ranked.length > 0 && grouped.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">No actions match that search.</p>
         ) : null}
         {view === "review" && rankedReview.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">
@@ -403,6 +457,16 @@ export function TriageQueue({
           </div>
         </aside>
       </div>
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/10 bg-[#0f151a]/95 px-4 py-2 text-sm text-[#d4af6a] shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
+        >
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }
