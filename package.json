@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/founding-pitch-queue.test.ts src/lib/queue-review.test.ts"
+    "test": "tsx --test src/lib/founding-pitch-queue.test.ts src/lib/queue-review.test.ts src/lib/queue-groups.test.ts"
   },
   "dependencies": {
     "@vercel/blob": "^3.0.1",
