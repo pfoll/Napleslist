@@ -14,6 +14,7 @@ npm run dev
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 npm run build
 ```
 

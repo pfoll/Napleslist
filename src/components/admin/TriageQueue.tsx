@@ -5,6 +5,7 @@ import {
   DraftReviewCard,
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
+import { isReadyForReviewItem } from "@/lib/queue-review";
 import { rankExceptions } from "@/lib/triage-scoring";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
@@ -23,10 +24,6 @@ type Telemetry = {
 };
 
 type QueueView = "priority" | "review";
-
-function isLiveAgent(item: ExceptionItem) {
-  return Boolean(item.agentStatus && item.agentStatus !== "idle");
-}
 
 function oneLine(text: string) {
   const sentence = text.split(/(?<=[.!?])\s+/)[0] ?? text;
@@ -69,7 +66,7 @@ export function TriageQueue({
   }, [autonomyByType]);
 
   const open = items.filter((item) => item.status === "open");
-  const reviewItems = items.filter(isLiveAgent);
+  const reviewItems = items.filter(isReadyForReviewItem);
   const ranked = useMemo(
     () => rankExceptions(open, initialWeights, ruleReadyByType, market),
     [open, initialWeights, ruleReadyByType, market],
@@ -96,7 +93,7 @@ export function TriageQueue({
         ?.priority
     : undefined;
 
-  const polling = items.some((item) => isAgentWorkInFlight(item.agentStatus));
+  const polling = reviewItems.some((item) => isAgentWorkInFlight(item.agentStatus));
   const reviewCount = rankedReview.length;
 
   function closeDrawer() {
@@ -159,7 +156,7 @@ export function TriageQueue({
       const data = (await response.json()) as { exception?: ExceptionItem };
       if (data.exception) replaceException(data.exception);
       setReason("");
-      if (decision === "approve" || decision === "reject") {
+      if (decision === "approve") {
         setView("review");
         setSelectedId(selectedException.id);
         setDrawerOpen(true);
