@@ -30,7 +30,9 @@ export function seedServiceCategories(): string[] {
   return [...new Set([...TRADE_CATEGORIES, ...FEATURED_VENDOR_CATEGORIES])];
 }
 
-export function activeServiceCategories(vendors: Vendor[]): string[] {
+export function activeServiceCategories(
+  vendors: Array<Pick<Vendor, "category">>,
+): string[] {
   const seen = new Set<string>();
   const categories: string[] = [];
   for (const category of [
@@ -47,7 +49,10 @@ export function activeServiceCategories(vendors: Vendor[]): string[] {
   return categories;
 }
 
-export function vendorsInCategory(vendors: Vendor[], category: string): Vendor[] {
+export function vendorsInCategory<T extends Pick<Vendor, "category" | "listingTier" | "displayName">>(
+  vendors: T[],
+  category: string,
+): T[] {
   const slug = categoryToSlug(category);
   const rank = { anchor: 0, preferred: 1, basic: 2 } as const;
   return vendors

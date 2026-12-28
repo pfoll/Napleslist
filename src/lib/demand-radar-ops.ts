@@ -97,7 +97,7 @@ export async function promoteDemandRadarProspect(input: {
         hours: null,
         founded: null,
         license: null,
-        blurb: `${input.prospect.name} is a Naples ${input.category} operator identified by Demand Radar as a sweet-spot prospect (${input.prospect.rating.toFixed(1)}★, ${input.prospect.reviews} reviews).`,
+        blurb: `${input.prospect.name} provides ${input.category} for Naples homeowners.`,
         listingTier: "basic",
         preferred: false,
         claimed: false,

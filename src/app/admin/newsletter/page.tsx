@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { missingIssueNote, newsletterIssues } from "@/data/newsletter-meta";
+import { newsletterIssues } from "@/data/newsletter-meta";
 import { listSubscribers } from "@/lib/store";
 
 export default async function AdminNewsletterPage() {
@@ -38,7 +38,6 @@ export default async function AdminNewsletterPage() {
           <li>Leave the presenting sponsor slot empty until a partner is confirmed.</li>
           <li>Patrick signs off before anything is pasted into Beehiiv.</li>
         </ul>
-        <p className="mt-4 text-sm text-[#C5A059]">{missingIssueNote}</p>
       </section>
       <section className="studio-panel p-5">
         <h2 className="font-serif text-2xl">Recovered issues</h2>

@@ -3,10 +3,11 @@ import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
 import { PublicShell } from "@/components/site/PublicShell";
 import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
-import { pricing, SEAT_CAPS } from "@/config/pricing";
+import { pricing } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
 import { stripeLinkById } from "@/lib/stripe-links";
-import { listVendors } from "@/lib/store";
+import { listPublicVendors } from "@/lib/store";
+import type { Vendor } from "@/lib/types";
 
 export const metadata = { title: "For Vendors" };
 
@@ -16,7 +17,7 @@ export default async function ForVendorsPage({
   searchParams: Promise<{ claim?: string; enrolled?: string }>;
 }) {
   const { claim, enrolled } = await searchParams;
-  const seats = scarcityGrid(await listVendors());
+  const seats = scarcityGrid((await listPublicVendors()) as Vendor[]);
   const foundingMonthly = stripeLinkById("founding-monthly");
   const foundingAnnual = stripeLinkById("founding-annual");
   const preferredMonthly = stripeLinkById("preferred-monthly");
@@ -50,8 +51,65 @@ export default async function ForVendorsPage({
             Reach Naples homeowners who don&apos;t shop on price.
           </h1>
           <p className="mt-5 max-w-3xl text-lg text-[var(--muted)]">
-            The anti-Angi for Naples. No lead auctions, no race to the bottom. A short list, capped by trade, for owners who would rather be chosen than bid on.
+            The anti-Angi for Naples. No lead auctions, no race to the bottom. A short list, capped by trade, for owners who would rather be chosen than bid on. Paid placement starts on day 1, with no free trial.
           </p>
+        </div>
+      </section>
+
+      <section className="container-nl py-16">
+        <p className="eyebrow">3-click Google Ads math</p>
+        <h2 className="mt-3 max-w-4xl font-serif text-4xl md:text-5xl">
+          Three Naples clicks can cost more than a month of founding placement.
+        </h2>
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <article className="card p-6">
+            <p className="eyebrow">Local service clicks</p>
+            <p className="mt-3 font-serif text-4xl">$36.59</p>
+            <p className="mt-3 text-[var(--muted)]">
+              Naples local service clicks average $36.59 per click.
+            </p>
+          </article>
+          <article className="card p-6">
+            <p className="eyebrow">3 clicks</p>
+            <p className="mt-3 font-serif text-4xl">$110</p>
+            <p className="mt-3 text-[var(--muted)]">
+              Three clicks can run about $110, and those visitors may not even call.
+            </p>
+          </article>
+          <article className="card p-6">
+            <p className="eyebrow">Founding Preferred</p>
+            <p className="mt-3 font-serif text-4xl">$99/mo</p>
+            <p className="mt-3 text-[var(--muted)]">
+              Flat Founding Preferred placement. One booked job pays for months of that flat rate.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section className="band-linen py-16">
+        <div className="container-nl">
+          <p className="eyebrow">Day-1 tangible assets</p>
+          <h2 className="mt-3 font-serif text-4xl">What you get the day you enroll.</h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            <article className="card p-6">
+              <h3 className="font-serif text-2xl">Hosted Naples SEO profile</h3>
+              <p className="mt-3 text-[var(--muted)]">
+                A live Naples List profile with a local backlink to your business.
+              </p>
+            </article>
+            <article className="card p-6">
+              <h3 className="font-serif text-2xl">Naples List Trust Badge</h3>
+              <p className="mt-3 text-[var(--muted)]">
+                The trust badge for your website, trucks, and invoices.
+              </p>
+            </article>
+            <article className="card p-6">
+              <h3 className="font-serif text-2xl">Wednesday spotlight</h3>
+              <p className="mt-3 text-[var(--muted)]">
+                A featured spotlight in the Wednesday Naples Newsletter.
+              </p>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -81,25 +139,28 @@ export default async function ForVendorsPage({
 
       <section className="band-linen py-16">
         <div className="container-nl">
-          <p className="eyebrow">Live seat scarcity</p>
-          <h2 className="mt-2 font-serif text-4xl">What is still open, by trade.</h2>
+          <p className="eyebrow">Founding seat scarcity</p>
+          <h2 className="mt-2 font-serif text-4xl">2 Founding Seats Open in every trade.</h2>
+          <p className="mt-3 max-w-3xl text-[var(--muted)]">
+            Each category has 1 Exclusive Category Anchor and 1 Founding Preferred Vendor. That is 2 founding seats total per trade.
+          </p>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {seats.map((row) => {
-              const preferredFilled = SEAT_CAPS.preferredPerTrade - row.preferredOpen;
-              const preferredPct = (preferredFilled / SEAT_CAPS.preferredPerTrade) * 100;
+              const filled = 2 - row.foundingSeatsOpen;
+              const filledPct = (filled / 2) * 100;
               return (
                 <div key={row.category} className="card p-5">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-serif text-2xl">{row.category}</h3>
                     <span className="text-sm text-[var(--muted)]">
-                      {row.anchorsOpen} Anchor · {row.preferredOpen} Preferred open
+                      {row.foundingSeatsOpen} Founding Seats Open
                     </span>
                   </div>
                   <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#e7dfd2]">
-                    <div className="h-full rounded-full bg-[#0e5664]" style={{ width: `${preferredPct}%` }} />
+                    <div className="h-full rounded-full bg-[#0e5664]" style={{ width: `${filledPct}%` }} />
                   </div>
                   <p className="mt-2 text-sm text-[var(--muted)]">
-                    {preferredFilled} of {SEAT_CAPS.preferredPerTrade} Preferred seats filled
+                    {row.foundingAnchorOpen} Exclusive Category Anchor + {row.foundingPreferredOpen} Founding Preferred Vendor
                   </p>
                 </div>
               );

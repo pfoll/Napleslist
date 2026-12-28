@@ -5,9 +5,14 @@ import { FormEvent, useState } from "react";
 type QuoteModalProps = {
   vendorSlug: string;
   vendorName: string;
+  buttonLabel?: string;
 };
 
-export function QuoteModal({ vendorSlug, vendorName }: QuoteModalProps) {
+export function QuoteModal({
+  vendorSlug,
+  vendorName,
+  buttonLabel = "Request a Quote / Callback",
+}: QuoteModalProps) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
 
@@ -32,7 +37,7 @@ export function QuoteModal({ vendorSlug, vendorName }: QuoteModalProps) {
   return (
     <>
       <button className="btn btn-coral" type="button" onClick={() => setOpen(true)}>
-        Request a Quote / Callback
+        {buttonLabel}
       </button>
       {open ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

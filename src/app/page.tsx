@@ -6,7 +6,8 @@ import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
 import { latestIssue } from "@/lib/newsletter";
-import { listVendors } from "@/lib/store";
+import { HOME_SEARCH_PLACEHOLDER } from "@/lib/search";
+import { listPublicVendors } from "@/lib/store";
 
 const pills = [
   { href: "/services", label: "Services" },
@@ -19,7 +20,7 @@ const pills = [
 ];
 
 export default async function HomePage() {
-  const vendors = await listVendors();
+  const vendors = await listPublicVendors();
   const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const issue = latestIssue();
 
@@ -41,7 +42,7 @@ export default async function HomePage() {
             The locals&apos; guide to <em>Naples.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg text-[#f7f1e6]/90">
-            Where to eat, play, stay, and the trades we actually trust — written for the people who live here.
+            Where to eat, play, stay, and the trades we actually trust, written for the people who live here.
           </p>
           <form action="/services" className="mt-8 flex max-w-2xl flex-col gap-3 rounded-[1.6rem] border border-white/25 bg-white/16 p-2 shadow-[0_20px_60px_rgba(11,63,74,0.28)] backdrop-blur-xl sm:flex-row">
             <label className="sr-only" htmlFor="home-search">
@@ -50,7 +51,7 @@ export default async function HomePage() {
             <input
               id="home-search"
               name="q"
-              placeholder="Search plumbers, dining, beaches, events..."
+              placeholder={HOME_SEARCH_PLACEHOLDER}
               className="min-h-14 flex-1 rounded-full border-0 bg-[#fbf9f5]/95 px-5"
             />
             <button className="btn btn-teal" type="submit">
@@ -101,7 +102,7 @@ export default async function HomePage() {
             <h2 className="mt-3 font-serif text-4xl">Issue #{issue.number} · {issue.dateLabel}</h2>
             <p className="mt-4 text-[var(--muted)]">{issue.intro}</p>
             <p className="mt-3 text-sm text-[var(--muted)]">
-              Pulled from the recovered Wednesday archive. We do not invent events or openings.
+              We do not invent events or openings.
             </p>
             <Link href={`/newsletter/${issue.slug}`} className="btn btn-teal mt-6">
               Read the issue

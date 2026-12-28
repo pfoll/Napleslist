@@ -3,6 +3,13 @@ import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
+import {
+  normalizeCategory,
+  normalizeVendorRecord,
+  sanitizePublicVendor,
+  vendorsChanged,
+  type PublicVendor,
+} from "@/lib/vendor-sanitize";
 import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
@@ -75,7 +82,7 @@ export function storageStatus(): StorageStatus {
 
 function createStore(): StoreShape {
   const seeded: StoreShape = {
-    vendors: structuredClone(seedVendors),
+    vendors: structuredClone(seedVendors).map(normalizeVendorRecord),
     applications: [],
     subscribers: [],
     exceptions: structuredClone(seedExceptions).map(normalizeException),
@@ -100,15 +107,11 @@ export function normalizeVendorCategory(category: string): string {
   if (!trimmed) {
     throw new Error("Vendor category is required");
   }
-  return trimmed;
+  return normalizeCategory(trimmed);
 }
 
-function normalizeVendorRecord(vendor: Vendor): Vendor {
-  return {
-    ...vendor,
-    category: vendor.category?.trim() ? vendor.category.trim() : vendor.category,
-  };
-}
+export { normalizeVendorRecord, sanitizePublicVendor };
+export type { PublicVendor };
 
 function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
   const seen = new Set<string>();
@@ -268,8 +271,10 @@ async function readBlobState(): Promise<StoreShape | null> {
   if (!text.trim()) return null;
   const parsed = JSON.parse(text) as Partial<StoreShape>;
   const hydrated = hydrateShape(parsed);
-  const vendorsChanged =
-    Array.isArray(parsed.vendors) && parsed.vendors.length !== hydrated.vendors.length;
+  const vendorsNeedPersist =
+    Array.isArray(parsed.vendors) &&
+    (parsed.vendors.length !== hydrated.vendors.length ||
+      vendorsChanged(parsed.vendors, hydrated.vendors));
   const exceptionsChanged = foundingPitchExceptionsNeedPersist(
     parsed.exceptions,
     hydrated.exceptions,
@@ -278,7 +283,7 @@ async function readBlobState(): Promise<StoreShape | null> {
     parsed.decisions,
     hydrated.decisions,
   );
-  if (vendorsChanged || exceptionsChanged || decisionsChanged) {
+  if (vendorsNeedPersist || exceptionsChanged || decisionsChanged) {
     await writeBlobState(hydrated);
   }
   return hydrated;
@@ -375,11 +380,24 @@ async function persist(state: StoreShape): Promise<void> {
 }
 
 export async function listVendors(): Promise<Vendor[]> {
-  return (await ready()).vendors;
+  return (await ready()).vendors.map(normalizeVendorRecord);
+}
+
+export async function listPublicVendors(): Promise<PublicVendor[]> {
+  return (await listVendors()).map(sanitizePublicVendor);
 }
 
 export async function getVendorBySlug(slug: string): Promise<Vendor | undefined> {
-  return (await ready()).vendors.find((vendor) => vendor.slug === slug);
+  return (await ready()).vendors
+    .map(normalizeVendorRecord)
+    .find((vendor) => vendor.slug === slug);
+}
+
+export async function getPublicVendorBySlug(
+  slug: string,
+): Promise<PublicVendor | undefined> {
+  const vendor = await getVendorBySlug(slug);
+  return vendor ? sanitizePublicVendor(vendor) : undefined;
 }
 
 export async function getVendorById(id: string): Promise<Vendor | undefined> {
@@ -388,7 +406,10 @@ export async function getVendorById(id: string): Promise<Vendor | undefined> {
 
 export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const state = await ready();
-  vendor = { ...vendor, category: normalizeVendorCategory(vendor.category) };
+  vendor = normalizeVendorRecord({
+    ...vendor,
+    category: normalizeVendorCategory(vendor.category),
+  });
   state.vendors = dedupeVendorsBySlug(state.vendors);
   const slugIndex = state.vendors.findIndex((item) => item.slug === vendor.slug);
   const idIndex = state.vendors.findIndex((item) => item.id === vendor.id);

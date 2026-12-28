@@ -5,12 +5,21 @@ import {
   type VendorCategory,
 } from "@/lib/types";
 
+export const FOUNDING_SEATS_PER_TRADE = {
+  anchor: 1,
+  preferred: 1,
+  total: 2,
+} as const;
+
 export type SeatRow = {
   category: VendorCategory;
   anchorsTaken: number;
   preferredTaken: number;
   anchorsOpen: number;
   preferredOpen: number;
+  foundingAnchorOpen: number;
+  foundingPreferredOpen: number;
+  foundingSeatsOpen: number;
   label: string;
 };
 
@@ -34,13 +43,27 @@ export function scarcityGrid(vendors: Vendor[]): SeatRow[] {
       0,
       SEAT_CAPS.preferredPerTrade - preferredTaken,
     );
+    const paidAnchor = inTrade.some(
+      (vendor) => vendor.listingTier === "anchor" && vendor.mrr > 0,
+    );
+    const paidPreferred = inTrade.some(
+      (vendor) => vendor.listingTier === "preferred" && vendor.mrr > 0,
+    );
+    const foundingAnchorOpen = paidAnchor ? 0 : FOUNDING_SEATS_PER_TRADE.anchor;
+    const foundingPreferredOpen = paidPreferred
+      ? 0
+      : FOUNDING_SEATS_PER_TRADE.preferred;
+    const foundingSeatsOpen = foundingAnchorOpen + foundingPreferredOpen;
     return {
       category,
       anchorsTaken,
       preferredTaken,
       anchorsOpen,
       preferredOpen,
-      label: `${category}: ${anchorsOpen} Anchor & ${preferredOpen} Preferred spots open`,
+      foundingAnchorOpen,
+      foundingPreferredOpen,
+      foundingSeatsOpen,
+      label: `${category}: ${foundingSeatsOpen} Founding Seats Open (${foundingAnchorOpen} Exclusive Category Anchor + ${foundingPreferredOpen} Founding Preferred Vendor)`,
     };
   });
 }
