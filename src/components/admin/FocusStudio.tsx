@@ -38,6 +38,8 @@ export function FocusStudio({
   initialWeights,
   autonomyByType,
   market,
+  parkedCount = 0,
+  parkedUntilLabel = "Jan 15",
 }: {
   metric: MrrRunRateMetric;
   exceptions: ExceptionItem[];
@@ -45,6 +47,8 @@ export function FocusStudio({
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
   market: MarketSignalContext;
+  parkedCount?: number;
+  parkedUntilLabel?: string;
 }) {
   const [view, setView] = useState<QueueView>("priority");
   const openCount = exceptions.filter((item) => item.status === "open").length;
@@ -99,6 +103,14 @@ export function FocusStudio({
           <p className="mt-1 text-xs text-[#8aa0a8]">Vendor pipeline</p>
         </Link>
       </section>
+      {parkedCount > 0 ? (
+        <p
+          className="text-xs text-[#8aa0a8]"
+          data-testid="focus-parked-indicator"
+        >
+          {parkedCount} parked until {parkedUntilLabel}
+        </p>
+      ) : null}
       <TriageQueue
         exceptions={exceptions}
         initialWeights={initialWeights}

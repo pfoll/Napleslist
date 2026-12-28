@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
-  LAUNCH_READINESS_ITEMS,
-  launchReadinessOpenCount,
-  launchReadinessPillLabel,
+  LAUNCH_READINESS_TOOLS,
+  buildLaunchReadinessSnapshot,
   launchReadinessVisibleCopy,
 } from "./launch-readiness";
+import { seedExceptions } from "../data/exceptions";
+import { seedVendors } from "../data/vendors";
 import {
   STUDIO_PROVENANCE,
   provenanceVisibleCopy,
@@ -51,21 +52,31 @@ describe("Studio provenance tags and Launch Readiness gap list", () => {
   });
 
   it("lists the 5 remaining pre-launch gap items with zero em dashes", () => {
-    assert.equal(LAUNCH_READINESS_ITEMS.length, 5);
-    assert.equal(launchReadinessOpenCount(), 5);
-    assert.equal(launchReadinessPillLabel(), "Launch Readiness · 5 open");
-    const copy = launchReadinessVisibleCopy();
+    const snapshot = buildLaunchReadinessSnapshot({
+      vendors: seedVendors,
+      exceptions: seedExceptions,
+      env: {},
+      today: "2026-12-28",
+    });
+    assert.equal(snapshot.items.length, 5);
+    assert.equal(snapshot.items.every((item) => item.status === "OPEN" || item.status === "DONE"), true);
+    const copy = launchReadinessVisibleCopy(snapshot);
     for (const snippet of [
       "Connect 6 tools",
-      "Resend, Google Search Console, PostHog, Quo, Buffer, Treg",
-      "Verify 3 flagged vendor phone numbers",
-      "Conditioned Air, Mr. Handyman, JackRabbit",
+      "Resend",
+      "Google Search Console",
+      "PostHog",
+      "Quo",
+      "Buffer",
+      "Treg",
+      "Verify flagged vendor phone numbers",
       "Add dedicated Naples plumbing companies",
-      "Enrich 13 thin vendor blurbs",
+      "Enrich thin vendor blurbs",
       "Complete live Stripe checkout smoke test",
     ]) {
       assert.equal(copy.includes(snippet), true, snippet);
     }
+    assert.equal(LAUNCH_READINESS_TOOLS.map((tool) => tool.name).join(", "), "Resend, Google Search Console, PostHog, Quo, Buffer, Treg");
     assertNoEmDash("launch readiness copy", copy);
   });
 

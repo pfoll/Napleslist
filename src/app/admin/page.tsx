@@ -9,6 +9,12 @@ import {
   listVendors,
   revenueSummary,
 } from "@/lib/store";
+import {
+  activeFocusExceptions,
+  parkedDetailingPitchCount,
+  parkedUntilLabel,
+} from "@/lib/outreach-park";
+import { todayIso } from "@/lib/studio-dates";
 import { attachVendorMarketContext } from "@/lib/triage-scoring";
 import type { ExceptionType } from "@/lib/types";
 
@@ -31,6 +37,9 @@ export default async function AdminHomePage() {
   ]);
   const autonomyByType = Object.fromEntries(autonomyEntries);
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+  const today = todayIso();
+  const focusExceptions = activeFocusExceptions(exceptions, vendors, today);
+  const parkedCount = parkedDetailingPitchCount(exceptions, vendors, today);
   const runRate = buildMrrRunRateMetric({
     mrr: summary.mrr,
     paidVendors: summary.payingAccounts,
@@ -39,7 +48,9 @@ export default async function AdminHomePage() {
   return (
     <FocusStudio
       metric={runRate}
-      exceptions={exceptions.map((exception) =>
+      parkedCount={parkedCount}
+      parkedUntilLabel={parkedUntilLabel()}
+      exceptions={focusExceptions.map((exception) =>
         attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
       )}
       initialWeights={weights}
