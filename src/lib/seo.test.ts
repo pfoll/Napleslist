@@ -4,6 +4,7 @@ import { seedVendors } from "../data/vendors";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
 import {
+  AI_CRAWLER_USER_AGENTS,
   HOME_PAGE_TITLE,
   buildSitemapEntries,
   categoryItemListJsonLd,
@@ -11,9 +12,12 @@ import {
   newsletterArchiveJsonLd,
   organizationJsonLd,
   robotsConfig,
+  servicesCollectionJsonLd,
   vendorProfileTitle,
   websiteJsonLd,
 } from "./seo";
+import { activeServiceCategories } from "./category-slug";
+import { sanitizePublicVendor } from "./vendor-sanitize";
 import { newsletterIssues } from "../data/newsletter";
 import { readFileSync } from "node:fs";
 import { upsertVendor } from "./store";
@@ -77,9 +81,16 @@ describe("sitemap and robots", () => {
   it("allows public crawling and points at the production sitemap", async () => {
     const config = robots();
     assert.deepEqual(config, robotsConfig());
-    const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
-    assert.equal(rules?.allow, "/");
-    assert.deepEqual(rules?.disallow, ["/admin", "/api/"]);
+    const rules = Array.isArray(config.rules) ? config.rules : [config.rules];
+    const agents = rules.map((rule) => rule.userAgent);
+    assert.equal(agents.includes("*"), true);
+    for (const agent of AI_CRAWLER_USER_AGENTS) {
+      assert.equal(agents.includes(agent), true, agent);
+    }
+    for (const rule of rules) {
+      assert.equal(rule.allow, "/");
+      assert.deepEqual(rule.disallow, ["/admin", "/api/"]);
+    }
     assert.equal(config.sitemap, "https://napleslist.com/sitemap.xml");
   });
 });
@@ -97,13 +108,47 @@ describe("vendor and category structured data", () => {
       reviewCount: 128,
     });
     assert.equal(jsonLd["@type"], "LocalBusiness");
-    assert.equal(jsonLd.areaServed, "Naples, FL");
+    assert.deepEqual(jsonLd.areaServed, ["Naples, FL", "Collier County, FL"]);
     assert.equal(jsonLd.telephone, vendor.phone);
+    assert.deepEqual(jsonLd.sameAs, [vendor.website]);
+    assert.equal(jsonLd.knowsAbout, vendor.category);
+    assert.equal(jsonLd.serviceType, vendor.category);
     assert.deepEqual(jsonLd.aggregateRating, {
       "@type": "AggregateRating",
       ratingValue: 4.9,
       reviewCount: 128,
     });
+  });
+
+  it("omits sameAs when a vendor has no verified website URL", () => {
+    const vendor = seedVendors.find((item) => item.slug === "vicky-cleaning")!;
+    const jsonLd = localBusinessJsonLd(vendor);
+    assert.equal(vendor.website, null);
+    assert.equal("sameAs" in jsonLd, false);
+    assert.deepEqual(jsonLd.areaServed, ["Naples, FL", "Collier County, FL"]);
+  });
+
+  it("builds /services CollectionPage and ItemList JSON-LD for active categories", () => {
+    const vendors = seedVendors.map(sanitizePublicVendor);
+    const categories = activeServiceCategories(vendors);
+    const jsonLd = servicesCollectionJsonLd(categories, vendors);
+    assert.equal(jsonLd["@type"], "CollectionPage");
+    assert.equal(jsonLd.mainEntity["@type"], "ItemList");
+    assert.equal(jsonLd.url, "https://napleslist.com/services");
+    assert.ok(jsonLd.mainEntity.numberOfItems >= categories.length);
+    assert.equal(
+      jsonLd.mainEntity.itemListElement[0]?.url.startsWith(
+        "https://napleslist.com/services/category/",
+      ),
+      true,
+    );
+    const serialized = JSON.stringify(jsonLd);
+    assert.equal(serialized.includes("CollectionPage"), true);
+    assert.equal(serialized.includes("ItemList"), true);
+    assert.equal(serialized.includes("—"), false);
+    const page = readFileSync(new URL("../app/services/page.tsx", import.meta.url), "utf8");
+    assert.equal(page.includes("servicesCollectionJsonLd"), true);
+    assert.equal(page.includes("buildBreadcrumbJsonLd"), true);
   });
 
   it("lists category vendors in ItemList JSON-LD", () => {
