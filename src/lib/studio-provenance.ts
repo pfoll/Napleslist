@@ -30,6 +30,10 @@ export const STUDIO_PROVENANCE = {
     kind: "Observed",
     title: "Observed directly from live Studio records.",
   },
+  relationships: {
+    kind: "Observed",
+    title: "Observed directly from live Studio records.",
+  },
   demandRadarCategories: {
     kind: "Observed",
     title: "Observed directly from live Studio records.",
