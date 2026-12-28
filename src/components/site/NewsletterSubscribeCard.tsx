@@ -4,10 +4,14 @@ export function NewsletterSubscribeCard({
   id,
   title = "Get the Wednesday homeowner letter",
   body = "One short note for Naples homeowners. Seasonal house checks, local trade context, and no sold-out inbox.",
+  source = "newsletter",
+  category,
 }: {
   id: string;
   title?: string;
   body?: string;
+  source?: string;
+  category?: string;
 }) {
   return (
     <aside className="card overflow-hidden">
@@ -17,7 +21,7 @@ export function NewsletterSubscribeCard({
       </div>
       <div className="p-8">
         <p className="text-[var(--muted)]">{body}</p>
-        <NewsletterForm id={id} />
+        <NewsletterForm id={id} source={source} category={category} />
       </div>
     </aside>
   );

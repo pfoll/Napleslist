@@ -98,7 +98,7 @@ export function NewsletterIssueArticle({ issue }: { issue: NewsletterIssue }) {
         </div>
       </section>
 
-      <NewsletterSubscribeCard id="issue-email" />
+      <NewsletterSubscribeCard id="issue-email" source="newsletter-issue" />
       <p className="newsletter-copy mt-8">
         Corrections and reader tips:{" "}
         <PublicEmailLink className="newsletter-inline-link" />.

@@ -70,6 +70,7 @@ export default function NewsletterArchivePage() {
             id="archive-email"
             title="Subscribe"
             body="A short Wednesday note for Naples homeowners looking for trusted local pros and practical house updates."
+            source="newsletter-archive"
           />
           <PresentingSponsorCard
             kicker="Newsletter Presenting Sponsor"

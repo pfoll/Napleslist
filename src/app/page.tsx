@@ -166,7 +166,7 @@ export default async function HomePage() {
             <p className="mt-4 max-w-2xl text-[var(--muted)]">
               One short Wednesday email for Naples homeowners. No noise, and no sold-out inbox.
             </p>
-            <NewsletterForm />
+            <NewsletterForm source="homepage" />
           </div>
         </div>
       </section>

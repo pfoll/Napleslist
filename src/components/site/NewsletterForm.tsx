@@ -1,8 +1,17 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { captureNewsletterSignup } from "@/lib/posthog-client";
 
-export function NewsletterForm({ id = "newsletter-email" }: { id?: string }) {
+export function NewsletterForm({
+  id = "newsletter-email",
+  source = "newsletter",
+  category,
+}: {
+  id?: string;
+  source?: string;
+  category?: string;
+}) {
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -15,7 +24,10 @@ export function NewsletterForm({ id = "newsletter-email" }: { id?: string }) {
       body: JSON.stringify({ email }),
     });
     setStatus(response.ok ? "ok" : "error");
-    if (response.ok) form.reset();
+    if (response.ok) {
+      captureNewsletterSignup({ source, category });
+      form.reset();
+    }
   }
 
   return (
