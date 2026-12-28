@@ -1,7 +1,7 @@
 import type { ListingTier, Vendor, VendorEventCounters } from "@/lib/types";
 
 export const PREFERRED_BADGE_URL =
-  "https://napleslist.com/badges/preferred-vendor-badge-light.jpg";
+  "https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png";
 
 export function listingTierLabel(tier: ListingTier): string {
   if (tier === "anchor") return "Category Anchor";

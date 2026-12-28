@@ -54,6 +54,14 @@ export const metadata: Metadata = {
       "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
     images: ["/opengraph-image"],
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon-180x180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({

@@ -1,13 +1,31 @@
 import Image from "next/image";
 
 type BadgeVariant = "light" | "dark" | "pill";
+type BadgeKind = "preferred" | "founding";
 
 type PreferredVendorBadgeProps = {
   variant?: BadgeVariant;
+  kind?: BadgeKind;
   className?: string;
   title?: string;
   label?: string;
 };
+
+const BADGE_SRC = {
+  preferred: {
+    light: "/badges/naples-list-preferred-vendor-2027-light.svg",
+    dark: "/badges/naples-list-preferred-vendor-2027-dark.svg",
+  },
+  founding: {
+    light: "/badges/naples-list-founding-vendor-2027-light.svg",
+    dark: "/badges/naples-list-founding-vendor-2027-dark.svg",
+  },
+} as const;
+
+const BADGE_ALT = {
+  preferred: "Naples List Preferred Vendor 2027",
+  founding: "Naples List Founding Vendor 2027",
+} as const;
 
 function LaurelStarIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -42,36 +60,37 @@ function LaurelStarIcon({ className = "h-5 w-5" }: { className?: string }) {
 
 export function PreferredVendorBadge({
   variant = "light",
+  kind = "preferred",
   className = "",
-  title = "Naples List Preferred Vendor 2026",
-  label = "Preferred Vendor",
+  title,
+  label,
 }: PreferredVendorBadgeProps) {
+  const resolvedLabel =
+    label ?? (kind === "founding" ? "Founding Vendor" : "Preferred Vendor");
+  const resolvedTitle = title ?? BADGE_ALT[kind];
+
   if (variant === "pill") {
     return (
       <span
         className={`inline-flex items-center gap-2 rounded-full border border-[#C5A059] bg-[#FBF9F5] px-3 py-1 text-[13px] font-semibold tracking-[0.04em] text-[#0E5664] ${className}`}
       >
         <LaurelStarIcon />
-        {label}
+        {resolvedLabel}
       </span>
     );
   }
 
-  const src =
-    variant === "dark"
-      ? "/badges/preferred-vendor-badge-dark.jpg"
-      : "/badges/preferred-vendor-badge-light.jpg";
+  const src = BADGE_SRC[kind][variant];
 
   return (
-    <span
-      className={`relative inline-flex overflow-hidden rounded-full border border-[#C5A059]/70 bg-[#FBF9F5] shadow-[0_0_0_6px_rgba(197,160,89,0.08)] ${className}`}
-    >
+    <span className={`relative inline-flex ${className}`}>
       <Image
         src={src}
-        alt={title}
+        alt={resolvedTitle}
         width={512}
         height={512}
-        className="h-full w-full object-cover"
+        unoptimized
+        className="h-full w-full object-contain"
       />
     </span>
   );

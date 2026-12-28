@@ -14,7 +14,7 @@ export const HOME_PAGE_TITLE =
   "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter";
 export const HOME_PAGE_DESCRIPTION =
   "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
-export const SITE_LOGO_PATH = "/brand/naples-list-logo-dark.png";
+export const SITE_LOGO_PATH = "/brand/naples-list-stacked-light.png";
 
 export type SitemapEntry = {
   url: string;
@@ -407,9 +407,14 @@ export function guideArticleJsonLd(guide: {
 
 export const FOR_VENDORS_FAQS = [
   {
+    question: "How does Founding Preferred compare with Collier County Google Ads clicks?",
+    answer:
+      "Verified Collier County Google Ads cost per click is $79.04 for mold remediation, $68.42 for water damage restoration, $54.52 for exterior painting, and $49.37 for HVAC. A $99 per month Founding Preferred membership costs less than 2 of those clicks in mold, water damage, or exterior painting, and right around 2 clicks in HVAC.",
+  },
+  {
     question: "What is the difference between a free listing and Preferred Vendor?",
     answer:
-      "A free vetted directory listing can appear on Naples List after editorial review. Preferred Vendor, Founding Preferred, and Exclusive Category Anchor are paid featured memberships for claimed businesses. The Preferred seal is not shown on unclaimed listings.",
+      "A free vetted directory listing can appear on Naples List after editorial review. Preferred Vendor, Founding Preferred, and Exclusive Category Anchor are paid featured memberships for claimed businesses. The 2027 Preferred and Founding Vendor seals are not shown on unclaimed listings.",
   },
   {
     question: "How much does Founding Preferred cost?",
@@ -424,7 +429,12 @@ export const FOR_VENDORS_FAQS = [
   {
     question: "Does Naples List sell leads or pay-per-click placement?",
     answer:
-      "No. Listings are vetted for local quality and are never sold on a pay-per-click auction. Paid memberships are flat-rate featured placement for claimed, vetted Naples businesses.",
+      "No. Category visibility is capped. Naples List does not run Angi or Thumbtack style lead-bidding wars, and it does not resell the same homeowner to 5 competitors. Homeowner calls and quote requests go straight to the contractor. Paid memberships are flat-rate featured placement for claimed, vetted Naples businesses.",
+  },
+  {
+    question: "What 2027 credibility assets come with a paid membership?",
+    answer:
+      "Claimed Founding and Preferred members receive transparent 2027 Founding Vendor or Preferred Vendor seals for their website, email signatures, proposals, and social profiles, plus a Wednesday Naples homeowner newsletter spotlight.",
   },
 ] as const;
 
@@ -442,7 +452,7 @@ export function forVendorsServiceJsonLd() {
     areaServed: ["Naples, FL", "Collier County, FL"],
     url: absoluteUrl("/for-vendors"),
     description:
-      "Flat-rate featured memberships for vetted Naples home-service businesses, plus free public directory listings.",
+      "Flat-rate featured memberships for vetted Naples home-service businesses. Founding Preferred is $99 per month, which is less than 2 verified Collier County Google Ads clicks in mold remediation at $79.04, water damage restoration at $68.42, or exterior painting at $54.52, and right around 2 clicks in HVAC at $49.37. Category visibility is capped, with direct homeowner calls and quote requests, a Wednesday newsletter spotlight, and 2027 Founding Vendor and Preferred Vendor seals.",
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "Naples List vendor tiers",

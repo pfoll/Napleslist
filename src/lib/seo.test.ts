@@ -129,7 +129,7 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     assert.deepEqual(organization.areaServed, ["Naples, FL", "Collier County, FL"]);
     assert.equal(
       organization.logo,
-      "https://napleslist.com/brand/naples-list-logo-dark.png",
+      "https://napleslist.com/brand/naples-list-stacked-light.png",
     );
     assert.equal(website["@type"], "WebSite");
     assert.equal(website.name, "Naples List");
@@ -190,5 +190,15 @@ describe("homepage, newsletter, title, and categories redirect", () => {
       true,
     );
     assert.equal(page.includes('permanentRedirect("/services")'), true);
+  });
+
+  it("permanently redirects /briarwood to /neighborhoods/briarwood", () => {
+    const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
+    assert.equal(
+      config.includes(
+        '{ source: "/briarwood", destination: "/neighborhoods/briarwood", permanent: true }',
+      ),
+      true,
+    );
   });
 });

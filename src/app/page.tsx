@@ -101,12 +101,23 @@ export default async function HomePage() {
         <div className="container-nl">
           <div className="grid items-center gap-10 lg:grid-cols-[280px_1fr]">
             <div className="flex flex-col items-center text-center">
-              <PreferredVendorBadge variant="dark" className="h-56 w-56" />
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                <PreferredVendorBadge
+                  kind="founding"
+                  variant="dark"
+                  className="h-40 w-40"
+                />
+                <PreferredVendorBadge
+                  kind="preferred"
+                  variant="dark"
+                  className="h-40 w-40"
+                />
+              </div>
               <p className="mt-5 font-serif text-3xl">
                 {featured.length ? "Preferred Vendors" : "Vetted Directory Pros"}
               </p>
               <p className="mt-2 max-w-xs text-[#f7f1e6]/78">
-                Listings are vetted for local quality and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships for claimed, vetted pros.
+                Listings are vetted for local quality and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships for claimed, vetted pros. The 2027 seals appear only after a business claims the listing and enrolls.
               </p>
             </div>
             <div>

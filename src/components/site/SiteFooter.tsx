@@ -9,9 +9,12 @@ export function SiteFooter() {
     <footer className="mt-8 bg-[#0b3f4a] text-[#f7f1e6]">
       <div className="container-nl grid gap-10 py-16 md:grid-cols-4">
         <div>
-          <div className="inline-flex overflow-hidden rounded-2xl bg-[#ff6b6b]">
-            <BrandLogo variant="dark" href="/" className="h-20 w-20" />
-          </div>
+          <BrandLogo
+            variant="dark"
+            layout="stacked"
+            href="/"
+            className="h-28 w-auto"
+          />
           <p className="mt-5 max-w-xs text-[#f7f1e6]/88">
             Vetted Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
           </p>

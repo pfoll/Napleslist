@@ -36,14 +36,14 @@ export const pricing = {
     priceLabel: "$149/mo",
     foundingLabel: "$99/mo Founding Rate, locked 12 months, or $999/yr upfront",
     summary:
-      "Roman laurel-wreath Preferred Vendor badge, embeddable trust seal, priority placement, and a direct Call / Quote CTA.",
+      "Transparent 2027 Preferred Vendor seal, embeddable trust seal, priority placement, and a direct Call / Quote CTA.",
     includes: [
-      "Roman laurel-wreath Preferred Vendor badge",
+      "Naples List Preferred Vendor 2027 seal",
       "Embeddable HTML/SVG trust seal linking to napleslist.com",
       "Priority placement above basic listings",
       "Direct Call and Request a Quote CTAs",
-      "Hosted Naples SEO profile and local backlink",
-      "Naples List Trust Badge for website, trucks, and invoices",
+      "Hosted Naples List profile with homeowner calls and quote requests",
+      "2027 digital seal for website, email signatures, proposals, and social profiles",
       "Featured spotlight in the Wednesday Naples Newsletter",
     ],
   },
@@ -56,10 +56,10 @@ export const pricing = {
     priceLabel: "$399/mo",
     foundingLabel: "$349/mo Founding Rate",
     summary:
-      "Pinned #1 hero card at the top of that trade, champagne-gold laurel seal, rotating Wednesday spotlight, and exclusive quote routing.",
+      "Pinned #1 hero card at the top of that trade, Naples List Founding Vendor 2027 seal, rotating Wednesday spotlight, and exclusive quote routing.",
     includes: [
       "Pinned #1 hero card for the trade",
-      "Champagne-gold laurel seal",
+      "Naples List Founding Vendor 2027 seal",
       "Rotating Wednesday newsletter spotlight",
       "Exclusive direct quote routing",
     ],
