@@ -11,12 +11,10 @@ import { listPublicVendors } from "@/lib/store";
 
 const pills = [
   { href: "/services", label: "Services" },
-  { href: "/directory/eat-drink", label: "Eat & Drink" },
-  { href: "/directory/play", label: "Play" },
-  { href: "/directory/stay", label: "Stay" },
-  { href: "/directory/live", label: "Live" },
-  { href: "/directory/shop", label: "Shop" },
-  { href: "/directory/events", label: "Events" },
+  { href: "/services/category/painting", label: "Painting" },
+  { href: "/services/category/hurricane-shutters", label: "Shutters" },
+  { href: "/services/category/lawn-landscaping", label: "Lawn" },
+  { href: "/newsletter", label: "Newsletter" },
 ];
 
 export default async function HomePage() {
@@ -39,10 +37,10 @@ export default async function HomePage() {
         <div className="container-nl relative flex min-h-[78vh] flex-col justify-end pb-16 pt-28 md:justify-center md:pb-20">
           <p className="eyebrow eyebrow-light">Naples · Marco Island · Southwest Florida</p>
           <h1 className="mt-4 max-w-3xl font-serif text-5xl leading-[1.05] text-[#fbf9f5] md:text-7xl">
-            The locals&apos; guide to <em>Naples.</em>
+            Trusted home services for <em>Naples.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg text-[#f7f1e6]/90">
-            Where to eat, play, stay, and the trades we actually trust, written for the people who live here.
+            Vetted local pros and the Wednesday homeowner letter, written for the people who keep a house here.
           </p>
           <form action="/services" className="mt-8 flex max-w-2xl flex-col gap-3 rounded-[1.6rem] border border-white/25 bg-white/16 p-2 shadow-[0_20px_60px_rgba(11,63,74,0.28)] backdrop-blur-xl sm:flex-row">
             <label className="sr-only" htmlFor="home-search">
@@ -102,7 +100,7 @@ export default async function HomePage() {
             <h2 className="mt-3 font-serif text-4xl">Issue #{issue.number} · {issue.dateLabel}</h2>
             <p className="mt-4 text-[var(--muted)]">{issue.intro}</p>
             <p className="mt-3 text-sm text-[var(--muted)]">
-              We do not invent events or openings.
+              We do not invent listings, dates, or vendor claims.
             </p>
             <Link href={`/newsletter/${issue.slug}`} className="btn btn-teal mt-6">
               Read the issue
@@ -119,9 +117,9 @@ export default async function HomePage() {
         <div className="container-nl">
           <div className="card p-8 md:p-12">
             <p className="eyebrow">Wednesday Newsletter</p>
-            <h2 className="mt-3 font-serif text-4xl md:text-5xl">What&apos;s new, what&apos;s open, what&apos;s worth your time.</h2>
+            <h2 className="mt-3 font-serif text-4xl md:text-5xl">Trusted local pros, and the homeowner notes worth your time.</h2>
             <p className="mt-4 max-w-2xl text-[var(--muted)]">
-              One short email each week. No noise, and no sold-out inbox.
+              One short Wednesday email for Naples homeowners. No noise, and no sold-out inbox.
             </p>
             <NewsletterForm />
           </div>

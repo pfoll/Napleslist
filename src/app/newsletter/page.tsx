@@ -14,7 +14,7 @@ export default function NewsletterArchivePage() {
           <p className="eyebrow">The Weekly List</p>
           <h1 className="mt-3 font-serif text-5xl md:text-6xl">Wednesday archive</h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
-            The Wednesday archive of Naples List issues.
+            The Wednesday letter for Naples homeowners: trusted local home-service pros, seasonal house notes, and the local updates worth keeping.
           </p>
         </div>
       </section>
@@ -37,6 +37,9 @@ export default function NewsletterArchivePage() {
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
           <div className="card p-8">
             <h2 className="font-serif text-3xl">Subscribe</h2>
+            <p className="mt-3 text-[var(--muted)]">
+              A short Wednesday note for Naples homeowners looking for trusted local pros and practical house updates.
+            </p>
             <NewsletterForm id="archive-email" />
           </div>
           <PresentingSponsorCard

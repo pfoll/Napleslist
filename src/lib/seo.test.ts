@@ -23,6 +23,12 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/services/category/hvac"));
     assert.ok(urls.includes("https://napleslist.com/services/catalyst-air-conditioning"));
+    for (const url of urls) {
+      assert.equal(url.includes("eat-and-drink"), false);
+      assert.equal(url.includes("eat-drink"), false);
+      assert.equal(url.includes("dining"), false);
+      assert.equal(url.includes("restaurant"), false);
+    }
   });
 
   it("picks up newly stored vendors and their category pages", async () => {
@@ -41,6 +47,9 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/services"));
     assert.ok(urls.includes("https://napleslist.com/services/category/air-duct-dryer-vent-cleaning"));
     assert.ok(urls.includes("https://napleslist.com/services/absolute-air-duct-cleaning"));
+    for (const url of urls) {
+      assert.equal(/eat-and-drink|eat-drink|dining|restaurant/i.test(url), false);
+    }
   });
 
   it("allows public crawling and points at the production sitemap", async () => {

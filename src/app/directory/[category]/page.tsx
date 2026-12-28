@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import {
@@ -6,6 +6,7 @@ import {
   directoryMeta,
   directoryPicks,
 } from "@/data/directory";
+import { isDiningDirectorySlug } from "@/lib/dining-redirects";
 import type { DirectoryCategory } from "@/lib/types";
 
 export function generateStaticParams() {
@@ -18,6 +19,7 @@ export default async function DirectoryCategoryPage({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
+  if (isDiningDirectorySlug(category)) permanentRedirect("/services");
   if (!DIRECTORY_CATEGORIES.includes(category as DirectoryCategory)) notFound();
   const key = category as DirectoryCategory;
   const meta = directoryMeta[key];

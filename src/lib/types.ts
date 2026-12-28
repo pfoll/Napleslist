@@ -68,7 +68,6 @@ export type Vendor = {
 };
 
 export type DirectoryCategory =
-  | "eat-drink"
   | "play"
   | "stay"
   | "live"

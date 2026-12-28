@@ -4,13 +4,6 @@ export const directoryMeta: Record<
   DirectoryCategory,
   { title: string; eyebrow: string; intro: string; sponsorHint: string }
 > = {
-  "eat-drink": {
-    title: "Eat & Drink",
-    eyebrow: "Tables worth the reservation",
-    intro:
-      "A short list of Naples rooms locals actually send friends to — Gulf seafood, Third Street evenings, and the places that still feel like the town.",
-    sponsorHint: "A restaurant group, wine merchant, or private dining club.",
-  },
   play: {
     title: "Play",
     eyebrow: "Water, gardens, and the long Gulf afternoon",
@@ -49,52 +42,6 @@ export const directoryMeta: Record<
 };
 
 export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
-  "eat-drink": [
-    {
-      name: "The Turtle Club",
-      neighborhood: "Vanderbilt Beach",
-      blurb:
-        "Toes-in-the-sand dining on Vanderbilt Beach. Book the sunset seating if you can get it.",
-      meta: "Seafood · Gulf front",
-      website: "https://www.turtleclubnaples.com",
-    },
-    {
-      name: "Campiello",
-      neighborhood: "Third Street South",
-      blurb:
-        "The Third Street room people still use when out-of-town guests want Naples to feel like Naples.",
-      meta: "Italian · Courtyard",
-      website: "https://www.campiello.damico.com",
-    },
-    {
-      name: "Sea Salt",
-      neighborhood: "Naples Bay",
-      blurb:
-        "A polished Naples seafood room when the night should feel dressed without becoming a scene.",
-      meta: "Seafood · Special occasion",
-    },
-    {
-      name: "The Continental",
-      neighborhood: "Mercato",
-      blurb:
-        "A reliable Mercato table for a later dinner after shopping, with enough energy to feel like evening.",
-      meta: "American · Mercato",
-    },
-    {
-      name: "Ridgway Bar & Grill",
-      neighborhood: "Old Naples",
-      blurb:
-        "A long-running local grill when you want a straightforward Naples dinner and a seat that does not require a campaign.",
-      meta: "Grill · Neighborhood",
-    },
-    {
-      name: "Jane's on Third",
-      neighborhood: "Third Street South",
-      blurb:
-        "Garden-cafe lunch on Third Street. Easy, bright, and useful when the day is already full.",
-      meta: "Cafe · Lunch",
-    },
-  ],
   play: [
     {
       name: "Naples Pier",
