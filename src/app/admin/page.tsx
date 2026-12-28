@@ -1,5 +1,4 @@
-import { MrrRunRateTile } from "@/components/admin/MrrRunRateTile";
-import { TriageQueue } from "@/components/admin/TriageQueue";
+import { FocusStudio } from "@/components/admin/FocusStudio";
 import { REVENUE_GOAL } from "@/config/pricing";
 import { loadMarketSignalContext } from "@/lib/demand-radar-ops";
 import { buildMrrRunRateMetric } from "@/lib/mrr-run-rate";
@@ -38,21 +37,19 @@ export default async function AdminHomePage() {
   });
 
   return (
-    <div className="space-y-6">
-      <MrrRunRateTile metric={runRate} />
-      <TriageQueue
-        exceptions={exceptions.map((exception) =>
-          attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
-        )}
-        initialWeights={weights}
-        autonomyByType={autonomyByType}
-        market={market}
-        telemetry={{
-          mrr: summary.mrr,
-          goalBiweekly: REVENUE_GOAL.biweekly,
-          openExceptions: summary.openExceptions,
-        }}
-      />
-    </div>
+    <FocusStudio
+      metric={runRate}
+      exceptions={exceptions.map((exception) =>
+        attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
+      )}
+      initialWeights={weights}
+      autonomyByType={autonomyByType}
+      market={market}
+      telemetry={{
+        mrr: summary.mrr,
+        goalBiweekly: REVENUE_GOAL.biweekly,
+        openExceptions: summary.openExceptions,
+      }}
+    />
   );
 }

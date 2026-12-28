@@ -27,7 +27,7 @@ type Telemetry = {
   openExceptions: number;
 };
 
-type QueueView = "priority" | "review";
+export type QueueView = "priority" | "review";
 
 function sentenceParts(text: string | null | undefined) {
   const source = String(text ?? "").trim();
@@ -59,14 +59,23 @@ export function TriageQueue({
   initialWeights,
   autonomyByType,
   market,
+  queueView,
+  onQueueViewChange,
 }: {
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
   market: MarketSignalContext;
+  queueView?: QueueView;
+  onQueueViewChange?: (view: QueueView) => void;
 }) {
-  const [view, setView] = useState<QueueView>("priority");
+  const [internalView, setInternalView] = useState<QueueView>("priority");
+  const view = queueView ?? internalView;
+  function setView(next: QueueView) {
+    onQueueViewChange?.(next);
+    if (queueView === undefined) setInternalView(next);
+  }
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [toast, setToast] = useState("");
@@ -240,10 +249,17 @@ export function TriageQueue({
         ) : null}
       </p>
 
+      <div
+        id="priority-queue"
+        data-testid="priority-queue"
+        tabIndex={-1}
+        className="scroll-mt-6 space-y-5 outline-none"
+      >
       <div className="flex justify-center">
         <div className="inline-flex rounded-full border border-white/10 p-1">
           <button
             type="button"
+            data-testid="priority-queue-tab"
             onClick={() => {
               setView("priority");
               closeDrawer();
@@ -257,6 +273,7 @@ export function TriageQueue({
           </button>
           <button
             type="button"
+            data-testid="ready-for-review-tab"
             onClick={() => {
               setView("review");
               closeDrawer();
@@ -283,7 +300,7 @@ export function TriageQueue({
         </label>
       ) : null}
 
-      <div className="space-y-5">
+      <div className="mt-5 space-y-5">
         {view === "priority"
           ? grouped.map((group) => (
               <section key={group.id} aria-labelledby={`queue-group-${group.id}`}>
@@ -303,6 +320,7 @@ export function TriageQueue({
                     <button
                       key={exception.id}
                       type="button"
+                      data-testid="priority-queue-item"
                       onClick={() => openItem(exception.id)}
                       className="w-full rounded-2xl px-4 py-4 text-left hover:bg-white/4"
                     >
@@ -356,6 +374,7 @@ export function TriageQueue({
           </p>
         ) : null}
       </div>
+      </div>
 
       <div
         className={`fixed inset-0 z-40 transition-opacity duration-200 ${
@@ -375,12 +394,14 @@ export function TriageQueue({
           role="dialog"
           aria-modal="true"
           aria-labelledby="focus-drawer-title"
+          data-testid="focus-work-drawer"
         >
           <div className="flex items-center justify-between border-b border-white/8 px-6 py-4">
             <p className="studio-kicker">Execution</p>
             <button
               type="button"
               className="rounded-full px-3 py-1.5 text-sm text-[#9bb0b6] hover:text-white"
+              data-testid="focus-drawer-close"
               onClick={closeDrawer}
             >
               Close

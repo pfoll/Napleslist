@@ -1,12 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ProvenancePill } from "@/components/admin/ProvenancePill";
+import {
+  applyDemandRadarKpiView,
+  DEMAND_RADAR_KPI_PILLS,
+  demandRadarKpiSort,
+  filterDemandRadarByKpi,
+  type DemandRadarKpiId,
+  type DemandRadarSortKey,
+} from "@/lib/demand-radar-kpi";
 import {
   MONETIZATION_PLAYS,
   type EnrichedDemandRadarCategory,
   type EnrichedDemandRadarMatrix,
   type MonetizationPlay,
 } from "@/lib/demand-radar";
+import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 
 const PLAY_COLORS: Record<MonetizationPlay, string> = {
   "Priority Anchor & Lead Rental": "#d4af6a",
@@ -14,16 +24,7 @@ const PLAY_COLORS: Record<MonetizationPlay, string> = {
   "Established / High-Competition": "#64748b",
 };
 
-type SortKey =
-  | "mismatch_score"
-  | "monthly_commercial_search_value"
-  | "naples_city_searches"
-  | "dma_searches"
-  | "cpc"
-  | "top5_avg_reviews"
-  | "leader_reviews"
-  | "quoteRequests"
-  | "category";
+type SortKey = DemandRadarSortKey;
 
 export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMatrix }) {
   const [matrix, setMatrix] = useState(initial);
@@ -31,6 +32,7 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("mismatch_score");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [kpiMode, setKpiMode] = useState<DemandRadarKpiId | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [promoted, setPromoted] = useState<Record<string, boolean>>({});
   const [uploadText, setUploadText] = useState("");
@@ -39,18 +41,38 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return matrix.categories
+    const scoped = filterDemandRadarByKpi(matrix.categories, kpiMode)
       .filter((row) => (play === "all" ? true : row.monetizationPlay === play))
-      .filter((row) => (q ? String(row.category ?? "").toLowerCase().includes(q) : true))
-      .sort((a, b) => {
-        const left = sortValue(a, sortKey);
-        const right = sortValue(b, sortKey);
-        if (typeof left === "string" && typeof right === "string") {
-          return sortDir === "asc" ? left.localeCompare(right) : right.localeCompare(left);
-        }
-        return sortDir === "asc" ? Number(left) - Number(right) : Number(right) - Number(left);
+      .filter((row) => (q ? String(row.category ?? "").toLowerCase().includes(q) : true));
+    return applyDemandRadarKpiView(scoped, kpiMode, sortKey, sortDir);
+  }, [matrix.categories, play, query, sortKey, sortDir, kpiMode]);
+
+  function scrollToDetail() {
+    window.requestAnimationFrame(() => {
+      document.getElementById("demand-radar-table")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
       });
-  }, [matrix.categories, play, query, sortKey, sortDir]);
+    });
+  }
+
+  function applyKpi(next: DemandRadarKpiId) {
+    if (next === "categories") {
+      setPlay("all");
+      setQuery("");
+    }
+    const kpiSort = demandRadarKpiSort(next);
+    setKpiMode(next);
+    setSortKey(kpiSort.sortKey);
+    setSortDir(kpiSort.sortDir);
+    scrollToDetail();
+  }
+
+  function clearKpi() {
+    setKpiMode(null);
+    setSortKey("mismatch_score");
+    setSortDir("desc");
+  }
 
   async function refresh() {
     const response = await fetch("/api/demand-radar");
@@ -114,21 +136,41 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
   return (
     <div className="space-y-5">
       <section className="grid gap-3 md:grid-cols-4">
-        <Stat label="Categories" value={String(matrix.categories.length)} hint={matrix.pulled_at ? `Pulled ${matrix.pulled_at}` : "Awaiting private upload"} />
         <Stat
+          id="categories"
+          label="Categories"
+          value={String(matrix.categories.length)}
+          hint={matrix.pulled_at ? `Pulled ${matrix.pulled_at}` : "Awaiting private upload"}
+          provenance={STUDIO_PROVENANCE.demandRadarCategories}
+          active={kpiMode === "categories"}
+          onClick={() => applyKpi("categories")}
+        />
+        <Stat
+          id="sweet-spot"
           label="Sweet-spot operators"
           value={String(matrix.categories.reduce((sum, row) => sum + row.supply.sweet_spot_prospects.length, 0))}
-          hint="4.7+ stars · 15–75 reviews"
+          hint="4.7+ stars · 15-75 reviews"
+          provenance={STUDIO_PROVENANCE.sweetSpotOperators}
+          active={kpiMode === "sweet-spot"}
+          onClick={() => applyKpi("sweet-spot")}
         />
         <Stat
+          id="commercial-value"
           label="Monthly commercial value"
           value={`$${Math.round(matrix.categories.reduce((sum, row) => sum + row.demand.monthly_commercial_search_value, 0)).toLocaleString()}`}
-          hint="Searches × CPC"
+          hint="Searches x CPC"
+          provenance={STUDIO_PROVENANCE.monthlyCommercialValue}
+          active={kpiMode === "commercial-value"}
+          onClick={() => applyKpi("commercial-value")}
         />
         <Stat
+          id="live-quotes"
           label="Live quote requests"
           value={String(matrix.categories.reduce((sum, row) => sum + row.quoteRequests, 0))}
           hint="Studio demand captured from homeowner quotes"
+          provenance={STUDIO_PROVENANCE.liveQuoteRequests}
+          active={kpiMode === "live-quotes"}
+          onClick={() => applyKpi("live-quotes")}
         />
       </section>
 
@@ -147,11 +189,33 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
         </section>
       )}
 
-      <section className="studio-panel p-4">
+      {kpiMode ? (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="demand-radar-filter-pill"
+        >
+          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-[#d5e0e3]">
+            {DEMAND_RADAR_KPI_PILLS[kpiMode]}
+          </span>
+          <button
+            type="button"
+            className="rounded-full px-3 py-1 text-sm text-[#9bb0b6] hover:text-white"
+            data-testid="demand-radar-filter-clear"
+            onClick={clearKpi}
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
+
+      <section id="demand-radar-table" data-testid="demand-radar-table" className="studio-panel scroll-mt-6 p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="studio-kicker">32-category operating table</p>
-            <p className="mt-1 text-sm text-[#8aa0a8]">Default sort is mismatch score, highest first.</p>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#8aa0a8]">
+              Default sort is mismatch score, highest first.
+              <ProvenancePill tag={STUDIO_PROVENANCE.mismatchScore} />
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <input
@@ -173,6 +237,7 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
               <option value="top5_avg_reviews">Top-5 Avg Reviews</option>
               <option value="leader_reviews">Leader Reviews</option>
               <option value="quoteRequests">Quote Requests</option>
+              <option value="sweet_spot">Sweet-spot operators</option>
               <option value="category">Category</option>
             </select>
             <button
@@ -201,7 +266,21 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
             <thead className="text-xs uppercase tracking-[0.14em] text-[#8aa0a8]">
               <tr>
                 {["Category", "Naples", "DMA", "CPC", "$/mo", "Top-5 Avg", "Leader Rev", "FL Licensing", "Mismatch", "Quotes"].map((label) => (
-                  <th key={label} className="px-2 py-2 font-semibold">{label}</th>
+                  <th key={label} className="px-2 py-2 font-semibold">
+                    {label === "Mismatch" ? (
+                      <span className="inline-flex items-center gap-2" title={STUDIO_PROVENANCE.mismatchScore.title}>
+                        {label}
+                        <ProvenancePill tag={STUDIO_PROVENANCE.mismatchScore} />
+                      </span>
+                    ) : label === "$/mo" ? (
+                      <span className="inline-flex items-center gap-2" title={STUDIO_PROVENANCE.monthlyCommercialValue.title}>
+                        {label}
+                        <ProvenancePill tag={STUDIO_PROVENANCE.monthlyCommercialValue} />
+                      </span>
+                    ) : (
+                      label
+                    )}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -279,7 +358,7 @@ function FragmentRow({
         <td className="studio-mono px-2 py-3">${Math.round(row.demand.monthly_commercial_search_value).toLocaleString()}</td>
         <td className="studio-mono px-2 py-3">{row.supply.top5_avg_reviews.toFixed(0)}</td>
         <td className="studio-mono px-2 py-3">{row.supply.leader_reviews.toLocaleString()}</td>
-        <td className="px-2 py-3">{row.licensing ?? "—"}</td>
+        <td className="px-2 py-3">{row.licensing ?? "n/a"}</td>
         <td className="studio-mono px-2 py-3 text-[#d4af6a]">{row.mismatch_score.toFixed(0)}</td>
         <td className="studio-mono px-2 py-3">{row.quoteRequests}</td>
       </tr>
@@ -492,37 +571,42 @@ function ParetoChart({ categories }: { categories: EnrichedDemandRadarCategory[]
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Stat({
+  id,
+  label,
+  value,
+  hint,
+  provenance,
+  active,
+  onClick,
+}: {
+  id: DemandRadarKpiId;
+  label: string;
+  value: string;
+  hint: string;
+  provenance: (typeof STUDIO_PROVENANCE)[keyof typeof STUDIO_PROVENANCE];
+  active: boolean;
+  onClick: () => void;
+}) {
   return (
-    <div className="studio-panel p-4">
-      <p className="studio-kicker">{label}</p>
+    <button
+      type="button"
+      className={`studio-panel studio-kpi-tile p-4 text-left ${
+        active ? "studio-kpi-tile-active" : ""
+      }`}
+      data-testid={`demand-radar-kpi-${id}`}
+      data-active={active ? "true" : "false"}
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="studio-kicker">{label}</p>
+        <ProvenancePill tag={provenance} />
+      </div>
       <p className="studio-mono mt-2 text-2xl font-semibold">{value}</p>
       <p className="mt-2 text-xs text-[#8aa0a8]">{hint}</p>
-    </div>
+    </button>
   );
-}
-
-function sortValue(row: EnrichedDemandRadarCategory, key: SortKey): string | number {
-  switch (key) {
-    case "category":
-      return row.category;
-    case "monthly_commercial_search_value":
-      return row.demand.monthly_commercial_search_value;
-    case "naples_city_searches":
-      return row.demand.naples_city_searches;
-    case "dma_searches":
-      return row.demand.dma_searches;
-    case "cpc":
-      return row.demand.cpc_used_for_commercial_value;
-    case "top5_avg_reviews":
-      return row.supply.top5_avg_reviews;
-    case "leader_reviews":
-      return row.supply.leader_reviews;
-    case "quoteRequests":
-      return row.quoteRequests;
-    default:
-      return row.mismatch_score;
-  }
 }
 
 function median(values: number[]): number {

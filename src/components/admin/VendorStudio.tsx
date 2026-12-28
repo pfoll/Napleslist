@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
+import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
 import {
   embedHtml,
@@ -10,17 +12,17 @@ import {
   foundingSms,
 } from "@/lib/outreach";
 import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
+import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import {
+  PIPELINE_STAGES,
+  filterVendorsByStage,
+  parseVendorStageParam,
+  vendorStageHref,
+} from "@/lib/vendor-stage-filter";
 import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 
-const STAGES: PipelineStage[] = [
-  "spotted",
-  "researched",
-  "outreach-sent",
-  "founding-pitch",
-  "active-preferred",
-  "renewal-due",
-];
+const STAGES = PIPELINE_STAGES;
 
 function roiFor(
   vendorId: string | undefined,
@@ -35,26 +37,55 @@ function roiFor(
 export function VendorStudio({
   vendors,
   events,
+  initialStage = null,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
   events: VendorEventCounters[];
+  initialStage?: PipelineStage | null;
 }) {
-  const [selectedId, setSelectedId] = useState(vendors[0]?.id);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlStage = parseVendorStageParam(searchParams.get("stage"));
+  const [stageFilter, setStageFilter] = useState<PipelineStage | null>(
+    urlStage ?? initialStage,
+  );
   const [query, setQuery] = useState("");
   const [receiptVendorId, setReceiptVendorId] = useState<string | null>(null);
-  const selected = vendors.find((vendor) => vendor.id === selectedId) ?? vendors[0];
-  const receiptVendor = vendors.find((vendor) => vendor.id === receiptVendorId) ?? null;
-  const roi = roiFor(selected?.id, events);
+
+  useEffect(() => {
+    setStageFilter(urlStage);
+  }, [urlStage]);
+
+  const stageVendors = useMemo(
+    () => filterVendorsByStage(vendors, stageFilter),
+    [vendors, stageFilter],
+  );
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
-    return vendors.filter((vendor) =>
+    return stageVendors.filter((vendor) =>
       `${vendor.displayName ?? ""} ${vendor.category ?? ""} ${vendor.pipelineStage ?? ""}`
         .toLowerCase()
         .includes(q),
     );
-  }, [vendors, query]);
+  }, [stageVendors, query]);
+
+  const [selectedId, setSelectedId] = useState(filtered[0]?.id);
+  const selected =
+    filtered.find((vendor) => vendor.id === selectedId) ?? filtered[0] ?? null;
+  const receiptVendor = vendors.find((vendor) => vendor.id === receiptVendorId) ?? null;
+  const roi = roiFor(selected?.id, events);
+
+  function applyStage(next: PipelineStage | null) {
+    setStageFilter(next);
+    const href = vendorStageHref(next);
+    router.replace(href, { scroll: false });
+  }
+
+  function toggleStage(stage: PipelineStage) {
+    applyStage(stageFilter === stage ? null : stage);
+  }
 
   async function patch(id: string, next: Partial<Vendor>) {
     await fetch("/api/vendors", {
@@ -68,13 +99,50 @@ export function VendorStudio({
   return (
     <div className="space-y-6">
       <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {STAGES.map((stage) => (
-          <div key={stage} className="studio-panel p-3">
-            <p className="studio-kicker">{stage}</p>
-            <p className="mt-2 text-2xl">{vendors.filter((vendor) => vendor.pipelineStage === stage).length}</p>
-          </div>
-        ))}
+        {STAGES.map((stage) => {
+          const active = stageFilter === stage;
+          return (
+            <button
+              key={stage}
+              type="button"
+              className={`studio-panel studio-kpi-tile p-3 text-left ${
+                active ? "studio-kpi-tile-active" : ""
+              }`}
+              data-testid={`vendor-stage-${stage}`}
+              data-active={active ? "true" : "false"}
+              aria-pressed={active}
+              onClick={() => toggleStage(stage)}
+            >
+              <p className="studio-kicker leading-4">{stage}</p>
+              <p className="mt-2 text-2xl">
+                {vendors.filter((vendor) => vendor.pipelineStage === stage).length}
+              </p>
+              <div className="mt-2">
+                <ProvenancePill tag={STUDIO_PROVENANCE.vendorStageCounts} />
+              </div>
+            </button>
+          );
+        })}
       </section>
+
+      {stageFilter ? (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="vendor-stage-filter-pill"
+        >
+          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-[#d5e0e3]">
+            Stage: {stageFilter}
+          </span>
+          <button
+            type="button"
+            className="rounded-full px-3 py-1 text-sm text-[#9bb0b6] hover:text-white"
+            data-testid="vendor-stage-filter-clear"
+            onClick={() => applyStage(null)}
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <aside className="studio-panel p-4">
@@ -85,6 +153,9 @@ export function VendorStudio({
             className="min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
           />
           <div className="mt-3 max-h-[640px] space-y-2 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <p className="px-1 py-6 text-sm text-[#8aa0a8]">No vendors in this stage.</p>
+            ) : null}
             {filtered.map((vendor) => (
               <div
                 key={vendor.id}
@@ -92,6 +163,8 @@ export function VendorStudio({
               >
                 <button
                   type="button"
+                  data-testid="vendor-list-item"
+                  data-stage={vendor.pipelineStage}
                   onClick={() => setSelectedId(vendor.id)}
                   className="w-full text-left"
                 >
@@ -218,7 +291,12 @@ export function VendorStudio({
               <CopyBlock title="Monthly performance summary" value={formatMonthlyRoiReceipt(selected, roi)} />
             </section>
           </div>
-        ) : null}
+        ) : (
+          <section className="studio-panel p-5" data-testid="vendor-empty-stage">
+            <p className="studio-kicker">Inline editor</p>
+            <p className="mt-3 text-sm text-[#8aa0a8]">No vendors in this stage.</p>
+          </section>
+        )}
       </div>
       {receiptVendor ? (
         <RoiReceiptModal
