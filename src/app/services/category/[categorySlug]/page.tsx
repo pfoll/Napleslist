@@ -16,19 +16,20 @@ import {
   categoryPageIntro,
   categoryPageTitle,
 } from "@/lib/seo";
-import { listVendors } from "@/lib/store";
+import { listPublicVendors } from "@/lib/store";
+import type { Vendor } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
-  const vendors = await listVendors();
-  return activeServiceCategories(vendors).map((category) => ({
+  const vendors = await listPublicVendors();
+  return activeServiceCategories(vendors as Vendor[]).map((category) => ({
     categorySlug: categoryToSlug(category),
   }));
 }
 
 async function resolveCategory(categorySlug: string) {
-  const vendors = await listVendors();
+  const vendors = (await listPublicVendors()) as Vendor[];
   const category = slugToCategory(categorySlug, activeServiceCategories(vendors));
   if (!category) return null;
   return {

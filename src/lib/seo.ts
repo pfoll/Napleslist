@@ -19,11 +19,13 @@ export function absoluteUrl(path: string): string {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-export function vendorProfileTitle(vendor: Vendor): string {
+export function vendorProfileTitle(vendor: Pick<Vendor, "displayName" | "category">): string {
   return `${vendor.displayName} - ${vendor.category} in Naples, FL | Naples List`;
 }
 
-export function vendorProfileDescription(vendor: Vendor): string {
+export function vendorProfileDescription(
+  vendor: Pick<Vendor, "displayName" | "category" | "blurb" | "serviceArea">,
+): string {
   const area = vendor.serviceArea?.trim() || "Naples, FL";
   return `${vendor.displayName} is listed for ${vendor.category} in Naples, FL. ${vendor.blurb} Service area: ${area}.`;
 }
@@ -40,7 +42,9 @@ export function categoryPageIntro(category: string): string {
   return `Naples homeowners looking for ${category} can start here. Category Anchors sit first, then Preferred Vendors, then the rest of the public list. No lead auctions.`;
 }
 
-export function buildSitemapEntries(vendors: Vendor[]): SitemapEntry[] {
+export function buildSitemapEntries(
+  vendors: Array<Pick<Vendor, "slug" | "category">>,
+): SitemapEntry[] {
   const now = new Date();
   const staticPages: SitemapEntry[] = [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
@@ -86,7 +90,12 @@ export function robotsConfig() {
   };
 }
 
-export function localBusinessJsonLd(vendor: Vendor) {
+export function localBusinessJsonLd(
+  vendor: Pick<
+    Vendor,
+    "displayName" | "slug" | "address" | "blurb" | "phone" | "rating" | "reviewCount"
+  >,
+) {
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",

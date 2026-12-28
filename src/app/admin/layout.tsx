@@ -2,7 +2,10 @@ import { AdminGate } from "@/components/admin/AdminGate";
 import { StudioShell } from "@/components/admin/StudioShell";
 import { adminKeyConfigured, isStudioAuthorized } from "@/lib/admin-auth";
 
-export const metadata = { title: "Naples List Studio" };
+export const metadata = {
+  title: "Naples List Studio",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,

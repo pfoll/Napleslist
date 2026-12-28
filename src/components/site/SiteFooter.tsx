@@ -27,7 +27,6 @@ export function SiteFooter() {
           <h2 className="font-serif text-2xl">Naples List</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/for-vendors">For vendors</Link></li>
-            <li><Link href="/admin">Studio</Link></li>
             <li><a href="mailto:hello@napleslist.com">hello@napleslist.com</a></li>
           </ul>
         </div>

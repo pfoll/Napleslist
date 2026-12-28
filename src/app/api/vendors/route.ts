@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
-import { deleteVendor, ensureFoundingPitchQueue, getVendorBySlug, listVendors, updateVendor, upsertVendor } from "@/lib/store";
+import { deleteVendor, ensureFoundingPitchQueue, getVendorBySlug, listPublicVendors, listVendorEvents, listVendors, updateVendor, upsertVendor } from "@/lib/store";
 import { normalizeVendorCategory } from "@/lib/store";
 import type { Vendor } from "@/lib/types";
 
@@ -43,8 +43,23 @@ const vendorSchema = z.object({
   stripeSubscriptionId: z.string().nullable().optional(),
 });
 
-export async function GET() {
-  return NextResponse.json({ vendors: await listVendors() });
+function requestIsAdminGet(request: Request): boolean {
+  const key = process.env.ADMIN_ACCESS_KEY;
+  if (!key) return false;
+  return requestHasAdminKey(request);
+}
+
+export async function GET(request: Request) {
+  if (requestIsAdminGet(request)) {
+    const [vendors, events] = await Promise.all([listVendors(), listVendorEvents()]);
+    return NextResponse.json({
+      vendors: vendors.map((vendor) => ({
+        ...vendor,
+        roi: events.find((item) => item.vendorId === vendor.id) ?? null,
+      })),
+    });
+  }
+  return NextResponse.json({ vendors: await listPublicVendors() });
 }
 
 export async function POST(request: Request) {

@@ -2,13 +2,15 @@ import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { categoryToSlug } from "@/lib/category-slug";
+import type { PublicVendor } from "@/lib/vendor-sanitize";
+import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
 
 export function VendorCard({
   vendor,
   tone = "light",
 }: {
-  vendor: Vendor;
+  vendor: Vendor | PublicVendor;
   tone?: "light" | "dark";
 }) {
   const featured = vendor.listingTier !== "basic";
@@ -46,7 +48,7 @@ export function VendorCard({
       </div>
       <p className={`mt-3 ${dark && !featured ? "text-[#f7f1e6]/78" : "text-[var(--muted)]"}`}>{vendor.blurb}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {vendor.verifiedLicense || vendor.license ? (
+        {hasRealFlLicense(vendor) ? (
           <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
             FL License
           </span>
@@ -73,7 +75,11 @@ export function VendorCard({
             Website
           </a>
         ) : null}
-        {featured ? <QuoteModal vendorSlug={vendor.slug} vendorName={vendor.displayName} /> : null}
+        <QuoteModal
+          vendorSlug={vendor.slug}
+          vendorName={vendor.displayName}
+          buttonLabel="Request Quote"
+        />
         {!vendor.claimed ? (
           <Link href={`/for-vendors?claim=${vendor.slug}`} className="text-sm text-[var(--teal)] underline">
             Claim this business

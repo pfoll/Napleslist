@@ -58,6 +58,3 @@ export const newsletterIssues: NewsletterIssue[] = [
     filename: "issue_8.html",
   },
 ];
-
-export const missingIssueNote =
-  "Issue 6 (July 1, 2026) was not recovered in the export. Check the original inbox before treating the archive as complete.";

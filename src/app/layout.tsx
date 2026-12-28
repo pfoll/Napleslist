@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    default: "Naples List — The locals' guide to Naples, Florida",
+    default: "Naples List: The locals' guide to Naples, Florida",
     template: "%s · Naples List",
   },
   description:

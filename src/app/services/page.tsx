@@ -3,7 +3,7 @@ import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
 import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
-import { listVendors } from "@/lib/store";
+import { listPublicVendors } from "@/lib/store";
 
 export const metadata = { title: "Home Services" };
 
@@ -13,7 +13,7 @@ export default async function ServicesPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
-  const vendors = await listVendors();
+  const vendors = await listPublicVendors();
   const categories = activeServiceCategories(vendors);
 
   return (

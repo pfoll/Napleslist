@@ -2,7 +2,7 @@ import Link from "next/link";
 import { NewsletterForm } from "@/components/site/NewsletterForm";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
-import { missingIssueNote, newsletterIssues } from "@/data/newsletter-meta";
+import { newsletterIssues } from "@/data/newsletter-meta";
 
 export const metadata = { title: "Wednesday Newsletter" };
 
@@ -14,7 +14,7 @@ export default function NewsletterArchivePage() {
           <p className="eyebrow">The Weekly List</p>
           <h1 className="mt-3 font-serif text-5xl md:text-6xl">Wednesday archive</h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
-            Recovered issues from the original Naples List build. {missingIssueNote}
+            The Wednesday archive of Naples List issues.
           </p>
         </div>
       </section>

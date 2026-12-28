@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { VendorCard } from "@/components/site/VendorCard";
 import { categoryToSlug } from "@/lib/category-slug";
+import { searchVendors, SERVICES_SEARCH_PLACEHOLDER } from "@/lib/search";
 import { FEATURED_VENDOR_CATEGORIES, type Vendor } from "@/lib/types";
+import type { PublicVendor } from "@/lib/vendor-sanitize";
 
 type SortKey = "preferred" | "name" | "category";
 
@@ -12,7 +14,7 @@ export function ServicesDirectory({
   vendors,
   initialQuery = "",
 }: {
-  vendors: Vendor[];
+  vendors: Array<Vendor | PublicVendor>;
   initialQuery?: string;
 }) {
   const [query, setQuery] = useState(initialQuery);
@@ -28,16 +30,12 @@ export function ServicesDirectory({
   }, [vendors]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const next = vendors.filter((vendor) => {
+    const scoped = vendors.filter((vendor) => {
       if (category !== "All" && vendor.category !== category) return false;
       if (preferredOnly && vendor.listingTier === "basic") return false;
-      if (!q) return true;
-      return [vendor.displayName, vendor.category, vendor.blurb, ...vendor.services]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
+      return true;
     });
+    const next = searchVendors(scoped as Vendor[], query);
     next.sort((a, b) => {
       if (sort === "name") return a.displayName.localeCompare(b.displayName);
       if (sort === "category") return a.category.localeCompare(b.category);
@@ -57,7 +55,7 @@ export function ServicesDirectory({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search a trade, company, or neighborhood"
+          placeholder={SERVICES_SEARCH_PLACEHOLDER}
           className="min-h-12 rounded-full border border-[var(--border)] px-5"
         />
         <label className="flex items-center gap-2 text-sm font-medium">

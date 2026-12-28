@@ -3,21 +3,30 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { PublicShell } from "@/components/site/PublicShell";
+import { VendorCard } from "@/components/site/VendorCard";
 import { VendorEventTracker } from "@/components/site/VendorEventTracker";
 import { VendorProfileActions } from "@/components/site/VendorProfileActions";
-import { categoryToSlug } from "@/lib/category-slug";
+import { categoryToSlug, vendorsInCategory } from "@/lib/category-slug";
 import {
   absoluteUrl,
   localBusinessJsonLd,
   vendorProfileDescription,
   vendorProfileTitle,
 } from "@/lib/seo";
-import { getVendorBySlug, listVendors } from "@/lib/store";
+import { getPublicVendorBySlug, listPublicVendors } from "@/lib/store";
+import { hasRealFlLicense } from "@/lib/vendor-sanitize";
+import type { Vendor } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+function published(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed || /^not published$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
 export async function generateStaticParams() {
-  const vendors = await listVendors();
+  const vendors = await listPublicVendors();
   return vendors.map((vendor) => ({ slug: vendor.slug }));
 }
 
@@ -27,12 +36,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const vendor = await getVendorBySlug(slug);
+  const vendor = await getPublicVendorBySlug(slug);
   if (!vendor) {
     return { title: { absolute: "Vendor listing | Naples List" } };
   }
-  const title = vendorProfileTitle(vendor);
-  const description = vendorProfileDescription(vendor);
+  const title = vendorProfileTitle(vendor as Vendor);
+  const description = vendorProfileDescription(vendor as Vendor);
   const url = absoluteUrl(`/services/${vendor.slug}`);
   return {
     title: { absolute: title },
@@ -55,11 +64,20 @@ export default async function VendorProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const vendor = await getVendorBySlug(slug);
+  const vendor = await getPublicVendorBySlug(slug);
   if (!vendor) notFound();
   const featured = vendor.listingTier !== "basic";
   const categorySlug = categoryToSlug(vendor.category);
-  const jsonLd = localBusinessJsonLd(vendor);
+  const jsonLd = localBusinessJsonLd(vendor as Vendor);
+  const license = hasRealFlLicense(vendor) ? published(vendor.license) : null;
+  const founded = published(vendor.founded);
+  const serviceArea = published(vendor.serviceArea);
+  const hours = published(vendor.hours);
+  const address = published(vendor.address);
+  const website = published(vendor.website);
+  const related = vendorsInCategory(await listPublicVendors() as Vendor[], vendor.category)
+    .filter((item) => item.slug !== vendor.slug)
+    .slice(0, 4);
 
   return (
     <PublicShell>
@@ -100,7 +118,7 @@ export default async function VendorProfilePage({
               <p className={`mt-4 max-w-3xl text-lg ${featured ? "text-[#f7f1e6]/82" : "text-[var(--muted)]"}`}>
                 {vendor.blurb}
               </p>
-              <VendorProfileActions vendor={vendor} featured={featured} />
+              <VendorProfileActions vendor={vendor as Vendor} featured={featured} />
             </div>
             {featured ? (
               <div className="flex flex-col items-center text-center">
@@ -118,16 +136,38 @@ export default async function VendorProfilePage({
       </section>
 
       <section className="container-nl grid gap-5 py-14 md:grid-cols-2">
+        {license || founded || serviceArea || hours || address || website ? (
         <div className="card p-7">
           <h2 className="font-serif text-3xl">Credentials</h2>
           <dl className="mt-5 space-y-4">
-            <div><dt className="text-sm text-[var(--muted)]">FL License</dt><dd>{vendor.license ?? "Not published"}</dd></div>
-            <div><dt className="text-sm text-[var(--muted)]">Years in Naples</dt><dd>{vendor.founded ?? "Not published"}</dd></div>
-            <div><dt className="text-sm text-[var(--muted)]">Service area</dt><dd>{vendor.serviceArea ?? "Not published"}</dd></div>
-            <div><dt className="text-sm text-[var(--muted)]">Hours</dt><dd>{vendor.hours ?? "Not published"}</dd></div>
-            <div><dt className="text-sm text-[var(--muted)]">Address</dt><dd>{vendor.address ?? "Not published"}</dd></div>
+            {license ? (
+              <div><dt className="text-sm text-[var(--muted)]">FL License</dt><dd>{license}</dd></div>
+            ) : null}
+            {founded ? (
+              <div><dt className="text-sm text-[var(--muted)]">Years in Naples</dt><dd>{founded}</dd></div>
+            ) : null}
+            {serviceArea ? (
+              <div><dt className="text-sm text-[var(--muted)]">Service area</dt><dd>{serviceArea}</dd></div>
+            ) : null}
+            {hours ? (
+              <div><dt className="text-sm text-[var(--muted)]">Hours</dt><dd>{hours}</dd></div>
+            ) : null}
+            {address ? (
+              <div><dt className="text-sm text-[var(--muted)]">Address</dt><dd>{address}</dd></div>
+            ) : null}
+            {website ? (
+              <div>
+                <dt className="text-sm text-[var(--muted)]">Website</dt>
+                <dd>
+                  <a href={website} target="_blank" rel="noopener noreferrer" className="text-[var(--teal)] underline">
+                    {website}
+                  </a>
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </div>
+        ) : null}
         <div className="card p-7">
           <h2 className="font-serif text-3xl">Services offered</h2>
           <ul className="mt-5 flex flex-wrap gap-2">
@@ -142,6 +182,31 @@ export default async function VendorProfilePage({
           </Link>
         </div>
       </section>
+
+      {related.length ? (
+        <section className="container-nl pb-16">
+          <p className="eyebrow">Same trade</p>
+          <h2 className="mt-2 font-serif text-3xl">Related Naples Pros in {vendor.category}</h2>
+          <div className="mt-6 grid gap-5">
+            {related.map((item) => (
+              <VendorCard key={item.id} vendor={item} />
+            ))}
+          </div>
+          <p className="mt-6">
+            <Link href={`/services/category/${categorySlug}`} className="text-[var(--teal)] underline">
+              See all {vendor.category} vendors
+            </Link>
+          </p>
+        </section>
+      ) : (
+        <section className="container-nl pb-16">
+          <p>
+            <Link href={`/services/category/${categorySlug}`} className="text-[var(--teal)] underline">
+              See all {vendor.category} vendors
+            </Link>
+          </p>
+        </section>
+      )}
     </PublicShell>
   );
 }

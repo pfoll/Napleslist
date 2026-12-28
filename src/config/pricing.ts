@@ -42,7 +42,9 @@ export const pricing = {
       "Embeddable HTML/SVG trust seal linking to napleslist.com",
       "Priority placement above basic listings",
       "Direct Call and Request a Quote CTAs",
-      "Quarterly Wednesday newsletter mention",
+      "Hosted Naples SEO profile and local backlink",
+      "Naples List Trust Badge for website, trucks, and invoices",
+      "Featured spotlight in the Wednesday Naples Newsletter",
     ],
   },
   anchor: {
