@@ -18,7 +18,7 @@ export const pricing = {
     priceLabel: "Free",
     monthly: 0,
     summary:
-      "Appears below Preferred Vendors with basic public information and a subtle Claim this business link.",
+      "A free vetted directory listing with public information and a subtle Claim this business link.",
     includes: [
       "Public directory listing",
       "Trade category placement",

@@ -11,6 +11,7 @@ import {
 } from "@/data/neighborhoods";
 import { selectNeighborhoodVendors } from "@/lib/neighborhood-match";
 import {
+  buildBreadcrumbJsonLd,
   neighborhoodCollectionJsonLd,
   neighborhoodFaqJsonLd,
   neighborhoodPageDescription,
@@ -56,6 +57,11 @@ export default async function NeighborhoodPage({
   const vendors = selectNeighborhoodVendors(publicVendors, neighborhood, 10);
   const jsonLd = neighborhoodCollectionJsonLd(neighborhood, vendors);
   const faqJsonLd = neighborhoodFaqJsonLd(neighborhood.faqs);
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: neighborhood.name, path: `/neighborhoods/${neighborhood.slug}` },
+  ]);
   const nearby = otherNeighborhoods(neighborhood.slug);
 
   return (
@@ -67,6 +73,10 @@ export default async function NeighborhoodPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
       <section className="band-linen border-b border-[var(--border)] py-16">
         <div className="container-nl">
@@ -138,7 +148,7 @@ export default async function NeighborhoodPage({
               {neighborhood.name} home-service pros
             </h2>
             <p className="mt-3 max-w-3xl text-[var(--muted)]">
-              A short list for this neighborhood: Category Anchors first, then Preferred Vendors, then top-rated public listings in the trades {neighborhood.name} houses actually call.
+              A short list for this neighborhood: claimed featured memberships first when a seat is filled, then vetted public listings in the trades {neighborhood.name} houses actually call.
             </p>
             <div className="mt-4 grid gap-5">
               {vendors.map((vendor) => (

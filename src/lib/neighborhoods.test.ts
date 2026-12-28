@@ -10,6 +10,7 @@ import {
 import { seedVendors } from "../data/vendors";
 import sitemap from "../app/sitemap";
 import {
+  neighborhoodPairwiseVendorOverlap,
   selectNeighborhoodVendors,
   vendorsServingNeighborhood,
 } from "./neighborhood-match";
@@ -156,6 +157,24 @@ describe("naples neighborhood hubs", () => {
 
     const uniqueFixtureSets = new Set(slices.map((slice) => slice.ids));
     assert.ok(uniqueFixtureSets.size >= 4, "fixture hubs should keep distinct category mixes");
+  });
+
+  it("keeps every neighborhood pair at most 4 shared vendors out of 10", () => {
+    const catalogs = [seedVendors, fixtureCatalog(58)];
+    for (const catalog of catalogs) {
+      const pairs = neighborhoodPairwiseVendorOverlap(catalog, 10);
+      assert.equal(pairs.length, 15);
+      for (const pair of pairs) {
+        const left = selectNeighborhoodVendors(catalog, pair.left, 10);
+        const right = selectNeighborhoodVendors(catalog, pair.right, 10);
+        assert.equal(left.length, 10, pair.left);
+        assert.equal(right.length, 10, pair.right);
+        assert.ok(
+          pair.shared <= 4,
+          `${pair.left} vs ${pair.right} shared ${pair.shared}`,
+        );
+      }
+    }
   });
 
   it("emits valid CollectionPage and FAQPage JSON-LD for every neighborhood", () => {

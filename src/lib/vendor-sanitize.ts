@@ -1,4 +1,5 @@
 import type { Vendor } from "@/lib/types";
+import { resolvePublicPlacement } from "@/lib/vendor-placement";
 
 export const MOBILE_DETAILING_CATEGORY = "Mobile Detailing & Ceramic Coating";
 export const SPLIT_DETAILING_CATEGORY =
@@ -462,6 +463,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     ) || normalized.name !== normalized.displayName
       ? normalized.displayName
       : normalized.name;
+  const placed = resolvePublicPlacement(normalized);
   return {
     id: normalized.id,
     slug: normalized.slug,
@@ -483,8 +485,8 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     founded: normalized.founded,
     license: hasRealFlLicense(normalized) ? normalized.license : null,
     blurb: normalized.blurb,
-    listingTier: normalized.listingTier,
-    preferred: normalized.preferred,
+    listingTier: placed.listingTier,
+    preferred: placed.preferred,
     claimed: normalized.claimed,
     verifiedLicense: hasRealFlLicense(normalized),
     rating: normalized.rating ?? null,

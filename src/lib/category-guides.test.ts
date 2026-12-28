@@ -36,8 +36,10 @@ describe("top category homeowner guides", () => {
       assert.match(guide?.priceDisclaimer ?? "", /typical/i);
       assert.match(guide?.priceDisclaimer ?? "", /varies/i);
     }
-    assert.equal(listCategoryGuides().length, 7);
+    assert.equal(TOP_CATEGORY_GUIDE_SLUGS.length, 7);
     assert.equal(Object.keys(CATEGORY_GUIDES).length, 7);
+    assert.ok(listCategoryGuides().length >= 7);
+    assert.ok(getCategoryGuide("water-damage-restoration"));
   });
 
   it("emits valid FAQPage JSON-LD for every top category guide", () => {

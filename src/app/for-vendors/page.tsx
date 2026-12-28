@@ -6,6 +6,11 @@ import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
+import {
+  FOR_VENDORS_FAQS,
+  categoryFaqJsonLd,
+  forVendorsServiceJsonLd,
+} from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { stripeLinkById } from "@/lib/stripe-links";
 import { listPublicVendors } from "@/lib/store";
@@ -34,9 +39,19 @@ export default async function ForVendorsPage({
   const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
   <img src="https://napleslist.com/badges/preferred-vendor-badge-light.jpg" alt="Naples List Preferred Vendor" width="180" height="180" />
 </a>`;
+  const serviceLd = forVendorsServiceJsonLd();
+  const faqLd = categoryFaqJsonLd([...FOR_VENDORS_FAQS]);
 
   return (
     <PublicShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+      />
       {enrolled === "true" ? (
         <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
           <div className="container-nl">
@@ -128,9 +143,9 @@ export default async function ForVendorsPage({
           </div>
           <div>
             <p className="eyebrow eyebrow-light">The award seal</p>
-            <h2 className="mt-3 font-serif text-4xl">A Roman laurel, not a paid sticker.</h2>
+            <h2 className="mt-3 font-serif text-4xl">A paid featured seal for claimed members.</h2>
             <p className="mt-4 text-[#f7f1e6]/80">
-              Light and dark seals for print, web, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor on the list.
+              Light and dark seals for print, web, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor only after a business claims the listing and enrolls in that paid membership. Free vetted directory listings stay labeled as listed pros.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <PreferredVendorBadge variant="pill" />
@@ -233,6 +248,19 @@ export default async function ForVendorsPage({
             </div>
           </article>
         ))}
+      </section>
+
+      <section className="container-nl py-16">
+        <p className="eyebrow">Vendor FAQ</p>
+        <h2 className="mt-2 font-serif text-4xl">Questions Naples businesses ask before they enroll.</h2>
+        <div className="mt-6 space-y-4">
+          {FOR_VENDORS_FAQS.map((faq) => (
+            <article key={faq.question} className="card p-6">
+              <h3 className="font-serif text-2xl">{faq.question}</h3>
+              <p className="mt-3 text-[var(--muted)]">{faq.answer}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section id="apply" className="container-nl pb-20">

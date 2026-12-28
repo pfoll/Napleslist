@@ -360,13 +360,265 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   },
 };
 
+export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
+  "water-damage-restoration": {
+    slug: "water-damage-restoration",
+    category: "Water Damage Restoration",
+    title: "Naples water damage restoration cost guide",
+    intro:
+      "Naples water losses come from supply lines, AC drain pans, roof leaks, and wind-driven rain. Extraction and drying come first. Rebuild waits until moisture readings say the structure is dry.",
+    priceIntro:
+      "Typical Naples and Southwest Florida estimates. Category 3 water, multi-room losses, and rebuild work sit above mitigation.",
+    ranges: [
+      { label: "Emergency water extraction, limited area", range: "$500 to $1,500" },
+      { label: "Drying and moisture monitoring, typical room", range: "$1,500 to $4,000" },
+      { label: "Larger multi-room mitigation", range: "$4,000 to $12,000+" },
+      { label: "Rebuild after drying", range: "Varies by materials and scope" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Ask for a written moisture map, daily drying logs, and an equipment list before demolition starts.",
+      "Separate emergency mitigation from rebuild pricing, and ask what the insurer still needs from you.",
+      "Request proof of general liability insurance and workers compensation. Water losses are not a cash side job.",
+      "If mold remediation begins, hire Florida-licensed assessors and remediators and look them up on myfloridalicense.com. Naples List does not independently verify every license.",
+      "Do not close walls until moisture readings are documented.",
+      "Ask whether Collier County permits apply if drywall, flooring, or electrical components will be opened or replaced.",
+    ],
+    faqs: [
+      {
+        question: "How much does water damage restoration typically cost in Naples?",
+        answer:
+          "A limited extraction can start around $500 to $1,500. Drying a typical room often lands around $1,500 to $4,000. Multi-room storm or supply-line losses run higher. Treat any figure as a local estimate, then compare written scopes.",
+      },
+      {
+        question: "Should I wait for the insurance adjuster before drying a Naples house?",
+        answer:
+          "No. Stop the source if it is safe, photograph the damage, and start mitigation. Waiting in Collier County humidity turns a dry-out into a mold job.",
+      },
+      {
+        question: "When does water damage become mold remediation in Florida?",
+        answer:
+          "If materials stay wet, or if you already see growth, bring in a Florida-licensed mold assessor for a meaningful inspection. Keep drying and remediation scopes separate when the area is more than a small patch.",
+      },
+      {
+        question: "What should a Naples homeowner ask a restoration company?",
+        answer:
+          "Ask for moisture readings, photos, insurance experience, and a written drying goal. Confirm who is on call after hours, and do not authorize rebuild until the structure is dry.",
+      },
+    ],
+  },
+  hvac: {
+    slug: "hvac",
+    category: "HVAC",
+    title: "Naples AC repair and HVAC cost guide",
+    intro:
+      "Naples houses run cooling most of the year. A useful HVAC quote separates a drain-line clog, a capacitor, and a full replacement, and it names who pulls the permit if equipment changes.",
+    priceIntro:
+      "Typical local estimates. After-hours calls, multi-zone homes, and full replacements sit higher.",
+    ranges: [
+      { label: "Seasonal AC tune-up", range: "$89 to $189" },
+      { label: "Diagnostic or service call", range: "$95 to $195" },
+      { label: "Common AC repair", range: "$150 to $650" },
+      { label: "Central system replacement", range: "$7,500 to $16,000+" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Look up the Florida CAC license on myfloridalicense.com. Naples List does not independently verify every license.",
+      "Ask for insurance certificates before anyone opens the air handler or recovers refrigerant.",
+      "Confirm the quote includes the permit if the condenser, air handler, or line set is replaced.",
+      "For a vacant summer house, set a humidistat plan around 76 to 78 F instead of shutting the system off.",
+      "Ask the technician to test each zone, drain line, and return on multi-system homes.",
+    ],
+    faqs: [
+      {
+        question: "How much does AC repair typically cost in Naples?",
+        answer:
+          "A diagnostic visit often runs about $95 to $195. Common repairs such as a capacitor or drain-line clearing commonly land around $150 to $650.",
+      },
+      {
+        question: "Do I need a licensed HVAC contractor in Florida?",
+        answer:
+          "Yes for repair and replacement of AC equipment. Look up the Florida CAC license yourself on myfloridalicense.com.",
+      },
+      {
+        question: "What humidistat setting should a vacant Naples house use?",
+        answer:
+          "Many seasonal owners leave cooling on around 76 to 78 F and keep the drain line clear. Shutting the system off in a closed house is a mold risk.",
+      },
+    ],
+  },
+  pool: {
+    slug: "pool",
+    category: "Pool",
+    title: "Naples pool service and repair cost guide",
+    intro:
+      "Naples pools fight heat, afternoon storms, and summer vacancy. Price weekly service separately from a green-to-clean recovery or equipment repair.",
+    priceIntro:
+      "Typical Naples estimates for a residential pool. Larger estates, heaters, and storm recovery cost more.",
+    ranges: [
+      { label: "Weekly residential pool service", range: "$90 to $160 per month" },
+      { label: "Green-to-clean recovery", range: "$250 to $600" },
+      { label: "Pump, filter, or salt-cell repair", range: "$180 to $1,200" },
+      { label: "Heater service or replacement", range: "$250 to $4,500+" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Ask what a weekly visit includes and whether chemicals are billed separately.",
+      "Request proof of insurance before anyone works around the cage, deck, and equipment pad.",
+      "If the pump or heater circuit is involved, confirm the electrical license on myfloridalicense.com.",
+      "Get the visit frequency and filter-clean interval in writing.",
+      "Keep a summer schedule if the house sits empty. A neglected pool is a recovery job.",
+    ],
+    faqs: [
+      {
+        question: "How much does weekly pool service typically cost in Naples?",
+        answer:
+          "Many residential weekly routes land around $90 to $160 per month, depending on pool size, screen enclosure, and whether chemicals are included.",
+      },
+      {
+        question: "What does it cost to recover a green Naples pool?",
+        answer:
+          "A green-to-clean recovery often runs about $250 to $600, and more if the filter, pump, or surface needs work.",
+      },
+      {
+        question: "Should a snowbird pause pool service for the summer?",
+        answer:
+          "No. Keep a written summer schedule and ask the tech to check the water after heavy rain.",
+      },
+    ],
+  },
+  plumbing: {
+    slug: "plumbing",
+    category: "Plumbing",
+    title: "Naples plumbing and water heater cost guide",
+    intro:
+      "Hard water, irrigation tie-ins, and vacant summer houses shape most Naples plumbing calls. Know where the main shutoff lives before you leave town.",
+    priceIntro:
+      "Typical local estimates. After-hours calls and water heater replacements sit higher.",
+    ranges: [
+      { label: "Plumbing service call", range: "$95 to $195" },
+      { label: "Drain clearing", range: "$150 to $450" },
+      { label: "Fixture or supply-line repair", range: "$175 to $650" },
+      { label: "Tank water heater replacement", range: "$1,200 to $2,800" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Look up the Florida plumbing license on myfloridalicense.com when the work requires it.",
+      "Ask who pulls the permit for a water heater replacement.",
+      "Get the diagnosis, parts, and haul-away plan in writing.",
+      "Ask the plumber to show you the house main shutoff.",
+      "Request proof of insurance before walls or slabs are opened.",
+    ],
+    faqs: [
+      {
+        question: "How much does a plumber service call typically cost in Naples?",
+        answer:
+          "A plumbing service call often runs about $95 to $195. Drain clearing commonly lands around $150 to $450.",
+      },
+      {
+        question: "How much does water heater replacement cost in Naples?",
+        answer:
+          "A tank water heater replacement often lands around $1,200 to $2,800, depending on size, venting, and code updates.",
+      },
+      {
+        question: "Should a snowbird shut off the water main for the summer?",
+        answer:
+          "Many seasonal owners shut the house main and leave irrigation on a separate valve. Confirm the plan for your fixtures and insurance.",
+      },
+    ],
+  },
+  roofing: {
+    slug: "roofing",
+    category: "Roofing",
+    title: "Naples roof repair and hurricane inspection cost guide",
+    intro:
+      "A Naples roof quote should separate a leak trace, a tile or shingle repair, and a hurricane inspection. Wind and summer storms find flashing, valleys, and fastener lines.",
+    priceIntro:
+      "Typical local estimates. Tile roofs, two-story access, and storm damage sit higher.",
+    ranges: [
+      { label: "Roof leak diagnosis", range: "$150 to $400" },
+      { label: "Minor repair", range: "$350 to $1,500" },
+      { label: "Pre-storm roof inspection", range: "$150 to $450" },
+      { label: "Larger repair after wind or water", range: "$1,500 to $8,000+" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Look up the Florida roofing or contractor license on myfloridalicense.com.",
+      "Ask who pulls the Collier County or municipal permit and meets the inspector.",
+      "Get photos and a written repair map before work starts.",
+      "Ask how the crew protects the pool cage, lanai, and landscaping.",
+      "Keep the closed permit for insurance and resale.",
+    ],
+    faqs: [
+      {
+        question: "How much does a roof inspection typically cost in Naples?",
+        answer:
+          "A pre-storm or insurance roof inspection often lands around $150 to $450. Ask whether photos and a written repair list are included.",
+      },
+      {
+        question: "Do roof repairs need a permit in Collier County?",
+        answer:
+          "Most roof repair and all replacement work need a permit and a licensed contractor. Keep the closed inspection record.",
+      },
+      {
+        question: "When should a Naples owner book a hurricane roof inspection?",
+        answer:
+          "Book before June if you can. Pair the roof check with gutter cleaning and shutter or impact-glass checks.",
+      },
+    ],
+  },
+  "pest-control": {
+    slug: "pest-control",
+    category: "Pest Control",
+    title: "Naples pest control and termite cost guide",
+    intro:
+      "Naples pest work is a humidity and landscape story: ants after rain, rodents in vacant garages, and subterranean termites in older wood.",
+    priceIntro:
+      "Typical local estimates. Tenting, warranties, and heavy rodent work sit higher.",
+    ranges: [
+      { label: "Routine pest visit", range: "$40 to $75 per visit" },
+      { label: "Termite or WDO inspection", range: "$75 to $175" },
+      { label: "Localized termite treatment", range: "$400 to $1,500" },
+      { label: "Whole-house tent fumigation", range: "$1,200 to $3,500+" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Look up the pest-control license and ask for product labels.",
+      "Separate a routine route from a termite warranty or tenting contract.",
+      "Ask about pet, pollinator, and irrigation precautions.",
+      "Keep summer service running if the house sits empty.",
+      "Naples List does not independently verify every claimed credential.",
+    ],
+    faqs: [
+      {
+        question: "How much does pest control typically cost in Naples?",
+        answer:
+          "A routine residential visit often lands around $40 to $75. Startup visits and heavier rodent work cost more.",
+      },
+      {
+        question: "How much does termite tenting typically cost in Naples?",
+        answer:
+          "Whole-house tent fumigation often runs about $1,200 to $3,500 or more, depending on cubic footage and roof complexity.",
+      },
+      {
+        question: "Should a snowbird keep pest service running over the summer?",
+        answer:
+          "Yes. Vacant houses still attract ants, rodents, and moisture pests. Keep a written summer schedule.",
+      },
+    ],
+  },
+};
+
 export function getCategoryGuide(slug: string): CategoryGuide | undefined {
   if (slug in CATEGORY_GUIDES) {
     return CATEGORY_GUIDES[slug as TopCategoryGuideSlug];
   }
-  return undefined;
+  return EXTRA_CATEGORY_GUIDES[slug];
 }
 
 export function listCategoryGuides(): CategoryGuide[] {
-  return TOP_CATEGORY_GUIDE_SLUGS.map((slug) => CATEGORY_GUIDES[slug]);
+  return [
+    ...TOP_CATEGORY_GUIDE_SLUGS.map((slug) => CATEGORY_GUIDES[slug]),
+    ...Object.values(EXTRA_CATEGORY_GUIDES),
+  ];
 }

@@ -1,10 +1,12 @@
 import { listCategoryGuides } from "@/data/category-guides";
 import { listNeighborhoods } from "@/data/neighborhoods";
 import { newsletterIssueUrl, newsletterIssues } from "@/data/newsletter";
+import { pricing } from "@/config/pricing";
 import {
   activeServiceCategories,
   categoryToSlug,
 } from "@/lib/category-slug";
+import { listHomeownerGuides } from "@/lib/guides";
 import type { NewsletterIssue, Vendor } from "@/lib/types";
 
 export const SITE_URL = "https://napleslist.com";
@@ -42,11 +44,11 @@ export function categoryPageTitle(category: string): string {
 }
 
 export function categoryPageDescription(category: string): string {
-  return `Find trusted ${category} vendors in Naples, FL. Naples List keeps a short local directory with Category Anchors, Preferred Vendors, and public listings.`;
+  return `Find trusted ${category} vendors in Naples, FL. Naples List keeps a short local directory of vetted public listings, with paid Founding Preferred and Exclusive Category Anchor memberships for claimed pros.`;
 }
 
 export function categoryPageIntro(category: string): string {
-  return `Naples homeowners looking for ${category} can start here. Category Anchors sit first, then Preferred Vendors, then the rest of the public list. No lead auctions.`;
+  return `Naples homeowners looking for ${category} can start here. Claimed featured memberships sit first when a seat is filled, then vetted public listings. No lead auctions.`;
 }
 
 export function neighborhoodPageTitle(name: string): string {
@@ -54,7 +56,7 @@ export function neighborhoodPageTitle(name: string): string {
 }
 
 export function neighborhoodPageDescription(name: string, description: string): string {
-  return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of Category Anchors, Preferred Vendors, and public listings.`;
+  return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of vetted public listings and paid featured memberships.`;
 }
 
 export function buildSitemapEntries(
@@ -66,7 +68,15 @@ export function buildSitemapEntries(
     { url: absoluteUrl("/services"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: absoluteUrl("/for-vendors"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/newsletter"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteUrl("/guides"), lastModified: now, changeFrequency: "weekly", priority: 0.8 },
   ];
+
+  const guidePages = listHomeownerGuides().map((guide) => ({
+    url: absoluteUrl(`/guides/${guide.slug}`),
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
 
   const issuePages = newsletterIssues.map((issue) => ({
     url: absoluteUrl(`/newsletter/${issue.slug}`),
@@ -108,7 +118,7 @@ export function buildSitemapEntries(
       priority: 0.7,
     }));
 
-  return [...staticPages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
+  return [...staticPages, ...guidePages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
 }
 
 export function robotsConfig() {
@@ -320,5 +330,166 @@ export function categoryFaqJsonLd(
         text: faq.answer,
       },
     })),
+  };
+}
+
+export type BreadcrumbCrumb = {
+  name: string;
+  path: string;
+};
+
+export function buildBreadcrumbJsonLd(crumbs: BreadcrumbCrumb[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: crumb.name,
+      item: absoluteUrl(crumb.path),
+    })),
+  };
+}
+
+export function guidesHubJsonLd(
+  guides: Array<{ slug: string; title: string; summary: string }>,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Naples Homeowner Guides | Naples List",
+    description:
+      "Local Naples and Collier County homeowner guides covering cost ranges, hurricane prep, snowbird house closing, and hiring checks.",
+    url: absoluteUrl("/guides"),
+    mainEntity: {
+      "@type": "ItemList",
+      name: "Naples homeowner guides",
+      numberOfItems: guides.length,
+      itemListElement: guides.map((guide, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(`/guides/${guide.slug}`),
+        name: guide.title,
+      })),
+    },
+  };
+}
+
+export function guideArticleJsonLd(guide: {
+  slug: string;
+  title: string;
+  description: string;
+  datePublished: string;
+  dateModified: string;
+}) {
+  const url = absoluteUrl(`/guides/${guide.slug}`);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: guide.title,
+    description: guide.description,
+    datePublished: guide.datePublished,
+    dateModified: guide.dateModified,
+    mainEntityOfPage: url,
+    url,
+    author: {
+      "@type": "Organization",
+      name: "Naples List",
+      url: SITE_URL,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Naples List",
+      url: SITE_URL,
+    },
+  };
+}
+
+export const FOR_VENDORS_FAQS = [
+  {
+    question: "What is the difference between a free listing and Preferred Vendor?",
+    answer:
+      "A free vetted directory listing can appear on Naples List after editorial review. Preferred Vendor, Founding Preferred, and Exclusive Category Anchor are paid featured memberships for claimed businesses. The Preferred seal is not shown on unclaimed listings.",
+  },
+  {
+    question: "How much does Founding Preferred cost?",
+    answer:
+      "Founding Preferred is $99 per month, locked for 12 months, or $999 per year. The standard Preferred Vendor rate is $149 per month after founding seats fill.",
+  },
+  {
+    question: "How much does an Exclusive Category Anchor cost?",
+    answer:
+      "The founding Exclusive Category Anchor rate is $349 per month. The standard Anchor rate is $399 per month. Each trade has one Anchor seat.",
+  },
+  {
+    question: "Does Naples List sell leads or pay-per-click placement?",
+    answer:
+      "No. Listings are vetted for local quality and are never sold on a pay-per-click auction. Paid memberships are flat-rate featured placement for claimed, vetted Naples businesses.",
+  },
+] as const;
+
+export function forVendorsServiceJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: "Naples List vendor memberships",
+    serviceType: "Local home-service directory placement",
+    provider: {
+      "@type": "Organization",
+      name: "Naples List",
+      url: SITE_URL,
+    },
+    areaServed: ["Naples, FL", "Collier County, FL"],
+    url: absoluteUrl("/for-vendors"),
+    description:
+      "Flat-rate featured memberships for vetted Naples home-service businesses, plus free public directory listings.",
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: "Naples List vendor tiers",
+      itemListElement: [
+        {
+          "@type": "Offer",
+          name: pricing.basic.name,
+          price: "0",
+          priceCurrency: "USD",
+          description: pricing.basic.summary,
+        },
+        {
+          "@type": "Offer",
+          name: "Founding Preferred",
+          price: String(pricing.preferred.foundingMonthly),
+          priceCurrency: "USD",
+          description: pricing.preferred.foundingLabel,
+        },
+        {
+          "@type": "Offer",
+          name: pricing.preferred.name,
+          price: String(pricing.preferred.monthly),
+          priceCurrency: "USD",
+          description: pricing.preferred.summary,
+        },
+        {
+          "@type": "Offer",
+          name: "Founding Exclusive Category Anchor",
+          price: String(pricing.anchor.foundingMonthly),
+          priceCurrency: "USD",
+          description: pricing.anchor.foundingLabel,
+        },
+        {
+          "@type": "Offer",
+          name: pricing.anchor.name,
+          price: String(pricing.anchor.monthly),
+          priceCurrency: "USD",
+          description: pricing.anchor.summary,
+        },
+        {
+          "@type": "Offer",
+          name: pricing.newsletterSponsor.name,
+          price: String(pricing.newsletterSponsor.monthlyMin),
+          priceCurrency: "USD",
+          description: pricing.newsletterSponsor.summary,
+        },
+      ],
+    },
   };
 }

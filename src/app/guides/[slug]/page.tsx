@@ -1,0 +1,222 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PublicShell } from "@/components/site/PublicShell";
+import { getNeighborhood } from "@/data/neighborhoods";
+import { seedServiceCategories, slugToCategory } from "@/lib/category-slug";
+import {
+  getHomeownerGuide,
+  homeownerGuideSlugs,
+  listHomeownerGuides,
+} from "@/lib/guides";
+import {
+  buildBreadcrumbJsonLd,
+  categoryFaqJsonLd,
+  guideArticleJsonLd,
+} from "@/lib/seo";
+import { pageSocialMetadata } from "@/lib/social-metadata";
+
+export function generateStaticParams() {
+  return homeownerGuideSlugs().map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const guide = getHomeownerGuide(slug);
+  if (!guide) {
+    return { title: { absolute: "Naples homeowner guide | Naples List" } };
+  }
+  return pageSocialMetadata({
+    title: `${guide.title} | Naples List`,
+    description: guide.description,
+    path: `/guides/${guide.slug}`,
+    type: "article",
+    publishedTime: guide.datePublished,
+  });
+}
+
+export default async function HomeownerGuidePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const guide = getHomeownerGuide(slug);
+  if (!guide) notFound();
+
+  const articleLd = guideArticleJsonLd(guide);
+  const faqLd = categoryFaqJsonLd(guide.faqs);
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Guides", path: "/guides" },
+    { name: guide.title, path: `/guides/${guide.slug}` },
+  ]);
+  const related = listHomeownerGuides()
+    .filter((item) => item.slug !== guide.slug)
+    .slice(0, 4);
+
+  return (
+    <PublicShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+      <section className="band-linen border-b border-[var(--border)] py-16">
+        <div className="container-nl">
+          <nav aria-label="Breadcrumb" className="text-sm text-[var(--muted)]">
+            <ol className="flex flex-wrap items-center gap-2">
+              <li>
+                <Link href="/" className="underline">
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li>
+                <Link href="/guides" className="underline">
+                  Guides
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page">{guide.title}</li>
+            </ol>
+          </nav>
+          <p className="eyebrow mt-6">{guide.tags.join(" · ")}</p>
+          <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">{guide.title}</h1>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">{guide.intro}</p>
+          <p className="mt-4 text-sm text-[var(--muted)]">{guide.readMinutes} min read</p>
+        </div>
+      </section>
+      <section className="container-nl space-y-8 py-12">
+        {guide.ranges?.length ? (
+          <article className="card p-8">
+            <p className="eyebrow">Typical Naples price range context</p>
+            <h2 className="mt-2 font-serif text-3xl">What this work often costs locally</h2>
+            <dl className="mt-6 grid gap-4 md:grid-cols-2">
+              {guide.ranges.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-2xl border border-[var(--border)] bg-[var(--ivory)] p-4"
+                >
+                  <dt className="text-sm text-[var(--muted)]">{item.label}</dt>
+                  <dd className="mt-1 font-serif text-2xl">{item.range}</dd>
+                </div>
+              ))}
+            </dl>
+            {guide.priceDisclaimer ? (
+              <p className="mt-5 text-sm text-[var(--muted)]">{guide.priceDisclaimer}</p>
+            ) : null}
+          </article>
+        ) : null}
+
+        {guide.sections.map((section) => (
+          <article key={section.heading} className="card p-8">
+            <h2 className="font-serif text-3xl">{section.heading}</h2>
+            <div className="mt-4 space-y-4 text-[var(--muted)]">
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+            {section.bullets?.length ? (
+              <ul className="mt-5 space-y-3">
+                {section.bullets.map((bullet) => (
+                  <li key={bullet} className="rounded-2xl border border-[var(--border)] bg-[#f3ede2] px-4 py-3">
+                    {bullet}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </article>
+        ))}
+
+        <article className="card p-8">
+          <p className="eyebrow">Matching local trades</p>
+          <h2 className="mt-2 font-serif text-3xl">Browse Naples pros for this work</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {guide.categorySlugs.map((categorySlug) => (
+              <Link
+                key={categorySlug}
+                href={`/services/category/${categorySlug}`}
+                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+              >
+                {slugToCategory(categorySlug, seedServiceCategories()) ?? categorySlug}
+              </Link>
+            ))}
+          </div>
+        </article>
+
+        <article className="card p-8">
+          <p className="eyebrow">Neighborhood hubs</p>
+          <h2 className="mt-2 font-serif text-3xl">Related Naples neighborhoods</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {guide.neighborhoodSlugs.map((neighborhoodSlug) => {
+              const neighborhood = getNeighborhood(neighborhoodSlug);
+              if (!neighborhood) return null;
+              return (
+                <Link
+                  key={neighborhood.slug}
+                  href={`/neighborhoods/${neighborhood.slug}`}
+                  className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+                >
+                  {neighborhood.name}
+                </Link>
+              );
+            })}
+          </div>
+        </article>
+
+        <section>
+          <p className="eyebrow">Homeowner FAQs</p>
+          <h2 className="mt-2 font-serif text-3xl">Questions Naples owners actually ask</h2>
+          <div className="mt-4 space-y-4">
+            {guide.faqs.map((faq) => (
+              <article key={faq.question} className="card p-6">
+                <h3 className="font-serif text-2xl">{faq.question}</h3>
+                <p className="mt-3 text-[var(--muted)]">{faq.answer}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <p className="eyebrow">More guides</p>
+          <h2 className="mt-2 font-serif text-3xl">Keep reading</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {related.map((item) => (
+              <Link
+                key={item.slug}
+                href={`/guides/${item.slug}`}
+                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+              >
+                {item.title}
+              </Link>
+            ))}
+            <Link
+              href="/guides"
+              className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+            >
+              All guides
+            </Link>
+            <Link
+              href="/services"
+              className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+            >
+              Home services
+            </Link>
+          </div>
+        </section>
+      </section>
+    </PublicShell>
+  );
+}

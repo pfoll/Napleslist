@@ -64,7 +64,7 @@ export function ServicesDirectory({
             checked={preferredOnly}
             onChange={(event) => setPreferredOnly(event.target.checked)}
           />
-          Preferred Vendors Only
+          Featured memberships only
         </label>
         <select
           value={sort}
