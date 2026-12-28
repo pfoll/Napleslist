@@ -111,32 +111,47 @@ export default async function ForVendorsPage({
       </section>
 
       <section className="container-nl py-16">
-        <p className="eyebrow">Verified Collier County click math</p>
+        <p className="eyebrow">Local discovery</p>
         <h2 className="mt-3 max-w-4xl font-serif text-4xl md:text-5xl">
-          Flat-rate founding membership next to live Google Ads prices.
+          Built for Google and AI Search
         </h2>
         <p className="mt-4 max-w-3xl text-[var(--muted)]">
-          These figures compare a monthly listing fee with Google Ads click prices. They are not a promise of leads. One booked job can cover months of the $99 founding rate.
+          Established Naples contractors are still found on Google. Homeowners now also ask ChatGPT, Claude, Grok, and Perplexity who to hire. Every Naples List partner profile is structured with verified local data so those assistants can accurately recommend the business.
         </p>
-        <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {CPC_ROWS.map((row) => (
-            <article key={row.trade} className="card p-6">
-              <p className="eyebrow">{row.trade}</p>
-              <p className="mt-3 font-serif text-4xl">{row.cpc}</p>
-              <p className="mt-2 text-sm font-semibold text-[var(--teal)]">{row.clicks} at $99/mo</p>
-              <p className="mt-3 text-[var(--muted)]">{row.detail}</p>
-            </article>
-          ))}
-        </div>
-        <article className="card mt-5 p-6 md:flex md:items-center md:justify-between md:gap-8">
-          <div>
-            <p className="eyebrow">Founding Preferred</p>
-            <p className="mt-3 font-serif text-4xl">$99/mo</p>
-          </div>
-          <p className="mt-3 max-w-2xl text-[var(--muted)] md:mt-0">
-            Flat Founding Preferred placement for 12 months. No pay-per-click auction, and no reselling the same homeowner to 5 competitors.
+        <p className="mt-4 max-w-3xl text-[var(--muted)]">
+          That public structure includes llms.txt, LocalBusiness structured data on each profile, neighborhood hubs, and Collier County homeowner guides. The same facts a homeowner can read on the live listing are the facts an AI assistant can cite.
+        </p>
+      </section>
+
+      <section className="band-linen py-16">
+        <div className="container-nl">
+          <p className="eyebrow">Verified Collier County click math</p>
+          <h2 className="mt-3 max-w-4xl font-serif text-4xl md:text-5xl">
+            Flat-rate founding membership next to live Google Ads prices.
+          </h2>
+          <p className="mt-4 max-w-3xl text-[var(--muted)]">
+            These figures compare a monthly listing fee with Google Ads click prices. They are not a promise of leads. One booked job can cover months of the $99 founding rate.
           </p>
-        </article>
+          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+            {CPC_ROWS.map((row) => (
+              <article key={row.trade} className="card p-6">
+                <p className="eyebrow">{row.trade}</p>
+                <p className="mt-3 font-serif text-4xl">{row.cpc}</p>
+                <p className="mt-2 text-sm font-semibold text-[var(--teal)]">{row.clicks} at $99/mo</p>
+                <p className="mt-3 text-[var(--muted)]">{row.detail}</p>
+              </article>
+            ))}
+          </div>
+          <article className="card mt-5 p-6 md:flex md:items-center md:justify-between md:gap-8">
+            <div>
+              <p className="eyebrow">Founding Preferred</p>
+              <p className="mt-3 font-serif text-4xl">$99/mo</p>
+            </div>
+            <p className="mt-3 max-w-2xl text-[var(--muted)] md:mt-0">
+              Flat Founding Preferred placement for 12 months. No pay-per-click auction, and no reselling the same homeowner to 5 competitors.
+            </p>
+          </article>
+        </div>
       </section>
 
       <section className="band-linen py-16">

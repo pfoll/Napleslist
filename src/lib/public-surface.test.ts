@@ -68,6 +68,9 @@ describe("home services focus", () => {
       ["guides-page", "../app/guides/[slug]/page.tsx"],
       ["guides-data", "./guides.ts"],
       ["for-vendors", "../app/for-vendors/page.tsx"],
+      ["llms-txt", "../app/llms.txt/route.ts"],
+      ["llms-full-txt", "../app/llms-full.txt/route.ts"],
+      ["llms-lib", "./llms.ts"],
       ["categories-redirect", "../app/categories/page.tsx"],
     ] as const;
     for (const [label, relative] of files) {
@@ -141,6 +144,7 @@ function publicWebsiteFiles(): string[] {
     join(srcRoot, "lib", "guides.ts"),
     join(srcRoot, "lib", "search.ts"),
     join(srcRoot, "lib", "social-metadata.ts"),
+    join(srcRoot, "lib", "llms.ts"),
   ];
   const files: string[] = [];
 

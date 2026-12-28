@@ -5,8 +5,13 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
 import { listNeighborhoods } from "@/data/neighborhoods";
 import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
+import {
+  buildBreadcrumbJsonLd,
+  servicesCollectionJsonLd,
+} from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
+import type { Vendor } from "@/lib/types";
 
 export const metadata: Metadata = pageSocialMetadata({
   title: "Home Services in Naples, FL | Naples List",
@@ -24,9 +29,22 @@ export default async function ServicesPage({
   const vendors = await listPublicVendors();
   const categories = activeServiceCategories(vendors);
   const neighborhoods = listNeighborhoods();
+  const collectionLd = servicesCollectionJsonLd(categories, vendors as Vendor[]);
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+  ]);
 
   return (
     <PublicShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
       <section className="band-linen border-b border-[var(--border)] py-16">
         <div className="container-nl">
           <p className="eyebrow">Flagship directory</p>

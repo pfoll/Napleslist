@@ -122,21 +122,62 @@ export function buildSitemapEntries(
   return [...staticPages, ...guidePages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
 }
 
+export const AI_CRAWLER_USER_AGENTS = [
+  "OAI-SearchBot",
+  "GPTBot",
+  "ChatGPT-User",
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "PerplexityBot",
+  "Google-Extended",
+  "Applebot-Extended",
+] as const;
+
 export function robotsConfig() {
+  const publicAccess = {
+    allow: "/",
+    disallow: ["/admin", "/api/"],
+  };
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/admin", "/api/"],
-    },
+    rules: [
+      { userAgent: "*", ...publicAccess },
+      ...AI_CRAWLER_USER_AGENTS.map((userAgent) => ({
+        userAgent,
+        ...publicAccess,
+      })),
+    ],
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
+}
+
+export function verifiedPublicWebsiteUrl(
+  website: string | null | undefined,
+): string | null {
+  const trimmed = website?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return trimmed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function localBusinessJsonLd(
   vendor: Pick<
     Vendor,
-    "displayName" | "slug" | "address" | "blurb" | "phone" | "rating" | "reviewCount"
+    | "displayName"
+    | "slug"
+    | "address"
+    | "blurb"
+    | "phone"
+    | "rating"
+    | "reviewCount"
+    | "website"
+    | "category"
   >,
 ) {
   const data: Record<string, unknown> = {
@@ -144,7 +185,7 @@ export function localBusinessJsonLd(
     "@type": "LocalBusiness",
     name: vendor.displayName,
     url: absoluteUrl(`/services/${vendor.slug}`),
-    areaServed: "Naples, FL",
+    areaServed: ["Naples, FL", "Collier County, FL"],
     address: {
       "@type": "PostalAddress",
       addressLocality: "Naples",
@@ -154,6 +195,12 @@ export function localBusinessJsonLd(
     },
     description: vendor.blurb,
   };
+  if (vendor.category?.trim()) {
+    data.knowsAbout = vendor.category.trim();
+    data.serviceType = vendor.category.trim();
+  }
+  const website = verifiedPublicWebsiteUrl(vendor.website);
+  if (website) data.sameAs = [website];
   if (vendor.phone) data.telephone = vendor.phone;
   if (
     typeof vendor.rating === "number" &&
@@ -167,6 +214,41 @@ export function localBusinessJsonLd(
     };
   }
   return data;
+}
+
+export function servicesCollectionJsonLd(
+  categories: string[],
+  vendors: Array<Pick<Vendor, "slug" | "displayName">> = [],
+) {
+  const categoryItems = categories.map((category, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    url: absoluteUrl(`/services/category/${categoryToSlug(category)}`),
+    name: category,
+  }));
+  const vendorItems = vendors
+    .filter((vendor) => vendor.slug.trim())
+    .map((vendor, index) => ({
+      "@type": "ListItem",
+      position: categories.length + index + 1,
+      url: absoluteUrl(`/services/${vendor.slug}`),
+      name: vendor.displayName,
+    }));
+  const itemListElement = [...categoryItems, ...vendorItems];
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Home Services in Naples, FL | Naples List",
+    description:
+      "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
+    url: absoluteUrl("/services"),
+    mainEntity: {
+      "@type": "ItemList",
+      name: "Naples home-service categories and vetted directory listings",
+      numberOfItems: itemListElement.length,
+      itemListElement,
+    },
+  };
 }
 
 export function categoryItemListJsonLd(category: string, vendors: Vendor[]) {
