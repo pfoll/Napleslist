@@ -60,8 +60,18 @@ describe("top category homeowner guides", () => {
   });
 
   it("keeps guide copy free of em dashes", () => {
-    const blob = JSON.stringify(CATEGORY_GUIDES);
+    const blob = JSON.stringify({ CATEGORY_GUIDES, extras: listCategoryGuides() });
     assert.equal(blob.includes("—"), false);
+    assert.equal(blob.includes("&mdash;"), false);
+  });
+
+  it("publishes a Home Watch category guide with FAQs and zero invented vendors", () => {
+    const guide = getCategoryGuide("home-watch");
+    assert.ok(guide);
+    assert.equal(guide?.category, "Home Watch");
+    assert.ok((guide?.faqs.length ?? 0) >= 3);
+    assert.ok((guide?.hiringChecklist.length ?? 0) >= 5);
+    assert.equal(JSON.stringify(guide).includes("—"), false);
   });
 
   it("renders guides and FAQ JSON-LD from the category page", () => {

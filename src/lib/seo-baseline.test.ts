@@ -346,5 +346,7 @@ describe("SEO baseline invariants", () => {
       }
     }
     assert.equal(full.includes("https://napleslist.com/guides/home-watch-cost") || short.includes("https://napleslist.com/guides/home-watch-cost"), true);
+    assert.equal(short.includes("https://napleslist.com/services/category/home-watch"), true);
+    assert.equal(full.includes("https://napleslist.com/services/category/home-watch"), true);
   });
 });

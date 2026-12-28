@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryHomeownerGuide } from "@/components/site/CategoryHomeownerGuide";
+import { HomeWatchCategoryHub } from "@/components/site/HomeWatchCategoryHub";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
 import { getCategoryGuide, listCategoryGuides } from "@/data/category-guides";
@@ -21,7 +22,7 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
-import type { Vendor } from "@/lib/types";
+import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +125,9 @@ export default async function ServiceCategoryPage({
           </nav>
           <p className="eyebrow mt-6">Naples home services</p>
           <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">
-            Best {category} in Naples, FL
+            {category === HOME_WATCH_CATEGORY
+              ? "Naples Home Watch Services"
+              : `Best ${category} in Naples, FL`}
           </h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
             {categoryPageIntro(category)}
@@ -165,12 +168,22 @@ export default async function ServiceCategoryPage({
             </div>
           </section>
         ) : null}
-        {!vendors.length ? (
+        {!vendors.length && category !== HOME_WATCH_CATEGORY ? (
           <p className="text-[var(--muted)]">
             No public {category} listings are live yet. Check back after the next Studio update.
           </p>
         ) : null}
+        {category === HOME_WATCH_CATEGORY ? (
+          <HomeWatchCategoryHub vendorCount={vendors.length} />
+        ) : null}
         {guide ? <CategoryHomeownerGuide guide={guide} /> : null}
+        {category === HOME_WATCH_CATEGORY ? (
+          <p>
+            <Link href="/guides/home-watch-cost" className="text-[var(--teal)] underline">
+              Read the Naples Home Watch cost guide
+            </Link>
+          </p>
+        ) : null}
         <p>
           <Link href="/services" className="text-[var(--teal)] underline">
             Back to the full services directory
