@@ -37,6 +37,7 @@ const vendorSchema = z.object({
     .optional(),
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
+  studioLicenseChecked: z.boolean().optional(),
   demandCategory: z.string().nullable().optional(),
   billingStatus: z.enum(["active", "past_due", "canceled"]).optional(),
   stripeCustomerId: z.string().nullable().optional(),
@@ -96,6 +97,8 @@ export async function POST(request: Request) {
     pipelineStage: data.pipelineStage ?? existing?.pipelineStage ?? "spotted",
     mrr: data.mrr ?? existing?.mrr ?? 0,
     verifiedLicense: data.verifiedLicense ?? existing?.verifiedLicense ?? false,
+    studioLicenseChecked:
+      data.studioLicenseChecked ?? existing?.studioLicenseChecked ?? false,
     demandCategory: data.demandCategory ?? existing?.demandCategory ?? null,
   };
   try {
@@ -134,7 +137,20 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid patch" }, { status: 400 });
   }
-  const vendor = await updateVendor(parsed.data.id, parsed.data.patch as Partial<Vendor>);
+  const source =
+    body && typeof body === "object" && body !== null && "patch" in body
+      ? (body as { patch?: unknown }).patch
+      : null;
+  const submitted =
+    source && typeof source === "object" && source !== null
+      ? (source as Record<string, unknown>)
+      : {};
+  const patch = Object.fromEntries(
+    Object.entries(parsed.data.patch).filter(([key]) =>
+      Object.prototype.hasOwnProperty.call(submitted, key),
+    ),
+  ) as Partial<Vendor>;
+  const vendor = await updateVendor(parsed.data.id, patch);
   if (!vendor) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await ensureFoundingPitchQueue();
   return NextResponse.json({ vendor });
