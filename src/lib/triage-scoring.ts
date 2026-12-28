@@ -136,15 +136,43 @@ export function resolveMarketSignal(
   context?: MarketSignalContext | null,
 ): DemandRadarSignal | null {
   if (!context?.signals.length) return null;
+  const scoring = exception.scoring ?? {
+    demandCategory: null,
+    vendorCategory: null,
+    vendorServices: [],
+  };
   const demandCategory =
-    exception.scoring.demandCategory ||
+    scoring.demandCategory ||
     matchDemandCategory(
-      exception.scoring.vendorCategory,
-      exception.scoring.vendorServices ?? [],
+      scoring.vendorCategory,
+      scoring.vendorServices ?? [],
       context.signals,
     );
   if (!demandCategory) return null;
   return context.signals.find((signal) => signal.category === demandCategory) ?? null;
+}
+
+function scoringOf(exception: ExceptionItem): ExceptionItem["scoring"] {
+  return (
+    exception.scoring ?? {
+      mrrAtStake: 0,
+      dealKind: "none",
+      inactiveEntity: false,
+      wrongContact: false,
+      parkedUrl: false,
+      lowReview: false,
+      preferredListing: false,
+      hoursToDeadline: null,
+      ownerOperated: false,
+      liveProfile: false,
+      unverified: true,
+      anchorsOpen: 0,
+      preferredOpen: 0,
+      lastPreferredSeat: false,
+      effortMinutes: 15,
+      listingTier: "basic",
+    }
+  );
 }
 
 export function scoreException(
@@ -154,14 +182,15 @@ export function scoreException(
   market?: MarketSignalContext | null,
 ): PriorityBreakdown {
   const normalized = normalizeWeights(weights);
+  const scoring = scoringOf(exception);
   const signal = resolveMarketSignal(exception, market);
   const raw = {
-    revenue: revenueFactor(exception.scoring),
-    trust: trustFactor(exception.scoring),
-    sla: slaFactor(exception.scoring.hoursToDeadline),
-    conversion: conversionFactor(exception.scoring),
-    scarcity: scarcityFactor(exception.scoring),
-    effort: effortFactor(exception.scoring.effortMinutes),
+    revenue: revenueFactor(scoring),
+    trust: trustFactor(scoring),
+    sla: slaFactor(scoring.hoursToDeadline),
+    conversion: conversionFactor(scoring),
+    scarcity: scarcityFactor(scoring),
+    effort: effortFactor(scoring.effortMinutes),
     demandRadar: demandRadarFactor(signal, market?.maxCommercialValue ?? maxCommercialValue(market?.signals ?? [])),
   };
 
@@ -186,8 +215,8 @@ export function scoreException(
 
   if (
     exception.reasonCode === "SLA_NEWSLETTER_LOCK" &&
-    exception.scoring.hoursToDeadline != null &&
-    exception.scoring.hoursToDeadline <= 12
+    scoring.hoursToDeadline != null &&
+    scoring.hoursToDeadline <= 12
   ) {
     floorApplied = 85;
     floorReason = "SLA_NEWSLETTER_LOCK within 12 hours floors at 85";
@@ -195,15 +224,15 @@ export function scoreException(
 
   if (
     exception.reasonCode === "TRUST_INACTIVE_ENTITY" &&
-    (exception.scoring.preferredListing || exception.scoring.listingTier !== "basic")
+    (scoring.preferredListing || scoring.listingTier !== "basic")
   ) {
     floorApplied = Math.max(floorApplied ?? 0, 85);
     floorReason = "TRUST_INACTIVE_ENTITY on a Preferred listing floors at 85";
   }
 
   if (
-    exception.entityId.startsWith("stripe-") &&
-    exception.scoring.mrrAtStake >= 99
+    String(exception.entityId ?? "").startsWith("stripe-") &&
+    scoring.mrrAtStake >= 99
   ) {
     floorApplied = Math.max(floorApplied ?? 0, 85);
     floorReason = "Paid Stripe enrollment awaiting a published listing floors at 85";
@@ -244,7 +273,7 @@ export function rankExceptions(
       exception,
       priority: scoreException(exception, weights, Boolean(ruleReadyByType[exception.type]), market),
     }))
-    .sort((a, b) => b.priority.score - a.priority.score || a.exception.title.localeCompare(b.exception.title));
+    .sort((a, b) => b.priority.score - a.priority.score || String(a.exception.title ?? "").localeCompare(String(b.exception.title ?? "")));
 }
 
 export function attachVendorMarketContext(
@@ -255,10 +284,10 @@ export function attachVendorMarketContext(
   return {
     ...exception,
     scoring: {
-      ...exception.scoring,
-      vendorCategory: vendor.category ?? exception.scoring.vendorCategory ?? null,
-      vendorServices: vendor.services ?? exception.scoring.vendorServices ?? [],
-      demandCategory: vendor.demandCategory ?? exception.scoring.demandCategory ?? null,
+      ...scoringOf(exception),
+      vendorCategory: vendor.category ?? scoringOf(exception).vendorCategory ?? null,
+      vendorServices: vendor.services ?? scoringOf(exception).vendorServices ?? [],
+      demandCategory: vendor.demandCategory ?? scoringOf(exception).demandCategory ?? null,
     },
   };
 }

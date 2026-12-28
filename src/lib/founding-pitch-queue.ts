@@ -33,7 +33,7 @@ export function relatedFoundingPitchExceptions(
   return exceptions.filter(
     (exception) =>
       exception.id === stableId ||
-      exception.id.startsWith(`${stableId}-`) ||
+      String(exception.id ?? "").startsWith(`${stableId}-`) ||
       (exception.entityId === vendor.id &&
         exception.reasonCode !== "DEMAND_RADAR_PROSPECT" &&
         exception.type === "founding-pitch"),
@@ -45,7 +45,7 @@ function isActedOnFoundingPitch(exception: ExceptionItem): boolean {
 }
 
 function isRespawnedFoundingPitchId(exceptionId: string, stableId: string): boolean {
-  return exceptionId.startsWith(`${stableId}-`);
+  return String(exceptionId ?? "").startsWith(`${stableId}-`);
 }
 
 export function foundingPitchException(vendor: Vendor, vendors: Vendor[]): ExceptionItem {

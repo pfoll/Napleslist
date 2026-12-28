@@ -50,7 +50,7 @@ export function queueActionGroupFor(item: {
   type: ExceptionType;
   reasonCode: string;
 }): QueueActionGroupId {
-  const code = item.reasonCode.trim().toUpperCase();
+  const code = String(item.reasonCode ?? "").trim().toUpperCase();
 
   if (
     item.type === "founding-pitch" ||
@@ -106,7 +106,7 @@ export function matchesQueueQuery(item: RankedQueueItem, query: string): boolean
 function compareRanked(a: RankedQueueItem, b: RankedQueueItem): number {
   return (
     b.priority.score - a.priority.score ||
-    a.exception.title.localeCompare(b.exception.title)
+    String(a.exception.title ?? "").localeCompare(String(b.exception.title ?? ""))
   );
 }
 

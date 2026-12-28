@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
+import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import type {
   AgentStatus,
   DeliverableChannel,
@@ -184,6 +185,11 @@ export function DraftReviewCard({
 
       {showEditor ? (
         <div className="mt-6 space-y-4">
+          {form.channel === "email" ? (
+            <p className="text-sm text-[#9bb0b6]" data-testid="studio-founder-from">
+              From: {STUDIO_FOUNDER_FROM}
+            </p>
+          ) : null}
           <label className="block text-sm text-[#9bb0b6]">
             To
             <input
@@ -290,7 +296,16 @@ export function DraftReviewCard({
               className="btn btn-ghost"
               type="button"
               onClick={() =>
-                void copyValue("script", [form.subject, form.body].filter(Boolean).join("\n\n"))
+                void copyValue(
+                  "script",
+                  [
+                    form.channel === "email" ? `From: ${STUDIO_FOUNDER_FROM}` : "",
+                    form.subject,
+                    form.body,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                )
               }
             >
               {copied === "script" ? "Copied ✓" : "Copy Text"}

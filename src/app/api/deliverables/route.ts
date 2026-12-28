@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import {
   addInteraction,
   getException,
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
         recommendedAction: "Run hey compose --draft and post heyDraftUrl back to /api/agent-callback",
         ruleText: null,
         to: parsed.data.deliverable.to,
+        from: STUDIO_FOUNDER_FROM,
         subject: parsed.data.deliverable.subject,
         body: parsed.data.deliverable.body,
         timestamp: new Date().toISOString(),

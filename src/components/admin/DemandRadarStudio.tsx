@@ -41,7 +41,7 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
     const q = query.trim().toLowerCase();
     return matrix.categories
       .filter((row) => (play === "all" ? true : row.monetizationPlay === play))
-      .filter((row) => (q ? row.category.toLowerCase().includes(q) : true))
+      .filter((row) => (q ? String(row.category ?? "").toLowerCase().includes(q) : true))
       .sort((a, b) => {
         const left = sortValue(a, sortKey);
         const right = sortValue(b, sortKey);

@@ -442,6 +442,7 @@ export type GrokWebhookPayload = {
   recommendedAction: string | null;
   ruleText: string | null;
   to?: string | null;
+  from?: string | null;
   subject?: string | null;
   body?: string | null;
   timestamp: string;

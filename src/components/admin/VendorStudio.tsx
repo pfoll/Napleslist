@@ -50,7 +50,9 @@ export function VendorStudio({
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
     return vendors.filter((vendor) =>
-      `${vendor.displayName} ${vendor.category} ${vendor.pipelineStage}`.toLowerCase().includes(q),
+      `${vendor.displayName ?? ""} ${vendor.category ?? ""} ${vendor.pipelineStage ?? ""}`
+        .toLowerCase()
+        .includes(q),
     );
   }, [vendors, query]);
 

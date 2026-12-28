@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/newsletter": ["./newsletter/**/*"],
     "/newsletter/[issue]": ["./newsletter/**/*"],
-    "/": ["./newsletter/**/*"],
+    "/": ["./newsletter/**/*", "./public/brand/naples-list-stacked-dark.png"],
     "/admin/editorial": ["./newsletter/**/*"],
+    "/*": ["./public/brand/naples-list-stacked-dark.png"],
   },
   async redirects() {
     return [
