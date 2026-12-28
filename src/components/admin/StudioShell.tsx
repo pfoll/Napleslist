@@ -13,6 +13,7 @@ const titles: Record<string, string> = {
   "/admin/interactions": "Calls & Emails",
   "/admin/ideas": "Ideas Vault",
   "/admin/vendors": "Vendors",
+  "/admin/relationships": "Relationships",
   "/admin/revenue": "Revenue & Pacing",
   "/admin/newsletter": "Newsletter Studio",
 };
@@ -21,6 +22,7 @@ const primary = [
   { href: "/admin", label: "Focus" },
   { href: "/admin/demand-radar", label: "Demand Radar" },
   { href: "/admin/vendors", label: "Vendors" },
+  { href: "/admin/relationships", label: "Relationships" },
 ];
 
 const more = [

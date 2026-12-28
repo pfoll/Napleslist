@@ -51,4 +51,5 @@ data/vendors.*
 dataforseo-matrix.json
 **/dataforseo-matrix.json
 ops/demand-radar.json
+ops/relationships.json
 naples-supply-demand/

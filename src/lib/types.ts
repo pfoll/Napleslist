@@ -458,6 +458,7 @@ export type GrokWebhookPayload = {
   vendorEmail?: string | null;
   source?: string | null;
   totalSubscribers?: number | null;
+  account?: string | null;
 };
 
 export type StorageStatus = {
