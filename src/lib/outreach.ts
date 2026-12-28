@@ -1,4 +1,5 @@
 import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
+import { studioFounderFromLine } from "@/lib/studio-outreach";
 import type { Vendor, VendorEventCounters } from "@/lib/types";
 
 export function profileUrl(vendor: Vendor): string {
@@ -6,9 +7,10 @@ export function profileUrl(vendor: Vendor): string {
 }
 
 export function foundingEmail(vendor: Vendor): string {
-  return `Subject: A quieter way for ${vendor.displayName} to reach Naples homeowners
+  return `${studioFounderFromLine()}
+Subject: A quieter way for ${vendor.displayName} to reach Naples homeowners
 
-${vendor.displayName} —
+${vendor.displayName},
 
 Naples List is the locals' guide for homeowners who do not shop on price. We do not auction leads, and we do not run a race to the bottom.
 
@@ -28,7 +30,7 @@ export function foundingSms(vendor: Vendor): string {
 }
 
 export function foundingPhoneScript(vendor: Vendor): string {
-  return `Hi, this is Patrick with Naples List. We keep a short, curated list for Naples homeowners who do not shop on price — no lead auctions. ${vendor.displayName} is already on the ${vendor.category} page at napleslist.com/services/${vendor.slug}. We have a limited founding Preferred seat at $99 a month, and one Anchor seat for the trade. I can send the badge and the live profile if you want to look before deciding.`;
+  return `Hi, this is Patrick with Naples List. We keep a short, curated list for Naples homeowners who do not shop on price, with no lead auctions. ${vendor.displayName} is already on the ${vendor.category} page at napleslist.com/services/${vendor.slug}. We have a limited founding Preferred seat at $99 a month, and one Anchor seat for the trade. I can send the badge and the live profile if you want to look before deciding.`;
 }
 
 export function roiReceipt(

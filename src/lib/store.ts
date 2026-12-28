@@ -125,9 +125,35 @@ function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
   return unique;
 }
 
+const DEFAULT_SCORING: ExceptionItem["scoring"] = {
+  mrrAtStake: 0,
+  dealKind: "none",
+  inactiveEntity: false,
+  wrongContact: false,
+  parkedUrl: false,
+  lowReview: false,
+  preferredListing: false,
+  hoursToDeadline: null,
+  ownerOperated: false,
+  liveProfile: false,
+  unverified: true,
+  anchorsOpen: 0,
+  preferredOpen: 0,
+  lastPreferredSeat: false,
+  effortMinutes: 15,
+  listingTier: "basic",
+};
+
 function normalizeException(exception: ExceptionItem): ExceptionItem {
   return {
     ...exception,
+    id: exception.id || "ex-unknown",
+    entityId: exception.entityId || "",
+    entityLabel: exception.entityLabel || "Unknown",
+    title: exception.title || "Untitled action",
+    why: exception.why || "",
+    reasonCode: exception.reasonCode || "DATA_POSSIBLE_DUPE",
+    scoring: { ...DEFAULT_SCORING, ...(exception.scoring ?? {}) },
     agentStatus: exception.agentStatus ?? "idle",
   };
 }

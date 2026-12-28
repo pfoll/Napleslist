@@ -7,11 +7,21 @@ export const alt =
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const logoSrc = `data:image/png;base64,${readFileSync(
-  join(process.cwd(), "public/brand/naples-list-stacked-dark.png"),
-).toString("base64")}`;
+const LOGO_FILE = join(
+  process.cwd(),
+  "public/brand/naples-list-stacked-dark.png",
+);
+
+function loadLogoSrc(): string | null {
+  try {
+    return `data:image/png;base64,${readFileSync(LOGO_FILE).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
 
 export default function OpenGraphImage() {
+  const logoSrc = loadLogoSrc();
   return new ImageResponse(
     (
       <div
@@ -33,7 +43,7 @@ export default function OpenGraphImage() {
             gap: "28px",
           }}
         >
-          <img src={logoSrc} width={168} height={167} alt="" />
+          {logoSrc ? <img src={logoSrc} width={168} height={167} alt="" /> : null}
           <div
             style={{
               display: "flex",

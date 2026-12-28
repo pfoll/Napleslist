@@ -29,17 +29,21 @@ type Telemetry = {
 
 type QueueView = "priority" | "review";
 
-function oneLine(text: string) {
-  const sentence = text.split(/(?<=[.!?])\s+/)[0] ?? text;
-  return sentence.length > 110 ? `${sentence.slice(0, 107).trim()}…` : sentence;
+function sentenceParts(text: string | null | undefined) {
+  const source = String(text ?? "").trim();
+  if (!source) return [];
+  return (source.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [source])
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
-function twoSentences(text: string) {
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .join(" ");
+function oneLine(text: string | null | undefined) {
+  const sentence = sentenceParts(text)[0] ?? String(text ?? "");
+  return sentence.length > 110 ? `${sentence.slice(0, 107).trim()}...` : sentence;
+}
+
+function twoSentences(text: string | null | undefined) {
+  return sentenceParts(text).slice(0, 2).join(" ");
 }
 
 function decisionToast(decision: TriageDecision) {
