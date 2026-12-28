@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
+import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
 import { listVendors } from "@/lib/store";
 
 export const metadata = { title: "Home Services" };
@@ -12,6 +14,7 @@ export default async function ServicesPage({
 }) {
   const { q } = await searchParams;
   const vendors = await listVendors();
+  const categories = activeServiceCategories(vendors);
 
   return (
     <PublicShell>
@@ -25,6 +28,20 @@ export default async function ServicesPage({
         </div>
       </section>
       <section className="container-nl py-12">
+        <div className="mb-8">
+          <p className="eyebrow">Browse by trade</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {categories.map((category) => (
+              <Link
+                key={category}
+                href={`/services/category/${categoryToSlug(category)}`}
+                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+              >
+                {category}
+              </Link>
+            ))}
+          </div>
+        </div>
         <ServicesDirectory vendors={vendors} initialQuery={q ?? ""} />
         <div className="mt-14">
           <PresentingSponsorCard

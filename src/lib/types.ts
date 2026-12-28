@@ -63,6 +63,8 @@ export type Vendor = {
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+  rating?: number | null;
+  reviewCount?: number | null;
 };
 
 export type DirectoryCategory =
@@ -107,7 +109,27 @@ export type Application = {
 export type Subscriber = {
   id: string;
   email: string;
+  name?: string;
+  source?: string;
   createdAt: string;
+};
+
+export const VENDOR_EVENT_TYPES = [
+  "profile_views",
+  "call_clicks",
+  "website_clicks",
+  "quote_requests",
+] as const;
+
+export type VendorEventType = (typeof VENDOR_EVENT_TYPES)[number];
+
+export type VendorEventCounters = {
+  vendorId: string;
+  profile_views: number;
+  call_clicks: number;
+  website_clicks: number;
+  quote_requests: number;
+  lastEventAt: string | null;
 };
 
 export type ExceptionType =
@@ -351,7 +373,12 @@ export type GrokEventType =
   | "stripe_payment_received"
   | "stripe_payment_failed"
   | "save_hey_draft"
-  | "ping";
+  | "ping"
+  | "lead_submitted"
+  | "quote_request"
+  | "vendor_application"
+  | "claim_listing"
+  | "newsletter_signup";
 
 export type GrokWebhookPayload = {
   eventType: GrokEventType;
@@ -368,6 +395,18 @@ export type GrokWebhookPayload = {
   subject?: string | null;
   body?: string | null;
   timestamp: string;
+  kind?: string | null;
+  applicationId?: string | null;
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  message?: string | null;
+  serviceCategory?: string | null;
+  vendorSlug?: string | null;
+  vendorPhone?: string | null;
+  vendorEmail?: string | null;
+  source?: string | null;
+  totalSubscribers?: number | null;
 };
 
 export type StorageStatus = {

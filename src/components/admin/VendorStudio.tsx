@@ -9,7 +9,8 @@ import {
   foundingSms,
   roiReceipt,
 } from "@/lib/outreach";
-import type { PipelineStage, Vendor, VendorMetrics } from "@/lib/types";
+import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 
 const STAGES: PipelineStage[] = [
   "spotted",
@@ -20,23 +21,42 @@ const STAGES: PipelineStage[] = [
   "renewal-due",
 ];
 
+function roiFor(
+  vendorId: string | undefined,
+  events: VendorEventCounters[],
+): VendorEventCounters {
+  return (
+    events.find((item) => item.vendorId === vendorId) ??
+    emptyVendorEventCounters(vendorId ?? "")
+  );
+}
+
 export function VendorStudio({
   vendors,
   metrics,
+  events,
 }: {
   vendors: Vendor[];
   metrics: VendorMetrics[];
+  events: VendorEventCounters[];
 }) {
   const [selectedId, setSelectedId] = useState(vendors[0]?.id);
   const [query, setQuery] = useState("");
   const selected = vendors.find((vendor) => vendor.id === selectedId) ?? vendors[0];
+  const roi = roiFor(selected?.id, events);
   const metric = metrics.find((item) => item.vendorId === selected?.id) ?? {
     vendorId: selected?.id ?? "",
-    profileViews: 0,
-    callClicks: 0,
-    quoteClicks: 0,
+    profileViews: roi.profile_views,
+    callClicks: roi.call_clicks,
+    quoteClicks: roi.quote_requests,
     newsletterImpressions: 0,
     nextSpotlightDate: "After first paid Preferred month",
+  };
+  const liveMetric = {
+    ...metric,
+    profileViews: roi.profile_views,
+    callClicks: roi.call_clicks,
+    quoteClicks: roi.quote_requests,
   };
 
   const filtered = useMemo(() => {
@@ -84,6 +104,7 @@ export function VendorStudio({
               >
                 {vendor.displayName}
                 <div className="text-xs text-[#9bb0b6]">{vendor.category} · {vendor.pipelineStage}</div>
+                <RoiSummary counters={roiFor(vendor.id, events)} />
               </button>
             ))}
           </div>
@@ -135,6 +156,12 @@ export function VendorStudio({
                   className="mt-2 min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
                 />
               </label>
+              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+                <RoiStat label="Views" value={roi.profile_views} />
+                <RoiStat label="Calls" value={roi.call_clicks} />
+                <RoiStat label="Web" value={roi.website_clicks} />
+                <RoiStat label="Quotes" value={roi.quote_requests} />
+              </div>
               <p className="mt-4 text-sm text-[#9bb0b6]">{selected.blurb}</p>
               {selected.billingStatus ? (
                 <p className="mt-2 text-xs text-[#d4af6a]">
@@ -173,13 +200,30 @@ export function VendorStudio({
             <section className="studio-panel p-5">
               <p className="studio-kicker">Monthly ROI receipt</p>
               <p className="mt-2 text-sm text-[#9bb0b6]">
-                Sample metrics stay at zero until analytics is connected. Do not send a receipt as if the numbers were live.
+                Live profile views, call clicks, website clicks, and quote requests from the public listing.
               </p>
-              <CopyBlock title="Four-line receipt" value={roiReceipt(selected, metric)} />
+              <CopyBlock title="Four-line receipt" value={roiReceipt(selected, liveMetric)} />
             </section>
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function RoiSummary({ counters }: { counters: VendorEventCounters }) {
+  return (
+    <div className="mt-1 text-[11px] text-[#d4af6a]">
+      Views {counters.profile_views} · Calls {counters.call_clicks} · Web {counters.website_clicks} · Quotes {counters.quote_requests}
+    </div>
+  );
+}
+
+function RoiStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border border-[#2a353a] px-3 py-2">
+      <p className="studio-kicker">{label}</p>
+      <p className="mt-1 text-2xl">{value}</p>
     </div>
   );
 }

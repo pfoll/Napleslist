@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { VendorCard } from "@/components/site/VendorCard";
+import { categoryToSlug } from "@/lib/category-slug";
 import { FEATURED_VENDOR_CATEGORIES, type Vendor } from "@/lib/types";
 
 type SortKey = "preferred" | "name" | "category";
@@ -77,16 +79,26 @@ export function ServicesDirectory({
         </select>
       </div>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-        {categories.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setCategory(item)}
-            className={`rounded-full px-4 py-2 text-sm font-medium ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
-          >
-            {item}
-          </button>
-        ))}
+        {categories.map((item) =>
+          item === "All" ? (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setCategory(item)}
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
+            >
+              {item}
+            </button>
+          ) : (
+            <Link
+              key={item}
+              href={`/services/category/${categoryToSlug(item)}`}
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium no-underline ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
+            >
+              {item}
+            </Link>
+          ),
+        )}
       </div>
       <p className="mt-4 text-sm text-[var(--muted)]">
         {filtered.length} {filtered.length === 1 ? "vendor" : "vendors"}
@@ -95,7 +107,15 @@ export function ServicesDirectory({
         {anchors.length ? (
           <section>
             <p className="eyebrow">Pinned first</p>
-            <h2 className="mt-2 font-serif text-3xl">Category Anchors</h2>
+            <h2 className="mt-2 font-serif text-3xl">
+              {category !== "All" ? (
+                <Link href={`/services/category/${categoryToSlug(category)}`} className="no-underline">
+                  {category} Category Anchors
+                </Link>
+              ) : (
+                "Category Anchors"
+              )}
+            </h2>
             <div className="mt-4 grid gap-5">{anchors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
+import { categoryToSlug } from "@/lib/category-slug";
 import type { Vendor } from "@/lib/types";
 
 export function VendorCard({
@@ -26,7 +27,11 @@ export function VendorCard({
       {featured ? <div className="absolute inset-x-0 top-0 h-[3px] bg-[#c5a059]" /> : null}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className={`eyebrow ${dark && !featured ? "eyebrow-light" : ""}`}>{vendor.category}</p>
+          <p className={`eyebrow ${dark && !featured ? "eyebrow-light" : ""}`}>
+            <Link href={`/services/category/${categoryToSlug(vendor.category)}`} className="no-underline">
+              {vendor.category}
+            </Link>
+          </p>
           <h3 className={`mt-2 font-serif text-3xl ${featured ? "text-[var(--ink)]" : ""}`}>
             <Link href={`/services/${vendor.slug}`} className="no-underline">
               {vendor.displayName}

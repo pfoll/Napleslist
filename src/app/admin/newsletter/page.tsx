@@ -1,9 +1,34 @@
 import Link from "next/link";
 import { missingIssueNote, newsletterIssues } from "@/data/newsletter-meta";
+import { listSubscribers } from "@/lib/store";
 
-export default function AdminNewsletterPage() {
+export default async function AdminNewsletterPage() {
+  const subscribers = await listSubscribers();
+
   return (
     <div className="space-y-6">
+      <section className="studio-panel p-5">
+        <p className="studio-kicker">Live list</p>
+        <h2 className="mt-2 font-serif text-3xl">Wednesday subscribers</h2>
+        <p className="mt-3 text-sm text-[#9bb0b6]">
+          {subscribers.length} {subscribers.length === 1 ? "subscriber" : "subscribers"} on the live store.
+        </p>
+        {subscribers.length ? (
+          <ul className="mt-4 space-y-2 text-sm">
+            {subscribers.map((subscriber) => (
+              <li key={subscriber.id} className="rounded-lg border border-[#2a353a] px-4 py-3">
+                <div>{subscriber.email}</div>
+                <div className="text-xs text-[#9bb0b6]">
+                  {subscriber.name ? `${subscriber.name} · ` : ""}
+                  {subscriber.source ?? "website"} · {subscriber.createdAt}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-[#9bb0b6]">No live signups yet.</p>
+        )}
+      </section>
       <section className="studio-panel p-5">
         <p className="studio-kicker">Wednesday checklist</p>
         <h2 className="mt-2 font-serif text-3xl">Upcoming issue sign-off</h2>
