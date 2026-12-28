@@ -96,14 +96,17 @@ export default async function HomePage() {
       <section className="band-linen py-20">
         <div className="container-nl grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
           <article className="card p-8 md:p-10">
-            <p className="eyebrow">This Week in Naples</p>
-            <h2 className="mt-3 font-serif text-4xl">Issue #{issue.number} · {issue.dateLabel}</h2>
+            <p className="eyebrow">Wednesday homeowner letter</p>
+            <p className="newsletter-badge mt-4">
+              Issue #{issue.number} · {issue.weekdayDateLabel}
+            </p>
+            <h2 className="mt-4 font-serif text-4xl leading-tight">{issue.title}</h2>
             <p className="mt-4 text-[var(--muted)]">{issue.intro}</p>
             <p className="mt-3 text-sm text-[var(--muted)]">
               We do not invent listings, dates, or vendor claims.
             </p>
             <Link href={`/newsletter/${issue.slug}`} className="btn btn-teal mt-6">
-              Read the issue
+              Read Issue #{issue.number}
             </Link>
           </article>
           <PresentingSponsorCard

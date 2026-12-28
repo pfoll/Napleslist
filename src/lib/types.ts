@@ -82,12 +82,45 @@ export type DirectoryPick = {
   website?: string;
 };
 
+export type NewsletterCheckItem = {
+  title: string;
+  body: string[];
+};
+
+export type NewsletterRadarLink = {
+  href: string;
+  label: string;
+  blurb: string;
+};
+
 export type NewsletterIssue = {
   number: number;
   slug: string;
+  title: string;
   dateLabel: string;
+  weekdayDateLabel: string;
+  isoDate: string;
   intro: string;
-  filename: string;
+  description: string;
+  opening: string[];
+  homeownerCheck: {
+    kicker: string;
+    title: string;
+    intro: string;
+    items: NewsletterCheckItem[];
+  };
+  byTheNumbers: {
+    kicker: string;
+    title: string;
+    stats: Array<{ value: string; label: string }>;
+    body: string[];
+  };
+  localProRadar: {
+    kicker: string;
+    title: string;
+    body: string[];
+    links: NewsletterRadarLink[];
+  };
 };
 
 export type ApplicationKind = "vendor-application" | "quote-request" | "claim-listing";

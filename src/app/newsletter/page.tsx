@@ -1,47 +1,71 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { NewsletterForm } from "@/components/site/NewsletterForm";
+import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCard";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
-import { newsletterIssues } from "@/data/newsletter-meta";
+import { estimateReadMinutes, newsletterIssues } from "@/data/newsletter";
 
-export const metadata = { title: "Wednesday Newsletter" };
+export const metadata: Metadata = {
+  title: { absolute: "Wednesday Newsletter | Naples List" },
+  description:
+    "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+  alternates: { canonical: "https://napleslist.com/newsletter" },
+  openGraph: {
+    title: "Wednesday Newsletter | Naples List",
+    description:
+      "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+    url: "https://napleslist.com/newsletter",
+    siteName: "Naples List",
+    locale: "en_US",
+    type: "website",
+  },
+};
 
 export default function NewsletterArchivePage() {
   return (
     <PublicShell>
-      <section className="band-linen py-16">
+      <section className="newsletter-archive-hero">
         <div className="container-nl">
-          <p className="eyebrow">The Weekly List</p>
-          <h1 className="mt-3 font-serif text-5xl md:text-6xl">Wednesday archive</h1>
-          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
-            The Wednesday letter for Naples homeowners: trusted local home-service pros, seasonal house notes, and the local updates worth keeping.
+          <p className="eyebrow">The Wednesday Letter</p>
+          <h1 className="mt-3 max-w-3xl font-serif text-5xl leading-[1.05] md:text-6xl">
+            Homeowner notes for the week Naples fills back in.
+          </h1>
+          <p className="mt-5 max-w-2xl text-lg text-[var(--muted)]">
+            A short Wednesday letter for Collier County homeowners. Practical house checks, honest local math, and a curated path to trusted trades.
           </p>
         </div>
       </section>
-      <section className="container-nl py-12">
-        <div className="grid gap-5">
+
+      <section className="container-nl py-12 md:py-16">
+        <div className="grid gap-8">
           {newsletterIssues
             .slice()
             .reverse()
             .map((issue) => (
-              <article key={issue.slug} className="card p-7">
-                <p className="eyebrow">Issue #{issue.number}</p>
-                <h2 className="mt-2 font-serif text-3xl">{issue.dateLabel}</h2>
-                <p className="mt-3 text-[var(--muted)]">{issue.intro}</p>
-                <Link href={`/newsletter/${issue.slug}`} className="btn btn-teal mt-5">
-                  Read issue
+              <article key={issue.slug} className="newsletter-archive-card">
+                <p className="newsletter-badge">
+                  Issue #{issue.number} · {issue.weekdayDateLabel}
+                </p>
+                <h2 className="mt-4 font-serif text-4xl leading-tight md:text-5xl">
+                  {issue.title}
+                </h2>
+                <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">{issue.intro}</p>
+                <p className="newsletter-meta mt-4">
+                  {estimateReadMinutes(issue)} min read · Naples homeowners
+                </p>
+                <Link href={`/newsletter/${issue.slug}`} className="btn btn-teal mt-6">
+                  Read Issue #{issue.number}
                 </Link>
               </article>
             ))}
         </div>
+
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <div className="card p-8">
-            <h2 className="font-serif text-3xl">Subscribe</h2>
-            <p className="mt-3 text-[var(--muted)]">
-              A short Wednesday note for Naples homeowners looking for trusted local pros and practical house updates.
-            </p>
-            <NewsletterForm id="archive-email" />
-          </div>
+          <NewsletterSubscribeCard
+            id="archive-email"
+            title="Subscribe"
+            body="A short Wednesday note for Naples homeowners looking for trusted local pros and practical house updates."
+          />
           <PresentingSponsorCard
             kicker="Newsletter Presenting Sponsor"
             title="One sponsor. One month. No clutter."
