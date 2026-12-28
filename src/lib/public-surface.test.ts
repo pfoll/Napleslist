@@ -3,6 +3,26 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { GET } from "../app/api/vendors/route";
 
+const PUBLIC_DINING_NEEDLES = [
+  "eat & drink",
+  "eat-and-drink",
+  "eat-drink",
+  "/directory/eat",
+  "dining",
+  "restaurant",
+];
+
+function assertNoDiningMentions(label: string, source: string) {
+  const blob = source.toLowerCase();
+  for (const needle of PUBLIC_DINING_NEEDLES) {
+    assert.equal(
+      blob.includes(needle),
+      false,
+      `${label} should not mention ${needle}`,
+    );
+  }
+}
+
 describe("public admin exposure", () => {
   it("marks every admin page noindex, nofollow", () => {
     const layout = readFileSync(
@@ -20,6 +40,40 @@ describe("public admin exposure", () => {
     );
     assert.equal(footer.includes("/admin"), false);
     assert.equal(footer.includes("Studio"), false);
+  });
+});
+
+describe("home services focus", () => {
+  it("keeps dining and Eat and Drink off public chrome, metadata, and homepage copy", () => {
+    const files = [
+      ["header", "../components/site/SiteHeader.tsx"],
+      ["footer", "../components/site/SiteFooter.tsx"],
+      ["layout", "../app/layout.tsx"],
+      ["homepage", "../app/page.tsx"],
+      ["newsletter", "../app/newsletter/page.tsx"],
+      ["services", "../app/services/page.tsx"],
+      ["search", "./search.ts"],
+    ] as const;
+    for (const [label, relative] of files) {
+      const source = readFileSync(new URL(relative, import.meta.url), "utf8");
+      assertNoDiningMentions(label, source);
+    }
+  });
+
+  it("redirects dining directory slugs to services", () => {
+    const page = readFileSync(
+      new URL("../app/directory/[category]/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const redirects = readFileSync(
+      new URL("./dining-redirects.ts", import.meta.url),
+      "utf8",
+    );
+    assert.equal(page.includes("permanentRedirect(\"/services\")"), true);
+    assert.equal(redirects.includes("eat-and-drink"), true);
+    assert.equal(redirects.includes("eat-drink"), true);
+    assert.equal(redirects.includes("dining"), true);
+    assert.equal(redirects.includes("restaurant"), true);
   });
 });
 

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CategoryHomeownerGuide } from "@/components/site/CategoryHomeownerGuide";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
+import { getCategoryGuide } from "@/data/category-guides";
 import {
   activeServiceCategories,
   categoryToSlug,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/category-slug";
 import {
   absoluteUrl,
+  categoryFaqJsonLd,
   categoryItemListJsonLd,
   categoryPageDescription,
   categoryPageIntro,
@@ -80,6 +83,8 @@ export default async function ServiceCategoryPage({
   const preferred = vendors.filter((vendor) => vendor.listingTier === "preferred");
   const basic = vendors.filter((vendor) => vendor.listingTier === "basic");
   const jsonLd = categoryItemListJsonLd(category, vendors);
+  const guide = getCategoryGuide(categoryToSlug(category));
+  const faqJsonLd = guide ? categoryFaqJsonLd(guide.faqs) : null;
 
   return (
     <PublicShell>
@@ -87,6 +92,12 @@ export default async function ServiceCategoryPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      {faqJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        />
+      ) : null}
       <section className="band-linen border-b border-[var(--border)] py-16">
         <div className="container-nl">
           <nav aria-label="Breadcrumb" className="text-sm text-[var(--muted)]">
@@ -154,6 +165,7 @@ export default async function ServiceCategoryPage({
             No public {category} listings are live yet. Check back after the next Studio update.
           </p>
         ) : null}
+        {guide ? <CategoryHomeownerGuide guide={guide} /> : null}
         <p>
           <Link href="/services" className="text-[var(--teal)] underline">
             Back to the full services directory

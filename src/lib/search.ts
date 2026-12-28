@@ -15,49 +15,99 @@ export const NAPLES_NEIGHBORHOODS = [
 ] as const;
 
 export const HOME_SEARCH_PLACEHOLDER =
-  "Search AC, pool, painting, Pelican Bay...";
+  "Search plumbers, painting, AC, Pelican Bay...";
 export const SERVICES_SEARCH_PLACEHOLDER =
-  "Search AC, pool, painting, or Pelican Bay";
+  "Search plumbers, painting, AC, or Pelican Bay";
 
 export const SEARCH_PLACEHOLDER_QUERIES = [
-  "AC",
-  "pool",
+  "plumbers",
   "painting",
+  "AC",
   "Pelican Bay",
 ] as const;
 
-const TRADE_SYNONYMS: Record<string, string[]> = {
-  ac: ["ac", "air conditioning", "hvac", "a/c", "air conditioner"],
-  "air conditioning": ["ac", "air conditioning", "hvac", "a/c"],
-  hvac: ["hvac", "ac", "air conditioning", "heating"],
-  duct: ["duct", "dryer vent", "air duct", "duct cleaning"],
-  "dryer vent": ["dryer vent", "duct", "air duct"],
-  pool: ["pool", "pools", "pool service"],
-  paint: ["paint", "painter", "painting"],
-  painter: ["paint", "painter", "painting"],
-  painting: ["paint", "painter", "painting"],
-  electric: ["electric", "electrician", "electrical"],
-  electrician: ["electric", "electrician", "electrical"],
-  lawn: ["lawn", "landscape", "landscaping", "landscaper"],
-  landscape: ["lawn", "landscape", "landscaping"],
-  shutter: ["shutter", "shutters", "hurricane shutter"],
-  window: ["window", "windows", "impact window"],
-  detail: ["detail", "detailing", "ceramic", "ceramic coating"],
-  ceramic: ["ceramic", "ceramic coating", "detailing"],
-  mold: ["mold", "mould", "remediation"],
-  clean: ["clean", "cleaning", "maid", "house cleaning"],
-  maid: ["maid", "clean", "cleaning"],
-  remodel: ["remodel", "remodeling", "bath", "kitchen"],
-  bath: ["bath", "bathroom", "remodel", "remodeling"],
-  kitchen: ["kitchen", "remodel", "remodeling"],
-  paver: ["paver", "pavers"],
-  tree: ["tree", "trees", "stump"],
-  handyman: ["handyman", "home maintenance"],
-  lighting: ["lighting", "landscape lighting", "outdoor lighting"],
-};
+const TRADE_GROUPS: string[][] = [
+  ["plumber", "plumbers", "plumbing"],
+  ["painter", "painters", "painting", "paint"],
+  ["roofer", "roofers", "roofing", "roof"],
+  ["electrician", "electricians", "electrical", "electric"],
+  [
+    "landscaper",
+    "landscapers",
+    "landscaping",
+    "landscape",
+    "lawn",
+    "irrigation",
+  ],
+  ["cleaner", "cleaners", "cleaning", "clean", "maid", "house cleaning"],
+  [
+    "detailer",
+    "detailers",
+    "detailing",
+    "detail",
+    "ceramic",
+    "ceramic coating",
+  ],
+  ["mover", "movers", "moving"],
+  ["shutter", "shutters", "hurricane shutter", "hurricane shutters"],
+  ["window", "windows", "impact window", "impact windows"],
+  [
+    "duct",
+    "ducts",
+    "vent",
+    "vents",
+    "air duct",
+    "dryer vent",
+    "duct cleaning",
+  ],
+  [
+    "remodeler",
+    "remodelers",
+    "contractor",
+    "contractors",
+    "remodeling",
+    "remodel",
+    "bath",
+    "kitchen",
+  ],
+  ["paver", "pavers", "hardscape"],
+  [
+    "arborist",
+    "tree trimmer",
+    "tree trimmers",
+    "tree services",
+    "tree",
+    "trees",
+    "stump",
+  ],
+  [
+    "ac",
+    "a/c",
+    "air conditioner",
+    "air conditioners",
+    "heating",
+    "hvac",
+    "air conditioning",
+  ],
+  ["pool", "pools", "pool service"],
+  ["mold", "mould", "remediation"],
+  ["handyman", "home maintenance"],
+  ["lighting", "landscape lighting", "outdoor lighting"],
+];
+
+const SYNONYM_INDEX = new Map<string, string[]>();
+for (const group of TRADE_GROUPS) {
+  for (const term of group) {
+    SYNONYM_INDEX.set(term, group);
+  }
+}
 
 function normalizeQuery(query: string): string {
-  return query.trim().toLowerCase().replace(/\s+/g, " ");
+  return query
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\ba\s*\/\s*c\b/g, "ac");
 }
 
 function vendorHaystack(vendor: Vendor): string {
@@ -96,14 +146,24 @@ function queryNeighborhood(query: string): string | undefined {
   });
 }
 
-function synonymTerms(query: string): string[] {
-  if (TRADE_SYNONYMS[query]) return TRADE_SYNONYMS[query]!;
-  const tokens = query.split(" ");
-  const terms = new Set<string>([query]);
+function addGroupTerms(terms: Set<string>, key: string) {
+  const group = SYNONYM_INDEX.get(key);
+  if (!group) return;
+  for (const synonym of group) terms.add(synonym);
+}
+
+export function synonymTerms(query: string): string[] {
+  const q = normalizeQuery(query);
+  if (!q) return [];
+  const terms = new Set<string>([q]);
+  addGroupTerms(terms, q);
+  const tokens = q.split(" ");
   for (const token of tokens) {
-    for (const synonym of TRADE_SYNONYMS[token] ?? []) {
-      terms.add(synonym);
-    }
+    terms.add(token);
+    addGroupTerms(terms, token);
+  }
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    addGroupTerms(terms, `${tokens[index]} ${tokens[index + 1]}`);
   }
   return [...terms];
 }

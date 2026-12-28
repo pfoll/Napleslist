@@ -10,14 +10,13 @@ export function SiteFooter() {
             <BrandLogo variant="dark" href="/" className="h-20 w-20" />
           </div>
           <p className="mt-5 max-w-xs text-[#f7f1e6]/88">
-            The locals&apos; guide to Naples, Florida. Curated, calm, and free to browse.
+            Vetted Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
           </p>
         </div>
         <div>
           <h2 className="font-serif text-2xl">Explore</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/services">Home services</Link></li>
-            <li><Link href="/directory/eat-drink">Eat & Drink</Link></li>
             <li><Link href="/directory/play">Play</Link></li>
             <li><Link href="/directory/stay">Stay</Link></li>
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>

@@ -6,7 +6,6 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const links = [
   { href: "/services", label: "Services" },
-  { href: "/directory/eat-drink", label: "Eat & Drink" },
   { href: "/directory/play", label: "Play" },
   { href: "/directory/stay", label: "Stay" },
   { href: "/directory/live", label: "Live" },

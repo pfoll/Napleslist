@@ -82,6 +82,12 @@ const catalog = [
   }),
 ];
 
+function slugsFor(query: string): string[] {
+  return searchVendors(catalog, query)
+    .map((vendor) => vendor.slug)
+    .sort();
+}
+
 describe("homeowner vendor search", () => {
   it("returns Naples vendors for neighborhood queries", () => {
     for (const neighborhood of [
@@ -138,5 +144,47 @@ describe("homeowner vendor search", () => {
         `${query} should return vendors`,
       );
     }
+  });
+
+  it("stems agent nouns and plurals to the same trade matches", () => {
+    const pairs: Array<[string, string]> = [
+      ["plumbers", "plumbing"],
+      ["plumber", "plumbing"],
+      ["painters", "painting"],
+      ["painter", "painting"],
+      ["electricians", "electrical"],
+      ["electrician", "electrical"],
+      ["landscapers", "landscaping"],
+      ["landscaper", "landscaping"],
+      ["cleaners", "cleaning"],
+      ["cleaner", "cleaning"],
+      ["detailers", "detailing"],
+      ["detailer", "detailing"],
+      ["shutters", "hurricane shutters"],
+      ["shutter", "hurricane shutters"],
+    ];
+
+    for (const [query, canonical] of pairs) {
+      const queryHits = slugsFor(query);
+      const canonicalHits = slugsFor(canonical);
+      assert.ok(queryHits.length > 0, `${query} should return vendors`);
+      assert.deepEqual(
+        queryHits,
+        canonicalHits,
+        `${query} should match the same vendors as ${canonical}`,
+      );
+    }
+  });
+
+  it("returns the same plumbing-capable vendors for plumbers and plumbing", () => {
+    const plumbing = slugsFor("plumbing");
+    const plumbers = slugsFor("plumbers");
+    assert.equal(plumbing.length, 3);
+    assert.deepEqual(plumbers, plumbing);
+    assert.deepEqual(plumbing, [
+      "catalyst-air-conditioning",
+      "conditioned-air",
+      "jackrabbit-air-conditioning",
+    ]);
   });
 });
