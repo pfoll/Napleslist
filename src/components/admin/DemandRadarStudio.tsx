@@ -157,7 +157,7 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
         <Stat
           id="commercial-value"
           label="Monthly commercial value"
-          value={`$${Math.round(matrix.categories.reduce((sum, row) => sum + row.demand.monthly_commercial_search_value, 0)).toLocaleString()}`}
+          value={`$${Math.round(matrix.categories.reduce((sum, row) => sum + row.demand.monthly_commercial_search_value, 0)).toLocaleString("en-US")}`}
           hint="Searches x CPC"
           provenance={STUDIO_PROVENANCE.monthlyCommercialValue}
           active={kpiMode === "commercial-value"}
@@ -352,12 +352,12 @@ function FragmentRow({
           <div className="font-medium">{row.category}</div>
           <div className="text-xs" style={{ color: PLAY_COLORS[row.monetizationPlay] }}>{row.monetizationPlay}</div>
         </td>
-        <td className="studio-mono px-2 py-3">{row.demand.naples_city_searches.toLocaleString()}</td>
-        <td className="studio-mono px-2 py-3">{row.demand.dma_searches.toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">{row.demand.naples_city_searches.toLocaleString("en-US")}</td>
+        <td className="studio-mono px-2 py-3">{row.demand.dma_searches.toLocaleString("en-US")}</td>
         <td className="studio-mono px-2 py-3">${row.demand.cpc_used_for_commercial_value.toFixed(2)}</td>
-        <td className="studio-mono px-2 py-3">${Math.round(row.demand.monthly_commercial_search_value).toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">${Math.round(row.demand.monthly_commercial_search_value).toLocaleString("en-US")}</td>
         <td className="studio-mono px-2 py-3">{row.supply.top5_avg_reviews.toFixed(0)}</td>
-        <td className="studio-mono px-2 py-3">{row.supply.leader_reviews.toLocaleString()}</td>
+        <td className="studio-mono px-2 py-3">{row.supply.leader_reviews.toLocaleString("en-US")}</td>
         <td className="px-2 py-3">{row.licensing ?? "n/a"}</td>
         <td className="studio-mono px-2 py-3 text-[#d4af6a]">{row.mismatch_score.toFixed(0)}</td>
         <td className="studio-mono px-2 py-3">{row.quoteRequests}</td>
@@ -469,8 +469,8 @@ function ScatterPlot({ categories }: { categories: EnrichedDemandRadarCategory[]
         <div className="pointer-events-none absolute right-4 top-16 max-w-xs rounded-xl border border-white/10 bg-[#090d10] p-3 text-xs shadow-xl">
           <p className="font-medium">{hover.category}</p>
           <p className="mt-1 text-[#8aa0a8]">{hover.monetizationPlay}</p>
-          <p className="studio-mono mt-2">Naples {hover.demand.naples_city_searches.toLocaleString()} · DMA {hover.demand.dma_searches.toLocaleString()}</p>
-          <p className="studio-mono">CPC ${hover.demand.cpc_used_for_commercial_value.toFixed(2)} · ${Math.round(hover.demand.monthly_commercial_search_value).toLocaleString()}/mo</p>
+          <p className="studio-mono mt-2">Naples {hover.demand.naples_city_searches.toLocaleString("en-US")} · DMA {hover.demand.dma_searches.toLocaleString("en-US")}</p>
+          <p className="studio-mono">CPC ${hover.demand.cpc_used_for_commercial_value.toFixed(2)} · ${Math.round(hover.demand.monthly_commercial_search_value).toLocaleString("en-US")}/mo</p>
           <p className="studio-mono">Top-5 avg {hover.supply.top5_avg_reviews.toFixed(0)} reviews · Mismatch {hover.mismatch_score.toFixed(0)}</p>
         </div>
       ) : null}
@@ -560,7 +560,7 @@ function ParetoChart({ categories }: { categories: EnrichedDemandRadarCategory[]
             return (
               <>
                 <p className="font-medium">{point.row.category}</p>
-                <p className="studio-mono mt-1">${Math.round(point.row.demand.monthly_commercial_search_value).toLocaleString()}/mo</p>
+                <p className="studio-mono mt-1">${Math.round(point.row.demand.monthly_commercial_search_value).toLocaleString("en-US")}/mo</p>
                 <p className="studio-mono text-[#d4af6a]">{point.cumulative.toFixed(1)}% cumulative</p>
               </>
             );

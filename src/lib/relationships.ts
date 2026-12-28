@@ -1,4 +1,9 @@
 import { get, put } from "@vercel/blob";
+import {
+  addCalendarDays,
+  isCalendarDate,
+  todayIso,
+} from "@/lib/studio-dates";
 
 export const RELATIONSHIPS_BLOB_PATH = "ops/relationships.json";
 
@@ -67,7 +72,6 @@ export const RELATIONSHIP_KPI_PROVENANCE = {
   title: "Observed directly from live Studio records.",
 };
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SEED_STAMP = "2026-12-28T12:00:00.000Z";
 
 const globalRelationships = globalThis as typeof globalThis & {
@@ -91,17 +95,15 @@ export function isRelationshipKpiId(value: string): value is RelationshipKpiId {
 }
 
 export function isIsoDate(value: string | undefined | null): value is string {
-  return Boolean(value && ISO_DATE.test(value));
+  return isCalendarDate(value);
 }
 
 export function todayIsoDate(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return todayIso(now);
 }
 
 export function addDaysIso(isoDate: string, days: number): string {
-  const date = new Date(`${isoDate}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return addCalendarDays(isoDate, days);
 }
 
 export function oneLineNote(value: string): string {
@@ -416,8 +418,10 @@ async function ready(): Promise<RelationshipsState> {
   }
 }
 
-export async function listRelationships(): Promise<RelationshipContact[]> {
-  return sortRelationships((await ready()).contacts);
+export async function listRelationships(
+  today = todayIsoDate(),
+): Promise<RelationshipContact[]> {
+  return sortRelationships((await ready()).contacts, today);
 }
 
 export async function getRelationship(

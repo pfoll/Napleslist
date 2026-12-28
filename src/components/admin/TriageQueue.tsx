@@ -238,7 +238,7 @@ export function TriageQueue({
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <p className="studio-mono text-center text-sm text-[#9bb0b6]">
-        ${telemetry.mrr.toLocaleString()} / ${telemetry.goalBiweekly.toLocaleString()} biweekly
+        ${telemetry.mrr.toLocaleString("en-US")} / ${telemetry.goalBiweekly.toLocaleString("en-US")} biweekly
         <span className="mx-2 text-white/20">·</span>
         {open.length} open action{open.length === 1 ? "" : "s"}
         {polling ? (
