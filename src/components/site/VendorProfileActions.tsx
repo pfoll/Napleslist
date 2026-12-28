@@ -22,13 +22,18 @@ export function VendorProfileActions({
               vendorId: vendor.id,
               vendorSlug: vendor.slug,
               eventType: "call_clicks",
+              category: vendor.category,
             })
           }
         >
           Call {vendor.phone}
         </a>
       ) : null}
-      <QuoteModal vendorSlug={vendor.slug} vendorName={vendor.displayName} />
+      <QuoteModal
+        vendorSlug={vendor.slug}
+        vendorName={vendor.displayName}
+        category={vendor.category}
+      />
       {vendor.website ? (
         <a
           className={`btn ${featured ? "btn-ivory" : "btn-ghost"}`}
@@ -40,6 +45,7 @@ export function VendorProfileActions({
               vendorId: vendor.id,
               vendorSlug: vendor.slug,
               eventType: "website_clicks",
+              category: vendor.category,
             })
           }
         >

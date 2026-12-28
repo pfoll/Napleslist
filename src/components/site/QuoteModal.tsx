@@ -1,16 +1,19 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { captureVendorQuoteSubmit } from "@/lib/posthog-client";
 
 type QuoteModalProps = {
   vendorSlug: string;
   vendorName: string;
+  category?: string;
   buttonLabel?: string;
 };
 
 export function QuoteModal({
   vendorSlug,
   vendorName,
+  category = "",
   buttonLabel = "Request a Quote / Callback",
 }: QuoteModalProps) {
   const [open, setOpen] = useState(false);
@@ -32,6 +35,12 @@ export function QuoteModal({
       }),
     });
     setStatus(response.ok ? "ok" : "error");
+    if (response.ok) {
+      captureVendorQuoteSubmit({
+        vendor_slug: vendorSlug,
+        category,
+      });
+    }
   }
 
   return (

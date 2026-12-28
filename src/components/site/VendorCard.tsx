@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
+import { trackVendorEvent } from "@/components/site/VendorEventTracker";
 import { categoryToSlug } from "@/lib/category-slug";
 import type { PublicVendor } from "@/lib/vendor-sanitize";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
@@ -82,18 +85,43 @@ export function VendorCard({
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {vendor.phoneHref ? (
-          <a className="btn btn-teal" href={vendor.phoneHref}>
+          <a
+            className="btn btn-teal"
+            href={vendor.phoneHref}
+            onClick={() =>
+              trackVendorEvent({
+                vendorId: vendor.id,
+                vendorSlug: vendor.slug,
+                eventType: "call_clicks",
+                category: vendor.category,
+              })
+            }
+          >
             Call {vendor.phone}
           </a>
         ) : null}
         {vendor.website ? (
-          <a className="btn btn-ghost" href={vendor.website} target="_blank" rel="noopener noreferrer">
+          <a
+            className="btn btn-ghost"
+            href={vendor.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() =>
+              trackVendorEvent({
+                vendorId: vendor.id,
+                vendorSlug: vendor.slug,
+                eventType: "website_clicks",
+                category: vendor.category,
+              })
+            }
+          >
             Website
           </a>
         ) : null}
         <QuoteModal
           vendorSlug={vendor.slug}
           vendorName={vendor.displayName}
+          category={vendor.category}
           buttonLabel="Request Quote"
         />
         {!vendor.claimed ? (
