@@ -1108,6 +1108,269 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "mold-inspection-remediation-cost",
     ],
   },
+  {
+    slug: "impact-window-rebates-naples-florida",
+    title: "Florida Impact Window Rebates, Insurance Credits & ROI in Naples",
+    seoTitle: "Impact Windows Rebates Naples Florida | Naples List",
+    summary:
+      "My Safe Florida Home grant status, the $500 sales tax refund, wind mitigation credits, and honest Naples impact-window ROI math.",
+    description:
+      "Can you get a rebate for impact windows in Florida? Naples 2026 guide: My Safe Florida Home grants, $500 sales tax refund, wind credits, and ROI.",
+    readMinutes: 12,
+    tags: ["Rebates", "Impact glass", "Hurricane"],
+    datePublished: PUBLISHED,
+    dateModified: PUBLISHED,
+    categorySlugs: ["impact-windows-doors", "hurricane-shutters"],
+    neighborhoodSlugs: ["park-shore", "port-royal", "old-naples", "pelican-bay"],
+    intro:
+      "Naples homeowners weighing impact windows need more than a product quote. This guide covers the 2026 My Safe Florida Home grant rules, the Florida sales tax refund, wind mitigation credits, local installed ranges, and Collier County permitting.",
+    quickAnswer:
+      "Yes, but only for some homeowners. The main Florida rebate is the My Safe Florida Home grant: the state pays $2 for every $1 the homeowner pays, up to $10,000, and low-income homeowners can get up to $10,000 with no match. Since the 2026 law change, grants go only to low-income or moderate-income households. Florida also refunds up to $500 of sales tax on impact windows and doors bought from July 1, 2026 through June 30, 2029. The federal window tax credit ended for windows placed in service after December 31, 2025.",
+    ranges: [
+      { label: "Impact window, installed", range: "$800 to $2,000 per opening" },
+      { label: "Impact sliding glass door, installed", range: "$2,500 to $6,500" },
+      { label: "Whole-house window replacement", range: "$12,000 to $40,000+" },
+      { label: "My Safe Florida Home grant, state share", range: "Up to $10,000" },
+      { label: "Florida sales tax refund", range: "Up to $500" },
+      { label: "Standalone wind mitigation inspection", range: "About $100 to $150" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    sections: [
+      {
+        heading: "My Safe Florida Home Program: 2026 status, funding, and who qualifies",
+        paragraphs: [
+          "My Safe Florida Home is run by the Florida Department of Financial Services. It has two parts: a free hurricane mitigation inspection, and a grant that helps pay for improvements the inspection recommends. The free inspection does not guarantee a grant.",
+          "The applicant portal closed on November 10, 2026 for a system upgrade, and new grant applications were not accepted during that stretch. The new portal went live on December 4, 2026. As of December 28, 2026, the official homepage still reads that the new portal is live, and the official support article updated December 22, 2026 says the program is accepting applications.",
+          "On funding, the 2026-27 General Appropriations Act (HB 5001-E, Chapter 2026-232, signed July 1, 2026) did not add new money. Section 157 carried forward unspent balances: $342,597,333 for grants, $19,611,525 for inspections, $16,000,000 for operations, and $127,340 for outreach, or $378,336,198 in total. The law says the program is not an entitlement and depends on available funds, so an open portal does not promise money for every applicant. Check mysafeflhome.com before you plan a project around a grant.",
+          "Under the 2026 statute, the home must be site-built and owner-occupied, a single-family unit on its own parcel either detached or attached and no more than three stories, and covered by a homestead exemption under chapter 196. Retirement homes, mobile and manufactured homes, and second homes, vacation homes, and rental properties are not eligible for the free inspection. That matters in Naples, where many homes are seasonal.",
+          "A grant adds these tests (Fla. Stat. 215.5586(2), 2026): the household must be low-income or moderate-income as defined in Fla. Stat. 420.0004; the home's insured value must be $700,000 or less; the home must have been built before January 1, 2008; the home must have had a program inspection within the 24 months before the grant application; and the application must name the contractor and give the contractor's state license number.",
+          "For Collier County, the 2026 median household income is $121,000 (HUD, effective May 1, 2026). Low-income (80 percent) limits include $67,750 for 1 person, $77,450 for 2, $87,100 for 3, and $96,800 for 4. Moderate-income (120 percent) limits include $101,640 for 1 person, $116,160 for 2, $130,680 for 3, and $145,200 for 4.",
+          "Matching grants pay $2 from the state for every $1 from the homeowner, up to $10,000 from the state. Low-income grants can pay up to $10,000 with no match required. Do not start work early. Funding for projects completed before grant approval will be denied. Program help line: 850-427-2559.",
+        ],
+        bullets: [
+          "Only recommended openings count. If compliant hurricane shutters already protect an opening, the grant will not pay to swap them for impact windows.",
+          "You do not have to replace every opening to get grant money, as long as the openings are listed in your inspection report.",
+          "Finish within 18 months after grant approval, and answer program requests within 60 days or the application is deemed abandoned.",
+        ],
+      },
+      {
+        heading: "Florida wind mitigation insurance credits and the every-opening rule",
+        paragraphs: [
+          "Unlike the grant, insurance credits have no income test, no build-year test, and no homestead test. If your home has documented wind-resistant features, Florida law requires insurers to offer actuarially reasonable discounts on the windstorm part of your premium (Fla. Stat. 627.0629).",
+          "The discounts are documented on the Uniform Mitigation Verification Inspection Form, OIR-B1-1802. The Office of Insurance Regulation approved a revised form that must be used for inspections on or after April 1, 2026. A completed form is valid for five years, as long as no material changes are made to the house and no errors are found on the form.",
+          "Opening protection is question 9 on the form. Credit is based on the weakest form of protection. One unprotected window, door, skylight, or garage door can eliminate the credit. Outside the High-Velocity Hurricane Zone, the top tier (Class A) has three levels based on how completely openings are large-missile impact rated or otherwise verified.",
+          "There is no single statewide percentage. Discounts apply only to the windstorm portion of the premium, they vary by carrier, and credits are generally combined rather than simply added together. The Department of Financial Services says completed My Safe Florida Home inspections are earning homeowners average annual insurance discounts of $848, which reflects all mitigation features, not impact windows alone. Ask your agent for a quote based on the wind mitigation form before and after the project.",
+        ],
+      },
+      {
+        heading: "Other incentives: federal 25C ended, Florida sales tax refund up to $500",
+        paragraphs: [
+          "The federal Energy Efficient Home Improvement Credit (Section 25C) is not allowed for windows placed in service after December 31, 2025. Impact windows installed in 2026 do not qualify. Be wary of any ad that still promises a federal window tax credit.",
+          "A new Florida sales tax refund started July 1, 2026. Under Florida Department of Revenue TIP 26A01-09, it covers impact-resistant windows, doors, and garage doors bought at retail from July 1, 2026 through June 30, 2029. It is a refund of sales tax already paid, not a discount at the register, capped at $500, and each owner may claim it for only one eligible homesteaded property with a just value of $700,000 or less.",
+          "Claims are filed from July 1, 2026 through September 30, 2029 using Form DR-26S and Form DR-26HH, with receipts showing Florida sales tax paid. If a contractor bought the windows for a lump-sum installation contract, the owner can still claim the refund, but needs the receipt showing the sales tax the contractor paid. We did not find a current utility rebate for impact windows in the Naples area as of December 2026.",
+        ],
+      },
+      {
+        heading: "What impact windows actually cost in Naples, and honest ROI math",
+        paragraphs: [
+          "These are typical Southwest Florida and Naples estimates from the Naples List cost guide, not quotes: impact windows installed about $800 to $2,000 per opening; impact sliding glass doors about $2,500 to $6,500; whole-house window replacement about $12,000 to $40,000+; larger estate or custom openings about $40,000 to $60,000+.",
+          "Worked example: a $25,000 whole-house project. A moderate-income homeowner who qualifies for the grant gets $10,000 back, leaving $15,000. After a $500 sales tax refund, about $14,500 remains. If wind mitigation savings are about $850 a year, payback is about 17 years. Without a grant, about $24,500 remains after the sales tax refund, or roughly 29 years at $850 a year.",
+          "If payback from insurance alone is the test, impact windows rarely pay for themselves quickly. The broader case includes always-on protection when nobody is home, no storm scramble to put up shutters, comfort from laminated glass and Low-E coatings, and resale value from documented opening protection. Compare against shutters too. Whole-house shutter packages often run about $5,000 to $25,000+.",
+        ],
+      },
+      {
+        heading: "Permitting, Florida Building Code, and checking the DBPR license in Collier County",
+        paragraphs: [
+          "Replacement windows and doors generally need a building permit in Collier County. The permit checklist asks for a floor plan showing each replacement, an index sheet listing the Florida Product Approval or Miami-Dade NOA number for every product, and a design pressure table showing that each new product's design pressure exceeds the existing opening's design pressure.",
+          "Collier County is not in the High-Velocity Hurricane Zone, but it is still a high-wind area. A February 10, 2026 formal interpretation from the Collier County Chief Building Official says the minimum design wind speed for a Category II structure in Collier County is 150 mph, and that some regions reach 170 mph. In practice, Naples homes fall in the wind-borne debris region, so replacement openings need impact-rated products or approved protection.",
+          "Look up the contractor at myfloridalicense.com before you sign. Window work in Florida is commonly done by a certified general contractor (CGC), building contractor (CBC), or residential contractor (CRC). Confirm the license is active, matches the business name on the contract, and that the company carries general liability and workers' compensation insurance. Also get HOA or architectural review approval for frame color and grid pattern before the order is placed.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Can I get a rebate for impact windows in Florida?",
+        answer:
+          "Yes, in some cases. As of December 2026, the main rebate is the My Safe Florida Home grant, which pays $2 for every $1 you pay, up to $10,000, but only for low-income or moderate-income households in homesteaded homes built before 2008 and insured for $700,000 or less. Florida also refunds up to $500 of sales tax on impact windows and doors bought from July 1, 2026 through June 30, 2029.",
+      },
+      {
+        question: "Are impact windows really worth it?",
+        answer:
+          "Often yes, but usually not because of fast payback. Insurance savings alone can take well over a decade to cover a whole-house project, especially without a grant. The stronger reasons are protection that works when nobody is home, no shutters to put up, less noise and heat, and documented opening protection for insurance and resale.",
+      },
+      {
+        question: "What is the average cost of impact windows in Florida?",
+        answer:
+          "In Naples, installed impact windows typically run about $800 to $2,000 per opening, and other December 2026 Naples pricing pages show roughly $800 to $2,400 per window. Whole-house projects commonly run about $12,000 to $40,000, with larger or custom homes higher. These are typical ranges, not quotes.",
+      },
+      {
+        question: "What is the average cost of an impact window?",
+        answer:
+          "One installed impact window in Naples typically costs about $800 to $2,000, depending on size, style, frame, glass package, and design pressure. A fixed picture window sits toward the low end, while large or custom openings cost more. An impact sliding glass door typically runs $2,500 to $6,500 installed.",
+      },
+      {
+        question: "Do I qualify for My Safe Florida Home if my Naples home is a second home?",
+        answer:
+          "No. The program requires the home to be owner-occupied with a homestead exemption, and it lists second homes, vacation homes, and rental properties as not eligible. Seasonal owners can still get wind mitigation insurance credits by documenting opening protection on form OIR-B1-1802.",
+      },
+      {
+        question: "Is there a federal tax credit for impact windows in 2026?",
+        answer:
+          "No. The federal Energy Efficient Home Improvement Credit (Section 25C) is not allowed for windows placed in service after December 31, 2025. The Florida sales tax refund of up to $500 is the current tax break for impact products.",
+      },
+      {
+        question: "Will impact windows lower my insurance if I only replace some of them?",
+        answer:
+          "Probably not fully. Opening protection credit on the wind mitigation form is based on the weakest opening, and one unprotected window, door, skylight, or garage door can eliminate the credit. Protect every opening, then get a new wind mitigation inspection.",
+      },
+      {
+        question: "Do impact window replacements need a Collier County permit?",
+        answer:
+          "Yes. Replacement impact windows and doors generally need a permit, Florida Product Approval documentation, design pressure information, and an inspection. Your contractor should pull the permit, and you should keep the closed permit for insurance and resale.",
+      },
+    ],
+    relatedGuideSlugs: [
+      "impact-windows-doors-cost",
+      "hurricane-shutters-cost",
+      "naples-hurricane-season-prep-checklist",
+      "snowbird-house-closing-checklist",
+      "roof-repair-hurricane-inspection-cost",
+    ],
+  },
+  {
+    slug: "5000-ac-rule-naples-florida",
+    title: "The $5,000 AC Rule and Florida AC Lifespan in Naples",
+    seoTitle: "$5,000 AC Rule Naples Florida | Naples List",
+    summary:
+      "What the $5,000 AC rule means, why Naples systems often last 8 to 12 years, real 2026 repair ranges, and how to vet a licensed HVAC pro.",
+    description:
+      "What the $5,000 AC rule means for Naples homeowners, why local systems often last 8 to 12 years, and how to vet a licensed HVAC pro.",
+    readMinutes: 11,
+    tags: ["HVAC", "Repair or replace", "Cost guide"],
+    datePublished: PUBLISHED,
+    dateModified: PUBLISHED,
+    categorySlugs: ["hvac"],
+    neighborhoodSlugs: ["north-naples", "pelican-bay", "port-royal", "old-naples"],
+    intro:
+      "When a Naples AC fails in the middle of a long cooling season, the first question is usually repair or replace. The $5,000 AC rule is a fast starting point. This guide shows how to run the math, why Florida lifespan is shorter than the national average, and how to check a licensed Collier County HVAC contractor.",
+    quickAnswer:
+      "Multiply the system's age in years by the repair estimate in dollars. Over $5,000, lean toward replacement. Under $5,000, lean toward repair. It is a contractor rule of thumb, not a law. Naples systems often last about 8 to 12 years because of heavy runtime, humidity, and salt air. The Naples List AC cost guide lists a diagnostic visit at $95 to $195, common repairs at $150 to $650, and central system replacement at $7,500 to $16,000+.",
+    ranges: [
+      { label: "Seasonal AC tune-up", range: "$89 to $189" },
+      { label: "Diagnostic or service call", range: "$95 to $195" },
+      { label: "Common repair (capacitor, contactor, drain line)", range: "$150 to $650" },
+      { label: "Central system replacement, typical home", range: "$7,500 to $16,000+" },
+      { label: "FPL instant rebate (qualifying SEER2 15.2+)", range: "$200" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    sections: [
+      {
+        heading: "What is the $5,000 AC rule, and how to run the math in 30 seconds",
+        paragraphs: [
+          "The $5,000 AC rule is a quick way to decide whether to repair or replace an air conditioner. Take the age of the system in years, multiply it by the full repair estimate, and compare the result with $5,000. If your number is over $5,000, lean toward replacement. If it is under $5,000, lean toward repair. If it lands close to $5,000, treat it as a tie and look at warranty, repair history, and a second written quote.",
+          "Example: a 12-year-old outdoor unit with a $600 repair quote equals $7,200, so the rule says start pricing a replacement. The same $600 repair on a 6-year-old system equals $3,600, so the rule says fix it.",
+          "No regulator, manufacturer, or trade association publishes the $5,000 rule. It spread through contractor advice and homeowner forums. Some shops use the age-times-cost formula. Others compare the repair with a share of the replacement price, often somewhere between one third and one half. None of these is a standard. Use the rule to know roughly where you stand, then let the diagnosis, the warranty paperwork, and a second written quote finish the decision.",
+        ],
+      },
+      {
+        heading: "Why Naples AC systems last 8 to 12 years instead of 15 to 20",
+        paragraphs: [
+          "Ask a national cost site how long an AC lasts and you will usually hear 15 to 20 years. That number describes a system that rests most of the year. A Naples system does not get that rest.",
+          "InterNACHI's Florida life expectancy chart lists a central air conditioner at 5 to 12 years. Southwest Florida contractors commonly describe inland Lee and Collier systems lasting about 10 to 14 years, and systems in coastal salt-air zones lasting about 7 to 10 years. Put together, a planning range of about 8 to 12 years is reasonable for many Naples homes.",
+          "FPL's own rebate FAQ uses a South Florida average of about 2,800 cooling hours a year. In plain terms, a Naples system can log in 10 years the running hours a northern system logs in 15 or more. Humidity keeps the system dehumidifying on warm days, and clogged condensate lines are one of the most common reasons a Naples system shuts itself off. Near the Gulf, salt spray pits aluminum condenser fins and speeds corrosion on capacitors and contactors.",
+        ],
+        bullets: [
+          "Change or clean filters regularly, and check them monthly during the long cooling season.",
+          "Keep the condensate drain line clear, and rinse the outdoor coil with a garden hose a couple of times a year.",
+          "Book a seasonal tune-up. The Naples List guide lists seasonal AC tune-ups at $89 to $189.",
+          "For a vacant summer house, keep cooling on with a humidistat or thermostat around 76 to 78 F rather than shutting the system off.",
+        ],
+      },
+      {
+        heading: "Real Naples repair vs. replace math and common repair costs",
+        paragraphs: [
+          "From the Naples List AC cost guide: seasonal tune-ups $89 to $189, diagnostic visits $95 to $195, common repairs $150 to $650, and central system replacement $7,500 to $16,000+. Larger national 2026 ranges put blower motors around $500 to $2,300, evaporator coils around $600 to $2,500, and compressors around $800 to $2,300.",
+          "Worked example A: a 13-year-old system needs a capacitor and contactor for $450. 13 x $450 = $5,850, so the age rule leans toward replacement. Against an $11,000 replacement quote, $450 is about 4 percent, so repairing wear parts is usually reasonable unless failures are stacking up.",
+          "Worked example B: a 9-year-old system needs a compressor for $1,900. 9 x $1,900 = $17,100. Check the warranty first. If the compressor is covered, the homeowner may owe mostly labor and refrigerant. If it is out of warranty, compare $1,900 with the replacement quote and ask about coil condition and salt corrosion.",
+          "Worked example C: an 11-year-old coastal system needs an evaporator coil for $1,800. 11 x $1,800 = $19,800. Age against the Naples lifespan range, prior leak history, and cooling performance decide the tie. Worked example D: a 5-year-old system needs a $1,100 blower motor. The age formula lands slightly over $5,000, which is a poor fit for a young system. Check the warranty and treat one failed part as a repair.",
+          "Because the $5,000 rule multiplies by years, almost any four-figure repair on a system past about 5 years old crosses $5,000. Read it next to the 50 percent test, the warranty, and the repair history, not alone.",
+        ],
+      },
+      {
+        heading: "When to break the $5,000 rule: warranties, refrigerants, and SEER2",
+        paragraphs: [
+          "Many manufacturers offer a base limited parts warranty, often around five years, and a longer registered warranty, often up to 10 years, when the equipment is registered soon after installation. These warranties usually cover the part, not the labor. Find the installation date, confirm registration, and ask what labor will cost before you accept a repair-or-replace recommendation.",
+          "One repair is bad luck. Several repairs in a short span are a pattern and deserve as much weight as the formula.",
+          "Under the AIM Act, new systems sold today generally use R-454B or R-32. Existing R-410A systems can still be serviced and repaired. Nothing in the EPA rules requires replacing a working R-410A system. R-454B or R-32 cannot be added to an R-410A system. EPA's May 2026 reconsideration rule, effective July 27, 2026, allows residential and light commercial AC and heat pump equipment manufactured or imported before January 1, 2025 to continue to be installed.",
+          "Since January 1, 2023, split-system air conditioners installed in the Southeast region, which includes Florida, must meet at least 14.3 SEER2 for systems under 3.5 tons and 13.8 SEER2 for systems of 3.5 tons or more. Ask for the SEER2 rating in writing on any replacement quote. If a technician recommends full replacement without naming the failed part, ask for the diagnosis in writing and get a second written opinion.",
+        ],
+      },
+      {
+        heading: "Permits, rebates, and vetting a FL DBPR-licensed HVAC contractor in Collier County",
+        paragraphs: [
+          "Florida licenses air conditioning contractors through DBPR. A Class A air conditioning contractor is unlimited in system size. A Class B air conditioning contractor is limited to 25 tons of cooling and 500,000 Btu of heating in any one system, which covers typical residential work. Look up the license on myfloridalicense.com, confirm it is current and active, and ask for proof of insurance.",
+          "A full AC changeout needs a mechanical permit. In unincorporated Collier County, a like-for-like replacement of 5 tons or less in a single-family home can be self-issued on the county portal as an A/C Replacement permit (PRAR). Homes inside City of Naples limits are permitted by the city, which also requires mechanical equipment to be screened from view to the full height of the equipment.",
+          "The federal Section 25C Energy Efficient Home Improvement Credit ended for equipment placed in service after December 31, 2025, so a 2026 replacement does not qualify. FPL lists a $200 instant rebate for FPL residential customers who replace both indoor and outdoor units with a system rated SEER2 15.2 or higher, installed by an FPL Participating Independent Contractor. Some Collier County communities, including Marco Island and Immokalee, are served by LCEC, so check your electric bill.",
+        ],
+        bullets: [
+          "What exactly failed, and can I see it?",
+          "What is the full repair price, including parts, labor, and refrigerant?",
+          "Is the failed part under warranty?",
+          "What would a replacement cost, with the SEER2 rating, permit, and haul-away included?",
+          "What is your Florida license number, and who pulls the permit?",
+          "Will you put both the repair option and the replacement option in writing?",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "What is the $5000 AC rule?",
+        answer:
+          "Multiply the age of your AC in years by the repair estimate in dollars. If the result is over $5,000, the rule leans toward replacement; if it is under $5,000, it leans toward repair. It is a contractor rule of thumb, not a law, so check it against the warranty, repair history, and a second written quote.",
+      },
+      {
+        question: "How much should I expect to pay for AC repair?",
+        answer:
+          "In Naples, a diagnostic visit typically runs about $95 to $195, and common repairs such as a capacitor, contactor, or drain line clearing commonly run about $150 to $650. Larger repairs cost more: national 2026 ranges put blower motors around $500 to $2,300, evaporator coils around $600 to $2,500, and compressors around $800 to $2,300. These are typical ranges, not quotes.",
+      },
+      {
+        question: "What is the average lifespan of an air conditioner in Florida?",
+        answer:
+          "Shorter than the national average of about 15 to 20 years. InterNACHI's Florida chart lists central AC at 5 to 12 years, and Southwest Florida contractors commonly cite about 10 to 14 years inland and 7 to 10 years near salt water. For many Naples homes, planning around roughly 8 to 12 years is reasonable.",
+      },
+      {
+        question: "What is the most common AC repair?",
+        answer:
+          "The run capacitor is widely cited as the most common AC repair, and it is usually one of the least expensive. In Naples, clogged condensate drain lines are also a frequent cause of summer shutdowns. A failing capacitor can strain the compressor, so fixing it early helps protect the most expensive part in the system.",
+      },
+      {
+        question: "Is it worth repairing a 10-year-old AC in Naples?",
+        answer:
+          "Often yes, if the failed part is minor, the system is otherwise in good shape, and the repair is well under half the cost of replacement. At 10 years, many Naples systems are in the later part of their local lifespan, so compare a written repair quote with a written replacement quote before deciding.",
+      },
+      {
+        question: "Do I have to replace my R-410A air conditioner?",
+        answer:
+          "No. EPA rules on new equipment do not require replacing a working R-410A system, and existing systems can still be serviced and repaired. New systems generally use R-454B or R-32, which cannot be added to an R-410A system.",
+      },
+      {
+        question: "Is there a federal tax credit for a new AC in 2026?",
+        answer:
+          "No. The IRS states the Section 25C Energy Efficient Home Improvement Credit applies to property placed in service before December 31, 2025, so systems installed in 2026 do not qualify. FPL customers may still qualify for FPL's $200 instant AC rebate if the new system meets its requirements.",
+      },
+      {
+        question: "Do I need a permit to replace my AC in Collier County?",
+        answer:
+          "Yes. A full AC replacement requires a mechanical permit, issued by Collier County in unincorporated areas or by the City of Naples inside city limits. Your licensed contractor should pull the permit and include it in the written quote.",
+      },
+    ],
+    relatedGuideSlugs: [
+      "ac-repair-hvac-service-cost",
+      "air-duct-dryer-vent-cleaning-cost",
+      "snowbird-house-closing-checklist",
+      "mold-inspection-remediation-cost",
+    ],
+  },
 ];
 
 export function listHomeownerGuides(): HomeownerGuide[] {

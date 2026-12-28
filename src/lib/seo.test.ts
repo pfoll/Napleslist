@@ -33,6 +33,7 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/guides"));
     assert.ok(urls.includes("https://napleslist.com/services/category/water-damage-restoration"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
+    assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
     for (const slug of [
       "pelican-bay",
       "park-shore",
@@ -43,7 +44,7 @@ describe("sitemap and robots", () => {
     ]) {
       assert.ok(urls.includes(`https://napleslist.com/neighborhoods/${slug}`));
     }
-    for (const slug of ["2", "3", "4", "5", "6", "7", "8"]) {
+    for (const slug of ["3", "4", "5", "6", "7", "8"]) {
       assert.equal(urls.includes(`https://napleslist.com/newsletter/${slug}`), false);
     }
     assert.ok(urls.includes("https://napleslist.com/services/category/hvac"));
@@ -198,14 +199,19 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     assert.equal(serialized.includes("—"), false);
   });
 
-  it("builds newsletter CollectionPage and Periodical JSON-LD for Issue #1", () => {
+  it("builds newsletter CollectionPage and Periodical JSON-LD for Issue #1 and #2", () => {
     const jsonLd = newsletterArchiveJsonLd(newsletterIssues);
     const serialized = JSON.stringify(jsonLd);
     assert.equal(serialized.includes("CollectionPage"), true);
     assert.equal(serialized.includes("Periodical"), true);
     assert.equal(serialized.includes("https://napleslist.com/newsletter/1"), true);
+    assert.equal(serialized.includes("https://napleslist.com/newsletter/2"), true);
     assert.equal(
       serialized.includes("Snowbird Season Starts Now (And Your House Knows It)"),
+      true,
+    );
+    assert.equal(
+      serialized.includes("The $49 Whole-House Duct Cleaning Deal, Decoded"),
       true,
     );
     assert.equal(serialized.includes("2026-12-28"), true);

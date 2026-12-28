@@ -77,6 +77,7 @@ function startHereLines(): string[] {
     `- [Home services](${absoluteUrl("/services")})`,
     `- [Wednesday newsletter](${absoluteUrl("/newsletter")})`,
     `- [Issue #1](${absoluteUrl("/newsletter/1")})`,
+    `- [Issue #2](${absoluteUrl("/newsletter/2")})`,
     "",
   ];
 }
@@ -130,6 +131,7 @@ export function buildLlmsTxt(
     `- [For vendors](${absoluteUrl("/for-vendors")})`,
     `- [Wednesday newsletter](${absoluteUrl("/newsletter")})`,
     `- [Issue #1](${absoluteUrl("/newsletter/1")})`,
+    `- [Issue #2](${absoluteUrl("/newsletter/2")})`,
     `- [Full public directory](${absoluteUrl("/llms-full.txt")})`,
     "",
     `Canonical site: ${HOME_PAGE_URL}`,

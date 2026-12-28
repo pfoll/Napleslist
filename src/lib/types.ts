@@ -118,12 +118,20 @@ export type NewsletterIssue = {
   number: number;
   slug: string;
   title: string;
+  seoTitle: string;
   dateLabel: string;
   weekdayDateLabel: string;
   isoDate: string;
   intro: string;
   description: string;
+  openingTitle: string;
   opening: string[];
+  story?: {
+    kicker: string;
+    title: string;
+    intro: string;
+    items: NewsletterCheckItem[];
+  };
   homeownerCheck: {
     kicker: string;
     title: string;
