@@ -67,9 +67,9 @@ export function VendorCard({
       </div>
       <p className={`mt-3 ${dark && !featured ? "text-[#f7f1e6]/78" : "text-[var(--muted)]"}`}>{vendor.blurb}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {hasRealFlLicense(vendor) ? (
+        {hasRealFlLicense(vendor) && vendor.license?.trim() ? (
           <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
-            FL License
+            FL License {vendor.license.trim()}
           </span>
         ) : null}
         {vendor.founded ? (

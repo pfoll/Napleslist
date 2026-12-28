@@ -60,7 +60,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     ranges: [
       { label: "Whole-home air duct cleaning, one system", range: "$300 to $600" },
       { label: "Standalone dryer vent cleaning", range: "$100 to $200" },
-      { label: "Duct and dryer vent package", range: "$150 to $450" },
+      { label: "Duct and dryer vent package", range: "$350 to $750" },
       { label: "Second system or larger estate home", range: "$600 to $1,000+" },
     ],
     priceDisclaimer: PRICE_DISCLAIMER,
@@ -344,6 +344,11 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "Many seasonal owners shut the house main, leave irrigation on a separate valve if needed, and turn the water heater to vacation or off after draining guidance from a plumber. Confirm the plan for your fixtures and insurance.",
       },
+    ],
+    relatedGuideSlugs: [
+      "plumber-cost-naples-florida",
+      "snowbird-house-closing-checklist",
+      "water-damage-restoration-cost",
     ],
   },
   {
@@ -1369,6 +1374,161 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "air-duct-dryer-vent-cleaning-cost",
       "snowbird-house-closing-checklist",
       "mold-inspection-remediation-cost",
+    ],
+  },
+  {
+    slug: "plumber-cost-naples-florida",
+    title: "Naples Plumber Cost and How to Vet a Licensed Florida Plumber",
+    seoTitle: "Naples Plumber Cost Florida | Naples List",
+    summary:
+      "Naples plumber rates, water heater and slab leak ranges, CFC license checks, and Collier County permit rules for homeowners.",
+    description:
+      "Naples plumber cost guide: Florida hourly rates, service calls, water heater prices, CFC license checks, and Collier County permits.",
+    readMinutes: 12,
+    tags: ["Cost guide", "Plumbing", "License check"],
+    datePublished: PUBLISHED,
+    dateModified: PUBLISHED,
+    categorySlugs: ["plumbing"],
+    neighborhoodSlugs: ["north-naples", "old-naples", "briarwood", "pelican-bay"],
+    intro:
+      "Most Naples plumbing bills start with a service call, then a flat repair quote. Use the local ranges below to sanity-check a price, confirm the Florida CFC or RF license, and ask who pulls the Collier County or City of Naples permit when the job needs one.",
+    quickAnswer:
+      "A plumbing service call in Naples often runs about $95 to $195, and drain clearing about $150 to $450. Published Florida daytime plumber labor is about $45 to $150 per hour. Before hiring, match the Florida plumbing license number (CFC or RF) on myfloridalicense.com and ask who pulls the permit for a water heater replacement.",
+    priceTable: [
+      { label: "Plumbing service call", range: "$95 to $195" },
+      { label: "Drain clearing", range: "$150 to $450" },
+      { label: "Fixture, valve, or supply-line repair", range: "$175 to $650" },
+      { label: "Tank water heater replacement", range: "$1,200 to $2,800" },
+      { label: "Florida daytime plumber labor (published guides)", range: "About $45 to $150 per hour" },
+      { label: "Emergency, night, or weekend labor (published guides)", range: "About $125 to $300 per hour" },
+      { label: "Naples emergency plumbing job (published range)", range: "About $95 to $694" },
+      { label: "Hydro jetting a main sewer line", range: "About $310 to $1,250" },
+      { label: "Typical slab leak repair overall", range: "About $1,450 to $7,600" },
+      { label: "Whole-home repipe (common Southwest Florida jobs)", range: "About $9,300 to $13,450" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    sections: [
+      {
+        heading: "How much a plumber charges in Naples and Florida",
+        paragraphs: [
+          "Most Naples homeowners do not pay a plumber by the hour the way they pay a handyman. Many companies charge a service call or diagnostic fee, then quote the repair as a flat price. Others bill hourly after the trip fee. Either way, the number that matters is the written total for the job, not the hourly rate alone.",
+          "Published 2026 Florida guides put standard daytime plumber labor at about $45 to $150 per hour, with some guides running up to $200. Emergency, night, weekend, and holiday labor is commonly listed at about $125 to $300 per hour. Trip or service call fees often land around $65 to $200 per visit.",
+          "The live Naples List plumbing category and plumbing cost guide list a typical plumbing service call at $95 to $195, drain clearing at $150 to $450, fixture or supply-line repair at $175 to $650, and tank water heater replacement at $1,200 to $2,800. After-hours calls sit higher.",
+          "Ask one question either way: is this the full price, including the trip fee, parts, and permit if one is needed? Get the answer in writing.",
+        ],
+      },
+      {
+        heading: "Realistic Naples plumbing job costs",
+        paragraphs: [
+          "Drain clearing commonly runs $150 to $450 for a standard clear. Hydro jetting a main sewer line is heavier work; a September 2026 Florida cost page lists about $310 to $1,250, with many jobs near $620. A camera inspection may be included or billed separately.",
+          "Tank water heater replacement on Naples List runs about $1,200 to $2,800, depending on size, venting, and code updates. One Southwest Florida contractor reported that half of its standard 30 to 50 gallon electric tank jobs from November 2025 to October 2026 cost $2,250 to $2,900. Hybrid heat pump, gas, propane, and tankless installs are separate scopes and usually cost more.",
+          "National 2026 slab leak pricing is a useful comparison, not a Naples quote: leak detection about $150 to $600, spot repair through the slab about $500 to $3,000 before floor restoration, reroute through walls or attic about $1,300 to $7,000, and typical overall repair about $1,450 to $7,600. Ask whether the detection fee is credited toward the repair.",
+          "Whole-home repiping is the conversation when leaks keep returning, copper is pitting, or the home still has polybutylene pipe. One Southwest Florida contractor reported that half of its whole-home repipe jobs from November 2025 to October 2026 cost about $9,300 to $13,450, including drywall repair and the permit where those were billed.",
+        ],
+      },
+      {
+        heading: "Four Naples plumbing realities",
+        paragraphs: [
+          "Southwest Florida groundwater starts mineral-heavy, but the City of Naples and Collier County both soften delivered water. Collier County's 2024 report shows hardness of 42 to 94 mg/L, averaging 67 mg/L. The City of Naples 2024 report shows 58 to 102 mg/L, averaging 67 mg/L, or about 3.91 grains per gallon. Both place the average in the moderately hard band. Moderately hard water can still leave scale in tanks and on fixtures.",
+          "Almost every house in Lee and Collier County sits on a concrete slab. Supply lines, often copper in homes built from the 1960s into the 1980s, were commonly laid under that slab. Warning signs include a warm floor patch, the sound of water with every fixture off, a meter that keeps moving, damp baseboards, and an unexplained jump in the water bill.",
+          "Naples water heaters often live in a garage, closet, or attic. Garages here run hot. Florida lifespan guides commonly put a standard tank at about 8 to 12 years. The federal Section 25C credit is not allowed for property placed in service after December 31, 2025, so a heat pump water heater installed in 2026 does not qualify. FPL's residential programs page, checked December 28, 2026, lists AC and ceiling insulation rebates and no water heater rebate.",
+          "Many seasonal owners shut the house main for the summer and leave irrigation on a separate valve if needed. Before you leave, know the house main, the water heater valves, and whether a neighbor or home watch visit will look for water on the floor.",
+        ],
+        bullets: [
+          "A warm patch on tile or flooring, especially one you notice barefoot",
+          "The sound of running water with every fixture off",
+          "A water meter that keeps moving when nothing in the house is using water",
+          "Damp baseboards, dark grout, or a musty smell with no visible source",
+        ],
+      },
+      {
+        heading: "How to vet a licensed Florida plumber",
+        paragraphs: [
+          "Florida Statute 489.105 defines a certified contractor as one who may contract anywhere in the state, and a registered contractor as one who may contract only in the jurisdiction where the registration was issued. For plumbing, those show up as CFC (certified) and RF (registered) license numbers. Check either one at myfloridalicense.com before you book.",
+          "Three Naples List plumbing profiles publish a CFC number on the live listing: Charlie's Angels Plumbing (CFC1430132), Coastal Plumbing & Mechanical Corporation (CFC1428902), and R Acres Plumbing Co LLC (CFC1425770). A published number is a starting point, not a substitute for looking it up yourself.",
+          "Florida does not issue a handyman license. Statute 489.103(9) exempts casual, minor work under $2,500, with limits. A water heater replacement, a repipe, or a sewer line replacement is licensed plumbing work and generally needs a permit.",
+        ],
+        bullets: [
+          "What is your CFC or RF license number, and is it active on myfloridalicense.com?",
+          "Can you send proof of liability insurance, and do you carry workers' compensation?",
+          "Is this quote hourly or flat rate, and is the service call fee included?",
+          "Who pulls the permit, and is the permit fee a separate line?",
+          "What warranty do you give on parts and on labor, and for how long?",
+          "If this is a leak, will you show me the detection result before recommending a spot repair, a reroute, or a repipe?",
+        ],
+      },
+      {
+        heading: "Collier County and City of Naples plumbing permits",
+        paragraphs: [
+          "Permits are issued by the building department for the address. Homes inside the City of Naples go through the city. Homes in unincorporated Collier County go through the county. Marco Island has its own building department.",
+          "Collier County lists water heater replacement as permit type PRWH and offers it as a self-issuing permit on the portal for a like-for-like swap, unless the type, size, or location changes, or the work is owner-builder or commercial. A repipe, sewer or drain line replacement, and a change of water heater type or location belong in the permitted category.",
+          "The City of Naples water heater checklist, dated October 1, 2026, lists a $40 fee for a direct like-for-like water heater replacement, plus a 6 percent electronic surcharge and $60 per required inspection. Applications go through the City of Naples public portal.",
+          "A closed permit is the record that the work was inspected. That record can come up when you sell, when an insurer asks about a water heater or a repipe, and when a later plumber needs to know what was changed. Ask for the permit number, and check that it was closed after inspection.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "How much does a plumber charge per hour in Florida?",
+        answer:
+          "Published 2026 Florida guides put standard daytime plumber labor at about $45 to $150 per hour, with some guides listing up to $200. Emergency, night, and weekend labor is commonly listed at about $125 to $300 per hour. Many companies also charge a service call fee, often listed around $65 to $200, so ask for the full job price in writing.",
+      },
+      {
+        question: "What do plumbers charge per hour in Florida?",
+        answer:
+          "This is the same question in the wording Google shows for plumber Naples FL. Standard daytime labor in published 2026 Florida guides is about $45 to $150 per hour. Naples List lists a typical Naples plumbing service call at $95 to $195, which is a visit price rather than an hourly rate.",
+      },
+      {
+        question: "What does a good plumber charge per hour?",
+        answer:
+          "A good plumber is not defined by the lowest hourly rate. Published Florida daytime rates cluster around $45 to $150 per hour, and emergency rates run higher. Judge the written total, the license status, the permit plan, and the warranty. A cheap hourly rate with a long clock, or a quote that skips the permit, is not a bargain.",
+      },
+      {
+        question: "What is the best way to find a good plumber?",
+        answer:
+          "Verify the license at myfloridalicense.com, ask for insurance, and get the diagnosis and price in writing before work starts. For a larger job, compare two written quotes and check that each one says who pulls the permit. You can start with the Naples plumbing listings on Naples List and call the company directly.",
+      },
+      {
+        question: "What is the best way to find a plumber?",
+        answer:
+          "Use the same checks: an active CFC or RF license that matches the company name, proof of insurance, a written price, and a clear answer on permits. Local listings that show the company's own phone number let you talk to the plumber instead of a lead service.",
+      },
+      {
+        question: "How much does an emergency plumber cost in Naples?",
+        answer:
+          "homeyou's Naples emergency plumbing page, updated December 1, 2026, lists a typical range of $95 to $694. Naples List lists a typical plumbing service call at $95 to $195, and notes that after-hours calls sit higher. Shut off the house main first if water is actively leaking.",
+      },
+      {
+        question: "Do I need a permit to replace a water heater in Collier County?",
+        answer:
+          "Yes. Collier County has a water heater replacement permit and offers it as a self-issuing permit on the portal when the replacement is like for like. Changing the type, size, or location, or applying as an owner-builder, moves the job into standard review. In the City of Naples, a like-for-like water heater replacement permit fee is $40, plus a 6 percent electronic surcharge and $60 per required inspection.",
+      },
+      {
+        question: "What are the signs of a slab leak?",
+        answer:
+          "Watch for a warm spot on the floor, the sound of water with everything off, a meter that moves when no fixture is on, damp baseboards, and a water bill that jumps without a clear reason. One sign can have another cause. Two or three together are worth a detection visit.",
+      },
+      {
+        question: "Can a handyman do plumbing work in Florida?",
+        answer:
+          "Florida has no handyman license. Statute 489.103(9) exempts casual, minor work under $2,500, with limits. A water heater replacement, a repipe, or a sewer line replacement is licensed plumbing work and generally needs a permit. Use a licensed plumbing contractor for those jobs.",
+      },
+      {
+        question: "How long does a water heater last in Florida?",
+        answer:
+          "Florida guides commonly put a standard tank water heater at about 8 to 12 years, a heat pump model at about 10 to 15 years, and a tankless unit at about 15 to 20 years with regular flushing. Heat, humidity, garage placement, and sediment can shorten a tank's life.",
+      },
+      {
+        question: "Is there a tax credit for a heat pump water heater in 2026?",
+        answer:
+          "No. The IRS says the Section 25C Energy Efficient Home Improvement Credit will not be allowed for property placed in service after December 31, 2025. FPL's residential programs page, checked December 28, 2026, does not list a water heater rebate.",
+      },
+    ],
+    relatedGuideSlugs: [
+      "plumbing-water-heater-cost",
+      "snowbird-house-closing-checklist",
+      "water-damage-restoration-cost",
+      "home-watch-cost",
     ],
   },
 ];

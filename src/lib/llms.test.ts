@@ -85,7 +85,7 @@ describe("llms.txt builders", () => {
     assert.equal(text.includes("https://napleslist.com/llms-full.txt"), true);
     assert.equal(text.includes("https://napleslist.com/guides"), true);
     assert.equal(neighborhoods.length, 6);
-    assert.equal(guides.length, 18);
+    assert.equal(guides.length, 19);
     for (const neighborhood of neighborhoods) {
       assert.equal(
         text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),

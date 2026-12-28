@@ -12,6 +12,7 @@ import { listHomeownerGuides } from "@/lib/guides";
 import { postalAddressJsonLd } from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
 import type { NewsletterIssue, Vendor } from "@/lib/types";
+import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 
 export const SITE_URL = "https://napleslist.com";
 export const CONTENT_BASELINE_DATE = "2026-12-28";
@@ -417,6 +418,45 @@ export function verifiedPublicWebsiteUrl(
   return null;
 }
 
+const FL_LICENSE_CREDENTIAL_NAMES: Record<string, string> = {
+  CAC: "Florida Certified Air Conditioning Contractor",
+  CFC: "Florida Certified Plumbing Contractor",
+  CMC: "Florida Certified Mechanical Contractor",
+  CGC: "Florida Certified General Contractor",
+  CBC: "Florida Certified Building Contractor",
+  CRC: "Florida Certified Residential Contractor",
+  CPC: "Florida Certified Pool and Spa Contractor",
+  CCC: "Florida Certified Roofing Contractor",
+  CUC: "Florida Certified Underground Utility Contractor",
+  EC: "Florida Electrical Contractor",
+  SCC: "Florida Specialty Structure Contractor",
+  MRSA: "Florida Mold Assessor",
+  MRSR: "Florida Mold Remediator",
+  RG: "Florida Registered Contractor",
+  RF: "Florida Registered Plumbing Contractor",
+  RP: "Florida Registered Pool Contractor",
+  RB: "Florida Registered Building Contractor",
+  RA: "Florida Registered Air Conditioning Contractor",
+  CF: "Florida Certified Contractor",
+  LCC: "Florida Local Contractor Credential",
+};
+
+function recordedLicenseNumber(
+  vendor: Pick<Vendor, "license">,
+): string | null {
+  if (!hasRealFlLicense(vendor)) return null;
+  const trimmed = vendor.license?.trim();
+  return trimmed || null;
+}
+
+function floridaLicenseCredentialName(license: string): string {
+  const match = license.match(
+    /\b(CAC|CFC|CMC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|LCC|CUC|EC|RG|RF|RP|RB|RA|CF)(?=[\s#,]|$|\d)/i,
+  );
+  const prefix = match?.[1]?.toUpperCase() ?? "";
+  return FL_LICENSE_CREDENTIAL_NAMES[prefix] ?? "Florida contractor license";
+}
+
 export function localBusinessJsonLd(
   vendor: Pick<
     Vendor,
@@ -430,6 +470,7 @@ export function localBusinessJsonLd(
     | "website"
     | "category"
     | "serviceArea"
+    | "license"
   >,
 ) {
   const postal = postalAddressJsonLd(vendor.address, vendor.serviceArea);
@@ -461,6 +502,25 @@ export function localBusinessJsonLd(
       "@type": "AggregateRating",
       ratingValue: vendor.rating,
       reviewCount: vendor.reviewCount,
+    };
+  }
+  const license = recordedLicenseNumber(vendor);
+  if (license) {
+    data.identifier = {
+      "@type": "PropertyValue",
+      propertyID: "Florida DBPR license",
+      value: license,
+    };
+    data.hasCredential = {
+      "@type": "EducationalOccupationalCredential",
+      credentialCategory: "license",
+      name: floridaLicenseCredentialName(license),
+      identifier: license,
+      recognizedBy: {
+        "@type": "GovernmentOrganization",
+        name: "Florida Department of Business and Professional Regulation",
+        url: "https://www.myfloridalicense.com",
+      },
     };
   }
   return data;
