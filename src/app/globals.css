@@ -464,3 +464,45 @@ select {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+@media print {
+  body {
+    background: #fbf9f5 !important;
+    color: #1f2a2e !important;
+  }
+
+  .studio-shell {
+    background: #fbf9f5 !important;
+    color: #1f2a2e !important;
+  }
+
+  .studio-shell header,
+  .roi-receipt-no-print,
+  .roi-receipt-overlay > button {
+    display: none !important;
+  }
+
+  .roi-receipt-overlay,
+  .roi-receipt-drawer {
+    position: static !important;
+    inset: auto !important;
+    max-width: none !important;
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fbf9f5 !important;
+    color: #1f2a2e !important;
+  }
+
+  .roi-receipt-print-root,
+  .roi-receipt-print-preview,
+  .roi-receipt-print-root pre,
+  .roi-receipt-print-root .studio-kicker,
+  .roi-receipt-print-root p,
+  .roi-receipt-print-root h2,
+  .roi-receipt-print-root h3 {
+    background: #fbf9f5 !important;
+    color: #1f2a2e !important;
+    border-color: #d9d1c3 !important;
+  }
+}

@@ -55,3 +55,18 @@ export function followUpRelativeLabel(
 export function formatStudioNumber(value: number): string {
   return Math.round(value).toLocaleString("en-US");
 }
+
+export function reportingMonthLabel(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: STUDIO_TIME_ZONE,
+    month: "long",
+    year: "numeric",
+  }).format(now);
+}
+
+export function formatStudioUsd(value: number): string {
+  return `$${value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}

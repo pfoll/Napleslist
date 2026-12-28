@@ -11,7 +11,10 @@ import {
   foundingPhoneScript,
   foundingSms,
 } from "@/lib/outreach";
-import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
+import {
+  formatMonthlyRoiReceipt,
+  type CategoryCpcInput,
+} from "@/lib/roi-receipt";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
 import {
@@ -37,11 +40,15 @@ function roiFor(
 export function VendorStudio({
   vendors,
   events,
+  categoryCpc,
+  reportingMonth,
   initialStage = null,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
   events: VendorEventCounters[];
+  categoryCpc: CategoryCpcInput;
+  reportingMonth: string;
   initialStage?: PipelineStage | null;
 }) {
   const router = useRouter();
@@ -288,7 +295,10 @@ export function VendorStudio({
               <p className="mt-2 text-sm text-[#9bb0b6]">
                 Live profile views, call clicks, website clicks, and quote requests from the public listing.
               </p>
-              <CopyBlock title="Monthly performance summary" value={formatMonthlyRoiReceipt(selected, roi)} />
+              <CopyBlock
+                title="Monthly performance summary"
+                value={formatMonthlyRoiReceipt(selected, roi, categoryCpc, reportingMonth)}
+              />
             </section>
           </div>
         ) : (
@@ -302,6 +312,8 @@ export function VendorStudio({
         <RoiReceiptModal
           vendor={receiptVendor}
           counters={roiFor(receiptVendor.id, events)}
+          categoryCpc={categoryCpc}
+          reportingMonth={reportingMonth}
           onClose={() => setReceiptVendorId(null)}
         />
       ) : null}
