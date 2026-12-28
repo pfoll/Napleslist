@@ -59,6 +59,25 @@ try {
     if (unlocked.includes("Studio lock") || unlocked.includes("Application error")) {
       throw new Error(`${path} did not open the unlocked Studio`);
     }
+    if (path === "/admin") {
+      if (!unlocked.toLowerCase().includes("mrr run rate")) {
+        throw new Error("unlocked /admin is missing the MRR Run Rate tile");
+      }
+      if (!unlocked.includes("$0/yr")) {
+        throw new Error("unlocked /admin did not show $0/yr for paidVendors === 0");
+      }
+      if (!unlocked.includes("First goal: 1st paying customer")) {
+        throw new Error("unlocked /admin is missing the first paying customer goal");
+      }
+      if (!unlocked.includes("0 / 1")) {
+        throw new Error("unlocked /admin is missing 0 / 1 first-goal progress");
+      }
+      const runRateIndex = unlocked.indexOf("$0/yr");
+      const yearGoalIndex = unlocked.indexOf("$104,000/yr");
+      if (yearGoalIndex !== -1 && yearGoalIndex < runRateIndex) {
+        throw new Error("unlocked /admin led with $104,000/yr while paidVendors === 0");
+      }
+    }
   }
 
   const context = await browser.newContext();
@@ -70,6 +89,41 @@ try {
     if (message.type() === "error") errors.push(message.text());
   });
   await page.goto(base + "/admin", { waitUntil: "networkidle", timeout: 45000 });
+  const zeroTile = await page.getByTestId("mrr-run-rate-tile").innerText();
+  if (!zeroTile.includes("$0/yr") || !zeroTile.includes("First goal: 1st paying customer") || !zeroTile.includes("0 / 1")) {
+    throw new Error(`paidVendors === 0 tile mismatch:\n${zeroTile}`);
+  }
+  if (zeroTile.includes("$104,000/yr")) {
+    throw new Error("paidVendors === 0 tile led with or showed $104,000/yr");
+  }
+
+  const vendorsResponse = await page.request.get(base + "/api/vendors", {
+    headers: { "x-admin-key": key },
+  });
+  const vendorsPayload = await vendorsResponse.json();
+  const firstVendor = vendorsPayload.vendors?.[0];
+  if (!firstVendor?.id) {
+    throw new Error("could not load a vendor to simulate the first paying customer");
+  }
+  const patchResponse = await page.request.patch(base + "/api/vendors", {
+    headers: { "x-admin-key": key, "content-type": "application/json" },
+    data: { id: firstVendor.id, patch: { mrr: 99, listingTier: "preferred", preferred: true } },
+  });
+  if (!patchResponse.ok()) {
+    throw new Error(`could not set first vendor MRR: ${patchResponse.status()}`);
+  }
+  await page.goto(base + "/admin", { waitUntil: "networkidle", timeout: 45000 });
+  const paidTile = await page.getByTestId("mrr-run-rate-tile").innerText();
+  if (!paidTile.includes("$1,188/yr") || !paidTile.includes("1 paid pro")) {
+    throw new Error(`paidVendors === 1 tile mismatch:\n${paidTile}`);
+  }
+  if (!paidTile.includes("$104,000/yr") || !paidTile.includes("$8,667/mo")) {
+    throw new Error(`paidVendors === 1 tile missing 1-year goal:\n${paidTile}`);
+  }
+  await page.request.patch(base + "/api/vendors", {
+    headers: { "x-admin-key": key, "content-type": "application/json" },
+    data: { id: firstVendor.id, patch: { mrr: firstVendor.mrr ?? 0, listingTier: firstVendor.listingTier, preferred: firstVendor.preferred } },
+  });
   const firstAction = page.locator("button").filter({ hasText: "P0" }).first();
   if (await firstAction.count()) {
     await firstAction.click();
