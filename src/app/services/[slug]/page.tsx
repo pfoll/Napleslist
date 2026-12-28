@@ -132,6 +132,7 @@ export default async function VendorProfilePage({
               <div className="flex flex-col items-center text-center">
                 <PreferredVendorBadge
                   variant="dark"
+                  kind={vendor.listingTier === "anchor" ? "founding" : "preferred"}
                   className="h-48 w-48"
                 />
                 <p className="mt-4 font-semibold">{publicPlacementLabel(vendor)}</p>

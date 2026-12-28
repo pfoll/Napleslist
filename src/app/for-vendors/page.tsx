@@ -19,9 +19,36 @@ import type { Vendor } from "@/lib/types";
 export const metadata: Metadata = pageSocialMetadata({
   title: "For Vendors | Naples List",
   description:
-    "Reach Naples homeowners who do not shop on price. Category Anchor and Preferred Vendor seats on a short local list, with no lead auctions.",
+    "Founding Preferred is $99/mo, less than 2 verified Collier County Google Ads clicks in mold, water damage, or exterior painting. Capped category seats, direct homeowner calls, and 2027 vendor seals.",
   path: "/for-vendors",
 });
+
+const CPC_ROWS = [
+  {
+    trade: "Mold Remediation",
+    cpc: "$79.04",
+    clicks: "Less than 2 clicks",
+    detail: "One mold click costs $79.04. Founding Preferred at $99/mo is less than 2 of those clicks.",
+  },
+  {
+    trade: "Water Damage Restoration",
+    cpc: "$68.42",
+    clicks: "Less than 2 clicks",
+    detail: "One water damage click costs $68.42. Founding Preferred at $99/mo is less than 2 of those clicks.",
+  },
+  {
+    trade: "Exterior Painting",
+    cpc: "$54.52",
+    clicks: "Less than 2 clicks",
+    detail: "One exterior painting click costs $54.52. Founding Preferred at $99/mo is less than 2 of those clicks.",
+  },
+  {
+    trade: "HVAC",
+    cpc: "$49.37",
+    clicks: "Right around 2 clicks",
+    detail: "One HVAC click costs $49.37. Founding Preferred at $99/mo is right around 2 of those clicks.",
+  },
+] as const;
 
 export default async function ForVendorsPage({
   searchParams,
@@ -37,7 +64,7 @@ export default async function ForVendorsPage({
   const anchorStandard = stripeLinkById("anchor-standard-monthly");
   const sponsorMonthly = stripeLinkById("sponsor-monthly");
   const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
-  <img src="https://napleslist.com/badges/preferred-vendor-badge-light.jpg" alt="Naples List Preferred Vendor" width="180" height="180" />
+  <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="Naples List Preferred Vendor 2027" width="180" height="180" />
 </a>`;
   const serviceLd = forVendorsServiceJsonLd();
   const faqLd = categoryFaqJsonLd([...FOR_VENDORS_FAQS]);
@@ -60,7 +87,7 @@ export default async function ForVendorsPage({
               Thank you. Your Preferred or Anchor profile is activating.
             </h2>
             <p className="mt-2 max-w-3xl text-[var(--muted)]">
-              Payment is in. Naples List is matching your seat, and Patrick will follow up shortly to confirm the live listing, badge, and welcome details.
+              Payment is in. Naples List is matching your seat, and Patrick will follow up shortly to confirm the live listing, 2027 seal, and welcome details.
             </p>
           </div>
         </section>
@@ -70,65 +97,70 @@ export default async function ForVendorsPage({
         <div className="container-nl">
           <p className="eyebrow">Partner with Naples List</p>
           <h1 className="mt-3 max-w-4xl font-serif text-5xl leading-tight md:text-6xl">
-            Reach Naples homeowners who don&apos;t shop on price.
+            Founding Preferred costs less than 2 Collier County Google Ads clicks in mold, water damage, or painting.
           </h1>
           <p className="mt-5 max-w-3xl text-lg text-[var(--muted)]">
-            The anti-Angi for Naples. No lead auctions, no race to the bottom. A short list, capped by trade, for owners who would rather be chosen than bid on. Paid placement starts on day 1, with no free trial.
+            Verified Collier County Google Ads cost per click is $79.04 for mold remediation, $68.42 for water damage restoration, $54.52 for exterior painting, and $49.37 for HVAC. A $99/mo Founding Preferred membership is less than 2 of those clicks in mold, water damage, or exterior painting, and right around 2 clicks in HVAC. Category visibility stays capped. Homeowners call or request a quote straight from the contractor profile.
           </p>
         </div>
       </section>
 
       <section className="container-nl py-16">
-        <p className="eyebrow">3-click Google Ads math</p>
+        <p className="eyebrow">Verified Collier County click math</p>
         <h2 className="mt-3 max-w-4xl font-serif text-4xl md:text-5xl">
-          Three Naples clicks can cost more than a month of founding placement.
+          Flat-rate founding membership next to live Google Ads prices.
         </h2>
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          <article className="card p-6">
-            <p className="eyebrow">Local service clicks</p>
-            <p className="mt-3 font-serif text-4xl">$36.59</p>
-            <p className="mt-3 text-[var(--muted)]">
-              Naples local service clicks average $36.59 per click.
-            </p>
-          </article>
-          <article className="card p-6">
-            <p className="eyebrow">3 clicks</p>
-            <p className="mt-3 font-serif text-4xl">$110</p>
-            <p className="mt-3 text-[var(--muted)]">
-              Three clicks can run about $110, and those visitors may not even call.
-            </p>
-          </article>
-          <article className="card p-6">
+        <p className="mt-4 max-w-3xl text-[var(--muted)]">
+          These figures compare a monthly listing fee with Google Ads click prices. They are not a promise of leads. One booked job can cover months of the $99 founding rate.
+        </p>
+        <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {CPC_ROWS.map((row) => (
+            <article key={row.trade} className="card p-6">
+              <p className="eyebrow">{row.trade}</p>
+              <p className="mt-3 font-serif text-4xl">{row.cpc}</p>
+              <p className="mt-2 text-sm font-semibold text-[var(--teal)]">{row.clicks} at $99/mo</p>
+              <p className="mt-3 text-[var(--muted)]">{row.detail}</p>
+            </article>
+          ))}
+        </div>
+        <article className="card mt-5 p-6 md:flex md:items-center md:justify-between md:gap-8">
+          <div>
             <p className="eyebrow">Founding Preferred</p>
             <p className="mt-3 font-serif text-4xl">$99/mo</p>
-            <p className="mt-3 text-[var(--muted)]">
-              Flat Founding Preferred placement. One booked job pays for months of that flat rate.
-            </p>
-          </article>
-        </div>
+          </div>
+          <p className="mt-3 max-w-2xl text-[var(--muted)] md:mt-0">
+            Flat Founding Preferred placement for 12 months. No pay-per-click auction, and no reselling the same homeowner to 5 competitors.
+          </p>
+        </article>
       </section>
 
       <section className="band-linen py-16">
         <div className="container-nl">
-          <p className="eyebrow">Day-1 tangible assets</p>
-          <h2 className="mt-3 font-serif text-4xl">What you get the day you enroll.</h2>
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <p className="eyebrow">What a paid seat actually does</p>
+          <h2 className="mt-3 font-serif text-4xl">Capped visibility, direct homeowner contact, and 2027 seals.</h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             <article className="card p-6">
-              <h3 className="font-serif text-2xl">Hosted Naples SEO profile</h3>
+              <h3 className="font-serif text-2xl">Capped category visibility</h3>
               <p className="mt-3 text-[var(--muted)]">
-                A live Naples List profile with a local backlink to your business.
+                Each trade keeps a short list. Naples List does not run Angi or Thumbtack lead-bidding wars, and it does not resell the same homeowner to 5 competitors.
               </p>
             </article>
             <article className="card p-6">
-              <h3 className="font-serif text-2xl">Naples List Trust Badge</h3>
+              <h3 className="font-serif text-2xl">Direct calls and quotes</h3>
               <p className="mt-3 text-[var(--muted)]">
-                The trust badge for your website, trucks, and invoices.
+                Homeowners call the contractor or send a quote request from the live Naples List profile. The inquiry goes to that business.
               </p>
             </article>
             <article className="card p-6">
-              <h3 className="font-serif text-2xl">Wednesday spotlight</h3>
+              <h3 className="font-serif text-2xl">Wednesday newsletter spotlight</h3>
               <p className="mt-3 text-[var(--muted)]">
-                A featured spotlight in the Wednesday Naples Newsletter.
+                Paid members can appear in the Wednesday Naples homeowner newsletter, written for people who keep a house here.
+              </p>
+            </article>
+            <article className="card p-6">
+              <h3 className="font-serif text-2xl">2027 digital seals</h3>
+              <p className="mt-3 text-[var(--muted)]">
+                Claimed members receive transparent Naples List Founding Vendor 2027 and Preferred Vendor 2027 seals for their website, email signatures, proposals, and social profiles.
               </p>
             </article>
           </div>
@@ -138,18 +170,20 @@ export default async function ForVendorsPage({
       <section className="band-teal py-16">
         <div className="container-nl grid items-center gap-10 lg:grid-cols-2">
           <div className="flex flex-wrap items-center justify-center gap-8">
-            <PreferredVendorBadge variant="light" className="h-52 w-52" />
-            <PreferredVendorBadge variant="dark" className="h-52 w-52" />
+            <PreferredVendorBadge kind="founding" variant="light" className="h-44 w-44" />
+            <PreferredVendorBadge kind="founding" variant="dark" className="h-44 w-44" />
+            <PreferredVendorBadge kind="preferred" variant="light" className="h-44 w-44" />
+            <PreferredVendorBadge kind="preferred" variant="dark" className="h-44 w-44" />
           </div>
           <div>
-            <p className="eyebrow eyebrow-light">The award seal</p>
-            <h2 className="mt-3 font-serif text-4xl">A paid featured seal for claimed members.</h2>
+            <p className="eyebrow eyebrow-light">2027 award seals</p>
+            <h2 className="mt-3 font-serif text-4xl">Transparent Founding Vendor and Preferred Vendor seals.</h2>
             <p className="mt-4 text-[#f7f1e6]/80">
-              Light and dark seals for print, web, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor only after a business claims the listing and enrolls in that paid membership. Free vetted directory listings stay labeled as listed pros.
+              Light and dark 2027 seals for web, email, proposals, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor only after a business claims the listing and enrolls in that paid membership. Free vetted directory listings stay labeled as listed pros.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <PreferredVendorBadge variant="pill" />
-              <PreferredVendorBadge variant="pill" label="Category Anchor" />
+              <PreferredVendorBadge variant="pill" kind="founding" label="Category Anchor" />
             </div>
           </div>
         </div>
