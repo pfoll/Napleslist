@@ -5,6 +5,7 @@ export type GrokDispatchResult = {
   ok: boolean;
   status: number | null;
   reason: string;
+  heyDraftUrl?: string | null;
 };
 
 function webhookConfigured(): boolean {
@@ -89,10 +90,20 @@ export async function sendGrokWebhook(
         reason: `HTTP ${response.status}`,
       };
     }
+    let heyDraftUrl: string | null = null;
+    try {
+      const payload = (await response.json()) as { heyDraftUrl?: unknown };
+      if (typeof payload?.heyDraftUrl === "string" && payload.heyDraftUrl.trim()) {
+        heyDraftUrl = payload.heyDraftUrl.trim();
+      }
+    } catch {
+      heyDraftUrl = null;
+    }
     return {
       ok: true,
       status: response.status,
       reason: `Connected · HTTP ${response.status}`,
+      heyDraftUrl,
     };
   } catch (error) {
     const reason =

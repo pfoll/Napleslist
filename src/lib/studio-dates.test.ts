@@ -9,6 +9,8 @@ import {
   followUpRelativeLabel,
   formatCalendarDate,
   formatStudioNumber,
+  formatStudioUsd,
+  reportingMonthLabel,
   todayIso,
 } from "./studio-dates";
 
@@ -76,6 +78,9 @@ describe("Studio calendar dates", () => {
     assert.equal(followUpRelativeLabel("2026-12-27", "2026-12-28"), "1 day overdue");
     assert.equal(followUpRelativeLabel("2026-12-01", "2026-12-28"), "27 days overdue");
     assert.equal(formatStudioNumber(1234567), "1,234,567");
+    assert.equal(formatStudioUsd(68.42), "$68.42");
+    assert.equal(reportingMonthLabel(new Date("2027-01-01T04:30:00.000Z")), "December 2026");
+    assert.equal(reportingMonthLabel(new Date("2026-12-28T17:00:00.000Z")), "December 2026");
   });
 
   it("keeps Studio date helpers free of em dashes and restricted copy", () => {

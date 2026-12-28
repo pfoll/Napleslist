@@ -3,12 +3,14 @@ import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
 import { getRelationship } from "@/lib/relationships";
+import { getVendorById } from "@/lib/store";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 
 const HEY_ACCOUNT = "920196";
 
 const schema = z.object({
   contactId: z.string().trim().min(1).optional(),
+  vendorId: z.string().trim().min(1).optional(),
   to: z.string().optional(),
   subject: z.string().trim().min(1),
   body: z.string().trim().min(1),
@@ -27,14 +29,17 @@ export async function POST(request: Request) {
   const contact = parsed.data.contactId
     ? await getRelationship(parsed.data.contactId)
     : undefined;
-  const to = (parsed.data.to ?? contact?.email ?? "").trim();
+  const vendor = parsed.data.vendorId
+    ? await getVendorById(parsed.data.vendorId)
+    : undefined;
+  const to = (parsed.data.to ?? contact?.email ?? vendor?.email ?? "").trim();
 
   const webhook = await sendGrokWebhook({
     eventType: "save_hey_draft",
     exceptionId: null,
-    vendorId: contact?.id ?? null,
-    vendorName: contact?.name ?? null,
-    category: contact?.org ?? null,
+    vendorId: vendor?.id ?? contact?.id ?? null,
+    vendorName: vendor?.displayName ?? contact?.name ?? null,
+    category: vendor?.category ?? contact?.org ?? null,
     reasonCode: null,
     actionTaken: "save_hey_draft",
     note: parsed.data.subject,
@@ -45,10 +50,10 @@ export async function POST(request: Request) {
     subject: parsed.data.subject,
     body: parsed.data.body,
     timestamp: new Date().toISOString(),
-    name: contact?.name ?? null,
+    name: vendor?.displayName ?? contact?.name ?? null,
     email: to || null,
-    phone: contact?.phone ?? null,
-    source: "relationships",
+    phone: vendor?.phone ?? contact?.phone ?? null,
+    source: vendor ? "vendor-roi" : "relationships",
     account: HEY_ACCOUNT,
   });
 
@@ -58,6 +63,7 @@ export async function POST(request: Request) {
     from: STUDIO_FOUNDER_FROM,
     account: HEY_ACCOUNT,
     to,
+    heyDraftUrl: webhook.heyDraftUrl ?? null,
     webhook,
   });
 }
