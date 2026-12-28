@@ -8,6 +8,11 @@ import {
 import type { NewsletterIssue, Vendor } from "@/lib/types";
 
 export const SITE_URL = "https://napleslist.com";
+export const HOME_PAGE_TITLE =
+  "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter";
+export const HOME_PAGE_DESCRIPTION =
+  "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
+export const SITE_LOGO_PATH = "/brand/naples-list-logo-dark.png";
 
 export type SitemapEntry = {
   url: string;
@@ -191,6 +196,83 @@ export function newsletterArticleJsonLd(issue: NewsletterIssue) {
       url: SITE_URL,
     },
   };
+}
+
+export function organizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Naples List",
+    url: SITE_URL,
+    description: HOME_PAGE_DESCRIPTION,
+    logo: absoluteUrl(SITE_LOGO_PATH),
+    areaServed: ["Naples, FL", "Collier County, FL"],
+  };
+}
+
+export function websiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Naples List",
+    url: SITE_URL,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: "https://napleslist.com/services?q={search_term_string}",
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
+export function newsletterArchiveJsonLd(
+  issues: NewsletterIssue[] = newsletterIssues,
+) {
+  const publisher = {
+    "@type": "Organization",
+    name: "Naples List",
+    url: SITE_URL,
+  };
+  const issueParts = issues.map((issue) => ({
+    "@type": "PublicationIssue",
+    issueNumber: issue.number,
+    name: issue.title,
+    headline: issue.title,
+    url: newsletterIssueUrl(issue.slug),
+    datePublished: issue.isoDate,
+  }));
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: "Wednesday Newsletter | Naples List",
+        description:
+          "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+        url: absoluteUrl("/newsletter"),
+        publisher,
+        mainEntity: {
+          "@type": "Periodical",
+          name: "Naples List Wednesday Newsletter",
+          publisher,
+          hasPart: issueParts,
+        },
+      },
+      {
+        "@type": "Periodical",
+        name: "Naples List Wednesday Newsletter",
+        url: absoluteUrl("/newsletter"),
+        publisher,
+        hasPart: issueParts,
+      },
+    ],
+  };
+}
+
+export function neighborhoodFaqJsonLd(
+  faqs: Array<{ question: string; answer: string }>,
+) {
+  return categoryFaqJsonLd(faqs);
 }
 
 export function neighborhoodCollectionJsonLd(
