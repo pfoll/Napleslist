@@ -14,6 +14,7 @@ import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
   guideArticleJsonLd,
+  guidePageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 
@@ -32,7 +33,7 @@ export async function generateMetadata({
     return { title: { absolute: "Naples homeowner guide | Naples List" } };
   }
   return pageSocialMetadata({
-    title: `${guide.title} | Naples List`,
+    title: guidePageTitle(guide),
     description: guide.description,
     path: `/guides/${guide.slug}`,
     type: "article",
@@ -56,9 +57,13 @@ export default async function HomeownerGuidePage({
     { name: "Guides", path: "/guides" },
     { name: guide.title, path: `/guides/${guide.slug}` },
   ]);
-  const related = listHomeownerGuides()
-    .filter((item) => item.slug !== guide.slug)
-    .slice(0, 4);
+  const related = (guide.relatedGuideSlugs?.length
+    ? guide.relatedGuideSlugs
+        .map((relatedSlug) => getHomeownerGuide(relatedSlug))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    : listHomeownerGuides()
+        .filter((item) => item.slug !== guide.slug)
+        .slice(0, 4));
 
   return (
     <PublicShell>
@@ -97,9 +102,44 @@ export default async function HomeownerGuidePage({
           <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">{guide.title}</h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">{guide.intro}</p>
           <p className="mt-4 text-sm text-[var(--muted)]">{guide.readMinutes} min read</p>
+          {guide.quickAnswer ? (
+            <aside className="card mt-8 max-w-3xl p-6">
+              <p className="eyebrow">Quick Answer</p>
+              <p className="mt-3 text-lg text-[var(--muted)]">{guide.quickAnswer}</p>
+            </aside>
+          ) : null}
         </div>
       </section>
       <section className="container-nl space-y-8 py-12">
+        {guide.priceTable?.length ? (
+          <article className="card p-8">
+            <p className="eyebrow">Typical Naples price range context</p>
+            <h2 className="mt-2 font-serif text-3xl">What this work often costs locally</h2>
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full min-w-[32rem] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[var(--border)]">
+                    <th className="py-3 pr-4 text-sm font-medium text-[var(--muted)]">Service</th>
+                    <th className="py-3 text-sm font-medium text-[var(--muted)]">
+                      Typical Naples / Collier County market range
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {guide.priceTable.map((item) => (
+                    <tr key={item.label} className="border-b border-[var(--border)]">
+                      <td className="py-3 pr-4">{item.label}</td>
+                      <td className="py-3 font-serif text-xl">{item.range}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {guide.priceDisclaimer ? (
+              <p className="mt-5 text-sm text-[var(--muted)]">{guide.priceDisclaimer}</p>
+            ) : null}
+          </article>
+        ) : null}
         {guide.ranges?.length ? (
           <article className="card p-8">
             <p className="eyebrow">Typical Naples price range context</p>

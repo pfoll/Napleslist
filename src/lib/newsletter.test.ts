@@ -40,15 +40,15 @@ function readPublic(relative: string) {
 }
 
 describe("newsletter dataset", () => {
-  it("publishes only Issue #1 for December 30, 2026", () => {
+  it("publishes only Issue #1 for December 28, 2026", () => {
     assert.equal(newsletterIssues.length, 1);
     const issue = newsletterIssues[0]!;
     assert.equal(issue.number, 1);
     assert.equal(issue.slug, "1");
     assert.equal(issue.title, "Snowbird Season Starts Now (And Your House Knows It)");
-    assert.equal(issue.dateLabel, "December 30, 2026");
-    assert.equal(issue.weekdayDateLabel, "Wednesday, December 30, 2026");
-    assert.equal(issue.isoDate, "2026-12-30");
+    assert.equal(issue.dateLabel, "December 28, 2026");
+    assert.equal(issue.weekdayDateLabel, "Monday, December 28, 2026");
+    assert.equal(issue.isoDate, "2026-12-28");
     assert.equal(latestIssue().title, issue.title);
     assert.ok(estimateReadMinutes(issue) >= 4);
   });
@@ -127,6 +127,6 @@ describe("newsletter redirects and sitemap", () => {
     assert.equal(jsonLd["@type"], "Article");
     assert.equal(jsonLd.headline, "Snowbird Season Starts Now (And Your House Knows It)");
     assert.equal(jsonLd.url, "https://napleslist.com/newsletter/1");
-    assert.equal(jsonLd.datePublished, "2026-12-30");
+    assert.equal(jsonLd.datePublished, "2026-12-28");
   });
 });

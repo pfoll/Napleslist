@@ -11,14 +11,16 @@ export function pageSocialMetadata({
   path,
   type = "website",
   publishedTime,
+  canonical,
 }: {
   title: string;
   description: string;
   path: string;
   type?: "website" | "article";
   publishedTime?: string;
+  canonical?: string | null;
 }): Metadata {
-  const url = absoluteUrl(path);
+  const url = canonical === undefined ? absoluteUrl(path) : canonical;
   const image = {
     url: OG_IMAGE_PATH,
     width: 1200,
@@ -29,11 +31,11 @@ export function pageSocialMetadata({
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: url },
+    ...(url ? { alternates: { canonical: url } } : {}),
     openGraph: {
       title,
       description,
-      url,
+      ...(url ? { url } : {}),
       siteName: "Naples List",
       locale: "en_US",
       type,

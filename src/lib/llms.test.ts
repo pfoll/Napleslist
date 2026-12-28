@@ -77,10 +77,14 @@ describe("llms.txt builders", () => {
     assert.equal(text.includes("hello@napleslist.com"), true);
     assert.equal(text.includes("https://napleslist.com/for-vendors"), true);
     assert.equal(text.includes("https://napleslist.com/newsletter"), true);
+    assert.equal(text.includes("(https://napleslist.com/)"), true);
+    assert.equal(text.includes("(https://napleslist.com/services)"), true);
+    assert.equal(text.includes("(https://napleslist.com/newsletter/1)"), true);
+    assert.match(text, /^Last updated: \d{4}-\d{2}-\d{2}$/m);
     assert.equal(text.includes("https://napleslist.com/llms-full.txt"), true);
     assert.equal(text.includes("https://napleslist.com/guides"), true);
     assert.equal(neighborhoods.length, 6);
-    assert.equal(guides.length, 15);
+    assert.equal(guides.length, 16);
     for (const neighborhood of neighborhoods) {
       assert.equal(
         text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),

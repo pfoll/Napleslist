@@ -454,7 +454,23 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const idIndex = state.vendors.findIndex((item) => item.id === vendor.id);
   if (slugIndex >= 0) {
     const existing = state.vendors[slugIndex];
-    const next = { ...vendor, id: existing.id, slug: existing.slug };
+    const contentChanged =
+      existing.blurb !== vendor.blurb ||
+      existing.phone !== vendor.phone ||
+      existing.license !== vendor.license ||
+      existing.address !== vendor.address ||
+      existing.category !== vendor.category ||
+      existing.displayName !== vendor.displayName ||
+      existing.website !== vendor.website ||
+      existing.serviceArea !== vendor.serviceArea;
+    const next = {
+      ...vendor,
+      id: existing.id,
+      slug: existing.slug,
+      updatedAt: contentChanged
+        ? new Date().toISOString().slice(0, 10)
+        : existing.updatedAt ?? vendor.updatedAt,
+    };
     state.vendors[slugIndex] = next;
     if (idIndex >= 0 && idIndex !== slugIndex) {
       state.vendors.splice(idIndex, 1);
@@ -463,9 +479,15 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
     return next;
   }
   if (idIndex >= 0) {
-    state.vendors[idIndex] = vendor;
+    state.vendors[idIndex] = {
+      ...vendor,
+      updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),
+    };
   } else {
-    state.vendors.push(vendor);
+    state.vendors.push({
+      ...vendor,
+      updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),
+    });
   }
   await persist(state);
   return vendor;

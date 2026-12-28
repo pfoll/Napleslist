@@ -11,6 +11,7 @@ import { HOME_SEARCH_PLACEHOLDER } from "@/lib/search";
 import {
   HOME_PAGE_DESCRIPTION,
   HOME_PAGE_TITLE,
+  HOME_PAGE_URL,
   organizationJsonLd,
   websiteJsonLd,
 } from "@/lib/seo";
@@ -21,6 +22,7 @@ export const metadata: Metadata = pageSocialMetadata({
   title: HOME_PAGE_TITLE,
   description: HOME_PAGE_DESCRIPTION,
   path: "/",
+  canonical: null,
 });
 
 const pills = [
@@ -43,6 +45,8 @@ export default async function HomePage() {
 
   return (
     <PublicShell>
+      <link rel="canonical" href={HOME_PAGE_URL} />
+      <meta property="og:url" content={HOME_PAGE_URL} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}

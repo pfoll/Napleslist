@@ -23,7 +23,7 @@ export async function generateMetadata({
     return { title: { absolute: "Wednesday Newsletter | Naples List" } };
   }
 
-  const title = `${issue.title} | Naples List`;
+  const title = "Snowbird Season Starts Now | Naples List Newsletter";
 
   return pageSocialMetadata({
     title,

@@ -100,7 +100,7 @@ describe("vendor and category structured data", () => {
     const vendor = seedVendors.find((item) => item.slug === "catalyst-air-conditioning")!;
     assert.equal(
       vendorProfileTitle(vendor),
-      "Catalyst Air Conditioning - HVAC in Naples, FL | Naples List",
+      "Catalyst Air Conditioning | HVAC in Naples, FL",
     );
     const jsonLd = localBusinessJsonLd({
       ...vendor,
@@ -169,7 +169,7 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     const website = websiteJsonLd();
     assert.equal(organization["@type"], "Organization");
     assert.equal(organization.name, "Naples List");
-    assert.equal(organization.url, "https://napleslist.com");
+    assert.equal(organization.url, "https://napleslist.com/");
     assert.equal(organization.email, "hello@napleslist.com");
     assert.equal(organization.contactPoint["@type"], "ContactPoint");
     assert.equal(organization.contactPoint.email, "hello@napleslist.com");
@@ -183,7 +183,7 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     );
     assert.equal(website["@type"], "WebSite");
     assert.equal(website.name, "Naples List");
-    assert.equal(website.url, "https://napleslist.com");
+    assert.equal(website.url, "https://napleslist.com/");
     assert.equal(website.potentialAction["@type"], "SearchAction");
     assert.equal(
       website.potentialAction.target,
@@ -207,7 +207,7 @@ describe("homepage, newsletter, title, and categories redirect", () => {
       serialized.includes("Snowbird Season Starts Now (And Your House Knows It)"),
       true,
     );
-    assert.equal(serialized.includes("2026-12-30"), true);
+    assert.equal(serialized.includes("2026-12-28"), true);
     assert.equal(serialized.includes("Naples List"), true);
     assert.equal(serialized.includes("—"), false);
     const collection = jsonLd["@graph"].find((node) => node["@type"] === "CollectionPage");
@@ -221,8 +221,8 @@ describe("homepage, newsletter, title, and categories redirect", () => {
   it("uses the home-services homepage title and a clean subpage template", () => {
     const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
     const homepage = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-    assert.equal(HOME_PAGE_TITLE, "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter");
-    assert.equal(layout.includes(HOME_PAGE_TITLE), true);
+    assert.equal(HOME_PAGE_TITLE, "Naples List | Vetted Naples Home Services & Newsletter");
+    assert.equal(layout.includes("HOME_PAGE_TITLE"), true);
     assert.equal(layout.includes('template: "%s | Naples List"'), true);
     assert.equal(layout.includes("The locals' guide to Naples, Florida"), false);
     assert.equal(homepage.includes("HOME_PAGE_TITLE"), true);

@@ -3,10 +3,17 @@ import { listNeighborhoods } from "@/data/neighborhoods";
 import {
   activeServiceCategories,
   categoryToSlug,
+  vendorBelongsToCategory,
+  vendorsInCategory,
 } from "@/lib/category-slug";
 import { listHomeownerGuides } from "@/lib/guides";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
-import { absoluteUrl, SITE_URL, verifiedPublicWebsiteUrl } from "@/lib/seo";
+import {
+  absoluteUrl,
+  catalogLastUpdated,
+  HOME_PAGE_URL,
+  verifiedPublicWebsiteUrl,
+} from "@/lib/seo";
 import {
   hasRealFlLicense,
   stripEmDashes,
@@ -51,25 +58,45 @@ export function publicLlmsCategories(
   return categories;
 }
 
-export function llmsTextResponse(body: string): Response {
+export function llmsTextResponse(body: string, lastUpdated?: string): Response {
+  const headers: Record<string, string> = { ...LLMS_TEXT_HEADERS };
+  if (lastUpdated) {
+    headers["Last-Modified"] = new Date(`${lastUpdated}T00:00:00.000Z`).toUTCString();
+  }
   return new Response(body, {
     status: 200,
-    headers: LLMS_TEXT_HEADERS,
+    headers,
   });
 }
 
+function startHereLines(): string[] {
+  return [
+    "## Start here",
+    "",
+    `- [Naples List home](${HOME_PAGE_URL})`,
+    `- [Home services](${absoluteUrl("/services")})`,
+    `- [Wednesday newsletter](${absoluteUrl("/newsletter")})`,
+    `- [Issue #1](${absoluteUrl("/newsletter/1")})`,
+    "",
+  ];
+}
+
 export function buildLlmsTxt(
-  vendors: Array<Pick<PublicVendor, "category">>,
+  vendors: Array<Pick<PublicVendor, "category" | "updatedAt">>,
 ): string {
   const categories = publicLlmsCategories(vendors);
   const neighborhoods = listNeighborhoods();
   const guides = listHomeownerGuides();
+  const lastUpdated = catalogLastUpdated(vendors);
 
   const lines = [
     `# ${LLMS_PAGE_TITLE}`,
     "",
     `> ${LLMS_SUMMARY}`,
     "",
+    `Last updated: ${lastUpdated}`,
+    "",
+    ...startHereLines(),
     "## What Naples List Is & Vetting Standard",
     "",
     "Naples List is a 100% home services directory with a local Collier County focus. Homeowners request direct quotes and calls with listed pros. Naples List does not resell pay-per-click leads. Public contact: " +
@@ -102,9 +129,10 @@ export function buildLlmsTxt(
     "",
     `- [For vendors](${absoluteUrl("/for-vendors")})`,
     `- [Wednesday newsletter](${absoluteUrl("/newsletter")})`,
+    `- [Issue #1](${absoluteUrl("/newsletter/1")})`,
     `- [Full public directory](${absoluteUrl("/llms-full.txt")})`,
     "",
-    `Canonical site: ${SITE_URL}`,
+    `Canonical site: ${HOME_PAGE_URL}`,
     "",
   ];
 
@@ -120,44 +148,40 @@ function vendorLicense(vendor: PublicVendor): string | null {
   return published(vendor.license);
 }
 
+function vendorCategoryLabel(vendor: PublicVendor, categories: string[]): string {
+  const memberships = [
+    vendor.category,
+    ...categories.filter(
+      (category) =>
+        category !== vendor.category && vendorBelongsToCategory(vendor, category),
+    ),
+  ];
+  return memberships.join(", ");
+}
+
 export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
   const categories = publicLlmsCategories(vendors);
-  const grouped = new Map<string, PublicVendor[]>();
-  for (const category of categories) {
-    grouped.set(categoryToSlug(category), []);
-  }
-
-  const sortedVendors = [...vendors]
-    .filter((vendor) => vendor.slug.trim())
-    .sort((a, b) => a.displayName.localeCompare(b.displayName));
-
-  for (const vendor of sortedVendors) {
-    const slug = categoryToSlug(vendor.category);
-    const bucket = grouped.get(slug);
-    if (bucket) {
-      bucket.push(vendor);
-      continue;
-    }
-    grouped.set(slug, [vendor]);
-    categories.push(vendor.category);
-  }
+  const lastUpdated = catalogLastUpdated(vendors);
 
   const lines = [
     `# ${LLMS_PAGE_TITLE} Full Directory`,
     "",
     `> ${LLMS_SUMMARY}`,
     "",
+    `Last updated: ${lastUpdated}`,
+    "",
     "This file lists every active public Naples List category and every sanitized public vetted pro.",
     "",
     `Public contact: ${PUBLIC_CONTACT_EMAIL}`,
-    `Canonical site: ${SITE_URL}`,
+    `Canonical site: ${HOME_PAGE_URL}`,
     `Short index: ${absoluteUrl("/llms.txt")}`,
     "",
+    ...startHereLines(),
   ];
 
   for (const category of categories) {
     const slug = categoryToSlug(category);
-    const members = grouped.get(slug) ?? [];
+    const members = vendorsInCategory(vendors, category);
     lines.push(`## ${cleanCopy(category)}`);
     lines.push("");
     lines.push(`Canonical category: ${absoluteUrl(`/services/category/${slug}`)}`);
@@ -175,7 +199,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
       lines.push(`### ${cleanCopy(vendor.displayName)}`);
       lines.push("");
       lines.push(`- Business name: ${cleanCopy(vendor.displayName)}`);
-      lines.push(`- Category: ${cleanCopy(vendor.category)}`);
+      lines.push(`- Category: ${cleanCopy(vendorCategoryLabel(vendor, categories))}`);
       lines.push(`- Neighborhood or service area: ${vendorServiceArea(vendor)}`);
       if (phone) lines.push(`- Phone: ${phone}`);
       if (website) lines.push(`- Website: ${website}`);

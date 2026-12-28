@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
       { source: "/directory/restaurant", destination: "/services", permanent: true },
       { source: "/directory/dining", destination: "/services", permanent: true },
       { source: "/categories", destination: "/services", permanent: true },
+      { source: "/neighborhoods", destination: "/services", permanent: true },
+      { source: "/neighborhoods/", destination: "/services", permanent: true },
       { source: "/briarwood", destination: "/neighborhoods/briarwood", permanent: true },
       { source: "/newsletter/2", destination: "/newsletter", permanent: true },
       { source: "/newsletter/3", destination: "/newsletter", permanent: true },

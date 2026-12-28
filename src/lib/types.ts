@@ -83,6 +83,7 @@ export type Vendor = {
   stripeSubscriptionId?: string | null;
   rating?: number | null;
   reviewCount?: number | null;
+  updatedAt?: string;
 };
 
 export type DirectoryCategory =

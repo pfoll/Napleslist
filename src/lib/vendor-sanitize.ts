@@ -30,6 +30,7 @@ export type PublicVendor = Pick<
   | "verifiedLicense"
   | "rating"
   | "reviewCount"
+  | "updatedAt"
 >;
 
 const LICENSE_NUMBER =
@@ -448,6 +449,10 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     license,
     blurb: cleanBlurb({ ...vendor, displayName, category }),
     verifiedLicense,
+    updatedAt:
+      vendor.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.updatedAt)
+        ? vendor.updatedAt.slice(0, 10)
+        : "2026-12-28",
   };
   if (vendor.slug === "maritime-shine-detailing") {
     next.services = [...vendor.services];
@@ -494,6 +499,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     verifiedLicense: hasRealFlLicense(normalized),
     rating: normalized.rating ?? null,
     reviewCount: normalized.reviewCount ?? null,
+    updatedAt: normalized.updatedAt,
   };
 }
 

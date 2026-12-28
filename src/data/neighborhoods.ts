@@ -40,7 +40,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "pelican-bay",
     name: "Pelican Bay",
     focus: "hoa",
-    title: "Trusted Home Services in Pelican Bay, Naples FL | Naples List",
+    title: "Home Services in Pelican Bay, Naples FL | Naples List",
     description:
       "Pelican Bay condo, coach-home, and villa vendors in Naples, FL. HOA certificate rules, summer AC duct work, dryer vents, and indoor air quality.",
     intro:
@@ -85,7 +85,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "park-shore",
     name: "Park Shore",
     focus: "coastal",
-    title: "Trusted Home Services in Park Shore, Naples FL | Naples List",
+    title: "Home Services in Park Shore, Naples FL | Naples List",
     description:
       "Park Shore Gulf-front and Venetian Bay home services in Naples, FL. Salt spray, impact windows and doors, shutter tracks, and mobile auto detailing.",
     intro:
@@ -130,7 +130,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "old-naples",
     name: "Old Naples",
     focus: "coastal",
-    title: "Trusted Home Services in Old Naples, Naples FL | Naples List",
+    title: "Home Services in Old Naples, Naples FL | Naples List",
     description:
       "Old Naples cottage and custom-home services near Fifth Avenue and Third Street South. Coastal stucco painting, older duct mold, and storm-shutter retrofits.",
     intro:
@@ -175,7 +175,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "north-naples",
     name: "North Naples",
     focus: "hoa",
-    title: "Trusted Home Services in North Naples, Naples FL | Naples List",
+    title: "Home Services in North Naples, Naples FL | Naples List",
     description:
       "North Naples family-home services off Immokalee Road and Vanderbilt Beach Road. Multi-zone HVAC, duct cleaning, painting, trees, landscape, and remodeling.",
     intro:
@@ -220,7 +220,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "briarwood",
     name: "Briarwood",
     focus: "hoa",
-    title: "Trusted Home Services in Briarwood, Naples FL | Naples List",
+    title: "Home Services in Briarwood, Naples FL | Naples List",
     description:
       "Briarwood gated single-family home services in East and Central Naples. Screened lanais, pool cages, paver driveways, lawn care, and irrigation upkeep.",
     intro:
@@ -265,7 +265,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     slug: "port-royal",
     name: "Port Royal",
     focus: "coastal",
-    title: "Trusted Home Services in Port Royal, Naples FL | Naples List",
+    title: "Home Services in Port Royal, Naples FL | Naples List",
     description:
       "Port Royal waterfront estate services in Naples, FL. Bayfront salt-air corrosion, hurricane shutters, impact glass, marine-grade finishes, and humidity control.",
     intro:

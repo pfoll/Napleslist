@@ -85,7 +85,7 @@ describe("naples neighborhood hubs", () => {
       assert.equal(neighborhood?.name, name);
       assert.equal(
         neighborhoodPageTitle(name),
-        `Trusted Home Services in ${name}, Naples FL | Naples List`,
+        `Home Services in ${name}, Naples FL | Naples List`,
       );
       assert.equal(neighborhood?.title, neighborhoodPageTitle(name));
       titles.add(neighborhood!.title);
