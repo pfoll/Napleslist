@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { newsletterIssues } from "@/data/newsletter-meta";
+import { newsletterIssues } from "@/data/newsletter";
 import { listSubscribers } from "@/lib/store";
 
 export default async function AdminNewsletterPage() {
@@ -40,11 +40,11 @@ export default async function AdminNewsletterPage() {
         </ul>
       </section>
       <section className="studio-panel p-5">
-        <h2 className="font-serif text-2xl">Recovered issues</h2>
+        <h2 className="font-serif text-2xl">Published web issues</h2>
         <div className="mt-4 grid gap-3">
           {newsletterIssues.map((issue) => (
             <Link key={issue.slug} href={`/newsletter/${issue.slug}`} className="rounded-lg border border-[#2a353a] px-4 py-3 no-underline">
-              Issue #{issue.number} · {issue.dateLabel}
+              Issue #{issue.number} · {issue.title} · {issue.dateLabel}
             </Link>
           ))}
         </div>

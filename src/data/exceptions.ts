@@ -410,11 +410,11 @@ export const seedExceptions: ExceptionItem[] = [
     entityId: "issue-next",
     entityLabel: "Upcoming Wednesday issue",
     title: "Wednesday issue draft and spotlight slot need sign-off",
-    why: "The recovered archive ends at Issue 8 on July 15, 2026. The next Wednesday issue still needs an editor sign-off before any sponsor or vendor spotlight is promised.",
+    why: "Issue #1 is live on the web archive for December 30, 2026. The next Wednesday issue still needs an editor sign-off before any sponsor or vendor spotlight is promised.",
     confidence: 0.93,
     evidence: [
       { label: "Newsletter archive", href: "/newsletter" },
-      { label: "Issue 8", href: "/newsletter/8" },
+      { label: "Issue 1", href: "/newsletter/1" },
     ],
     impact: "Editorial trust · sponsor delivery",
     revenueImpact: 750,

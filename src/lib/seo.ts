@@ -1,9 +1,9 @@
-import { newsletterIssues } from "@/data/newsletter-meta";
+import { newsletterIssueUrl, newsletterIssues } from "@/data/newsletter";
 import {
   activeServiceCategories,
   categoryToSlug,
 } from "@/lib/category-slug";
-import type { Vendor } from "@/lib/types";
+import type { NewsletterIssue, Vendor } from "@/lib/types";
 
 export const SITE_URL = "https://napleslist.com";
 
@@ -139,6 +139,30 @@ export function categoryItemListJsonLd(category: string, vendors: Vendor[]) {
       url: absoluteUrl(`/services/${vendor.slug}`),
       name: vendor.displayName,
     })),
+  };
+}
+
+export function newsletterArticleJsonLd(issue: NewsletterIssue) {
+  const url = newsletterIssueUrl(issue.slug);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: issue.title,
+    description: issue.description,
+    datePublished: issue.isoDate,
+    dateModified: issue.isoDate,
+    mainEntityOfPage: url,
+    url,
+    author: {
+      "@type": "Organization",
+      name: "Naples List",
+      url: SITE_URL,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Naples List",
+      url: SITE_URL,
+    },
   };
 }
 

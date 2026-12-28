@@ -51,6 +51,9 @@ describe("home services focus", () => {
       ["layout", "../app/layout.tsx"],
       ["homepage", "../app/page.tsx"],
       ["newsletter", "../app/newsletter/page.tsx"],
+      ["newsletter-issue", "../app/newsletter/[issue]/page.tsx"],
+      ["newsletter-data", "../data/newsletter.ts"],
+      ["newsletter-article", "../components/site/NewsletterIssueArticle.tsx"],
       ["services", "../app/services/page.tsx"],
       ["search", "./search.ts"],
     ] as const;
