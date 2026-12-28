@@ -21,13 +21,36 @@ export function NewsletterIssueArticle({ issue }: { issue: NewsletterIssue }) {
 
       <section className="newsletter-section">
         <p className="eyebrow">The Opening Hook</p>
-        <h2 className="newsletter-section-title">The week the town fills back in</h2>
+        <h2 className="newsletter-section-title">{issue.openingTitle}</h2>
         {issue.opening.map((paragraph) => (
           <p key={paragraph} className="newsletter-copy">
             {paragraph}
           </p>
         ))}
       </section>
+
+      {issue.story ? (
+        <section className="newsletter-callout newsletter-callout-check">
+          <p className="eyebrow">{issue.story.kicker}</p>
+          <h2 className="newsletter-section-title">{issue.story.title}</h2>
+          <p className="newsletter-copy">{issue.story.intro}</p>
+          <ol className="newsletter-check-list">
+            {issue.story.items.map((item, index) => (
+              <li key={item.title} className="newsletter-check-item">
+                <p className="newsletter-check-index">0{index + 1}</p>
+                <div>
+                  <h3 className="newsletter-check-title">{item.title}</h3>
+                  {item.body.map((paragraph) => (
+                    <p key={paragraph} className="newsletter-copy">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
       <section className="newsletter-callout newsletter-callout-check">
         <p className="eyebrow">{issue.homeownerCheck.kicker}</p>

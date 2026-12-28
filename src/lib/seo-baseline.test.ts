@@ -15,7 +15,6 @@ import {
   HOME_PAGE_DESCRIPTION,
   HOME_PAGE_TITLE,
   HOME_PAGE_URL,
-  NEWSLETTER_ISSUE_DESCRIPTION,
   buildSitemapEntries,
   catalogLastUpdated,
   categoryPageDescription,
@@ -81,17 +80,20 @@ function collectIndexableMeta() {
         "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
     },
     {
-      url: "https://napleslist.com/newsletter/1",
-      title: "Snowbird Season Starts Now | Naples List Newsletter",
-      description: NEWSLETTER_ISSUE_DESCRIPTION,
-    },
-    {
       url: "https://napleslist.com/guides",
       title: "Naples Homeowner Guides | Naples List",
       description:
         "Local Naples and Collier County homeowner guides: cost ranges, hurricane-season prep, snowbird house closing, and hiring checks.",
     },
   ];
+
+  for (const issue of newsletterIssues) {
+    pages.push({
+      url: `https://napleslist.com/newsletter/${issue.slug}`,
+      title: issue.seoTitle,
+      description: issue.description,
+    });
+  }
 
   for (const guide of listHomeownerGuides()) {
     pages.push({
@@ -255,10 +257,17 @@ describe("SEO baseline invariants", () => {
   });
 
   it("keeps newsletter dates on the public publish day", () => {
-    const issue = newsletterIssues[0]!;
-    assert.equal(issue.isoDate, "2026-12-28");
-    assert.equal(issue.isoDate <= "2026-12-28", true);
-    assert.equal(issue.weekdayDateLabel.includes("December 28, 2026"), true);
+    assert.equal(newsletterIssues.length, 2);
+    for (const issue of newsletterIssues) {
+      assert.equal(issue.isoDate, "2026-12-28");
+      assert.equal(issue.isoDate <= "2026-12-28", true);
+      assert.equal(issue.weekdayDateLabel.includes("December 28, 2026"), true);
+      assert.equal(issue.seoTitle.includes("—"), false);
+      assert.equal(issue.description.includes("—"), false);
+      assert.equal(metaCharCount(issue.seoTitle) <= 60, true, issue.seoTitle);
+      assert.equal(metaCharCount(issue.description) <= 155, true, issue.description);
+      assert.equal(metaCharCount(issue.description) >= 70, true, issue.description);
+    }
   });
 
   it("enforces unique titles <= 60 and descriptions between 70 and 160", () => {
@@ -317,6 +326,7 @@ describe("SEO baseline invariants", () => {
       assert.equal(file.includes(`(${HOME_PAGE_URL})`), true);
       assert.equal(file.includes("(https://napleslist.com/services)"), true);
       assert.equal(file.includes("(https://napleslist.com/newsletter/1)"), true);
+      assert.equal(file.includes("(https://napleslist.com/newsletter/2)"), true);
       assert.match(file, /^Last updated: \d{4}-\d{2}-\d{2}$/m);
       assert.equal(file.includes("—"), false);
       assert.equal(file.includes(`Canonical site: ${HOME_PAGE_URL}`), true);
