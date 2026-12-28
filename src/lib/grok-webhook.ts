@@ -53,6 +53,18 @@ export async function sendGrokWebhook(
           subject: payload.subject ?? null,
           body: payload.body ?? null,
           timestamp: payload.timestamp ?? new Date().toISOString(),
+          kind: payload.kind ?? null,
+          applicationId: payload.applicationId ?? null,
+          name: payload.name ?? null,
+          email: payload.email ?? null,
+          phone: payload.phone ?? null,
+          message: payload.message ?? null,
+          serviceCategory: payload.serviceCategory ?? null,
+          vendorSlug: payload.vendorSlug ?? null,
+          vendorPhone: payload.vendorPhone ?? null,
+          vendorEmail: payload.vendorEmail ?? null,
+          source: payload.source ?? null,
+          totalSubscribers: payload.totalSubscribers ?? null,
         };
 
   const rawBody = JSON.stringify(body);

@@ -1,0 +1,119 @@
+import { sendGrokWebhook, type GrokDispatchResult } from "@/lib/grok-webhook";
+import {
+  addApplication,
+  addSubscriber,
+  getVendorBySlug,
+  listSubscribers,
+} from "@/lib/store";
+import type { Application, ApplicationKind, GrokEventType, Subscriber } from "@/lib/types";
+
+const KIND_EVENT: Record<ApplicationKind, GrokEventType> = {
+  "quote-request": "quote_request",
+  "vendor-application": "vendor_application",
+  "claim-listing": "claim_listing",
+};
+
+export async function dispatchLeadWebhook(
+  payload: Parameters<typeof sendGrokWebhook>[0],
+): Promise<GrokDispatchResult> {
+  try {
+    const result = await sendGrokWebhook(payload);
+    if (!result.ok) {
+      console.error("[napleslist] Grok webhook dispatch failed", {
+        eventType: payload.eventType,
+        reason: result.reason,
+        status: result.status,
+      });
+    }
+    return result;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Webhook request failed";
+    console.error("[napleslist] Grok webhook dispatch threw", {
+      eventType: payload.eventType,
+      reason,
+    });
+    return { ok: false, status: null, reason };
+  }
+}
+
+export async function submitApplication(
+  input: Omit<Application, "id" | "createdAt">,
+): Promise<{ application: Application; webhook: GrokDispatchResult }> {
+  const vendor = input.vendorSlug ? await getVendorBySlug(input.vendorSlug) : undefined;
+  const application = await addApplication({
+    id: `app-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    ...input,
+    category: input.category ?? vendor?.category,
+  });
+
+  const webhook = await dispatchLeadWebhook({
+    eventType: KIND_EVENT[application.kind],
+    kind: application.kind,
+    applicationId: application.id,
+    name: application.name,
+    email: application.email,
+    phone: application.phone ?? null,
+    message: application.message,
+    serviceCategory: application.category ?? vendor?.category ?? null,
+    category: application.category ?? vendor?.category ?? null,
+    vendorId: vendor?.id ?? null,
+    vendorName: vendor?.displayName ?? application.businessName ?? null,
+    vendorSlug: vendor?.slug ?? application.vendorSlug ?? null,
+    vendorPhone: vendor?.phone ?? null,
+    vendorEmail: vendor?.email ?? null,
+    actionTaken: application.kind,
+    note: application.message,
+  });
+
+  return { application, webhook };
+}
+
+export async function submitNewsletterSignup(input: {
+  email: string;
+  name?: string;
+  source?: string;
+}): Promise<{
+  subscriber: Subscriber;
+  created: boolean;
+  totalSubscribers: number;
+  webhook: GrokDispatchResult | null;
+}> {
+  const email = input.email.toLowerCase();
+  const before = await listSubscribers();
+  const existing = before.find((item) => item.email === email);
+  const subscriber = await addSubscriber({
+    id: `sub-${Date.now()}`,
+    email,
+    name: input.name,
+    source: input.source,
+    createdAt: new Date().toISOString(),
+  });
+  const subscribers = await listSubscribers();
+  const created = !existing;
+
+  if (!created) {
+    return {
+      subscriber,
+      created: false,
+      totalSubscribers: subscribers.length,
+      webhook: null,
+    };
+  }
+
+  const webhook = await dispatchLeadWebhook({
+    eventType: "newsletter_signup",
+    email: subscriber.email,
+    name: subscriber.name ?? input.name ?? null,
+    source: subscriber.source ?? input.source ?? "website",
+    totalSubscribers: subscribers.length,
+    actionTaken: "newsletter_signup",
+  });
+
+  return {
+    subscriber,
+    created: true,
+    totalSubscribers: subscribers.length,
+    webhook,
+  };
+}

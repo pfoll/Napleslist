@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { addApplication } from "@/lib/store";
+import { submitApplication } from "@/lib/leads";
 
 const schema = z.object({
   kind: z.enum(["vendor-application", "quote-request", "claim-listing"]),
@@ -19,10 +19,14 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
-  const application = await addApplication({
-    id: `app-${Date.now()}`,
-    createdAt: new Date().toISOString(),
-    ...parsed.data,
+  const { application, webhook } = await submitApplication(parsed.data);
+  return NextResponse.json({
+    ok: true,
+    application,
+    webhook: {
+      ok: webhook.ok,
+      status: webhook.status,
+      reason: webhook.reason,
+    },
   });
-  return NextResponse.json({ ok: true, application });
 }

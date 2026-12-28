@@ -23,8 +23,11 @@ import type {
   Subscriber,
   TriageDecision,
   Vendor,
+  VendorEventCounters,
+  VendorEventType,
   VendorMetrics,
 } from "@/lib/types";
+import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
 
 const BLOB_PATH = "ops/napleslist-state.json";
 const POSITIVE_OUTCOMES = new Set(["interested", "booked_followup", "closed_won"]);
@@ -43,6 +46,7 @@ type StoreShape = {
   stripeSubscriptions: StripeSubscriptionRecord[];
   processedStripeEvents: string[];
   quoteRequests: Record<string, number>;
+  vendorEvents: Record<string, VendorEventCounters>;
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -84,6 +88,7 @@ function createStore(): StoreShape {
     stripeSubscriptions: [],
     processedStripeEvents: [],
     quoteRequests: {},
+    vendorEvents: {},
   };
   ensureFoundingPitchExceptions(seeded);
   clearInactiveQueueAgentWork(seeded.exceptions, seeded.decisions);
@@ -243,6 +248,8 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       : [],
     quoteRequests:
       raw.quoteRequests && typeof raw.quoteRequests === "object" ? raw.quoteRequests : {},
+    vendorEvents:
+      raw.vendorEvents && typeof raw.vendorEvents === "object" ? raw.vendorEvents : {},
   };
   ensureFoundingPitchExceptions(hydrated);
   clearInactiveQueueAgentWork(hydrated.exceptions, hydrated.decisions);
@@ -308,6 +315,9 @@ function memoryStore(): StoreShape {
   }
   if (!globalStore.__naplesListStore.quoteRequests) {
     globalStore.__naplesListStore.quoteRequests = {};
+  }
+  if (!globalStore.__naplesListStore.vendorEvents) {
+    globalStore.__naplesListStore.vendorEvents = {};
   }
   globalStore.__naplesListStore.vendors = dedupeVendorsBySlug(
     globalStore.__naplesListStore.vendors,
@@ -453,6 +463,9 @@ export async function addApplication(application: Application): Promise<Applicat
     for (const key of new Set(keys)) {
       state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
     }
+    if (vendor) {
+      recordVendorEventOnState(state, vendor.id, "quote_requests");
+    }
   }
   await persist(state);
   return application;
@@ -504,6 +517,63 @@ export async function listRules(): Promise<StandingRule[]> {
 
 export async function listMetrics(): Promise<VendorMetrics[]> {
   return (await ready()).metrics;
+}
+
+function recordVendorEventOnState(
+  state: StoreShape,
+  vendorId: string,
+  eventType: VendorEventType,
+): VendorEventCounters {
+  const next = applyVendorEvent(state.vendorEvents[vendorId], vendorId, eventType);
+  state.vendorEvents[vendorId] = next;
+  const metricIndex = state.metrics.findIndex((item) => item.vendorId === vendorId);
+  const existing = metricIndex >= 0 ? state.metrics[metricIndex] : undefined;
+  const synced: VendorMetrics = {
+    vendorId,
+    profileViews: next.profile_views,
+    callClicks: next.call_clicks,
+    quoteClicks: next.quote_requests,
+    newsletterImpressions: existing?.newsletterImpressions ?? 0,
+    nextSpotlightDate:
+      existing?.nextSpotlightDate ?? "After first paid Preferred month",
+  };
+  if (metricIndex >= 0) {
+    state.metrics[metricIndex] = synced;
+  } else {
+    state.metrics.push(synced);
+  }
+  return next;
+}
+
+export async function incrementVendorEvent(input: {
+  vendorId?: string;
+  vendorSlug?: string;
+  eventType: VendorEventType;
+}): Promise<VendorEventCounters | undefined> {
+  const state = await ready();
+  const vendor = input.vendorId
+    ? state.vendors.find((item) => item.id === input.vendorId)
+    : input.vendorSlug
+      ? state.vendors.find((item) => item.slug === input.vendorSlug)
+      : undefined;
+  if (!vendor) return undefined;
+  const counters = recordVendorEventOnState(state, vendor.id, input.eventType);
+  await persist(state);
+  return counters;
+}
+
+export async function listVendorEvents(): Promise<VendorEventCounters[]> {
+  const state = await ready();
+  return state.vendors.map(
+    (vendor) => state.vendorEvents[vendor.id] ?? emptyVendorEventCounters(vendor.id),
+  );
+}
+
+export async function getVendorEvents(
+  vendorId: string,
+): Promise<VendorEventCounters> {
+  const state = await ready();
+  return state.vendorEvents[vendorId] ?? emptyVendorEventCounters(vendorId);
 }
 
 export async function getWeights(): Promise<ScoringWeights> {

@@ -1,0 +1,134 @@
+import { newsletterIssues } from "@/data/newsletter-meta";
+import {
+  activeServiceCategories,
+  categoryToSlug,
+} from "@/lib/category-slug";
+import type { Vendor } from "@/lib/types";
+
+export const SITE_URL = "https://napleslist.com";
+
+export type SitemapEntry = {
+  url: string;
+  lastModified?: Date;
+  changeFrequency?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
+  priority?: number;
+};
+
+export function absoluteUrl(path: string): string {
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function vendorProfileTitle(vendor: Vendor): string {
+  return `${vendor.displayName} - ${vendor.category} in Naples, FL | Naples List`;
+}
+
+export function vendorProfileDescription(vendor: Vendor): string {
+  const area = vendor.serviceArea?.trim() || "Naples, FL";
+  return `${vendor.displayName} is listed for ${vendor.category} in Naples, FL. ${vendor.blurb} Service area: ${area}.`;
+}
+
+export function categoryPageTitle(category: string): string {
+  return `Best ${category} in Naples, FL | Naples List`;
+}
+
+export function categoryPageDescription(category: string): string {
+  return `Find trusted ${category} vendors in Naples, FL. Naples List keeps a short local directory with Category Anchors, Preferred Vendors, and public listings.`;
+}
+
+export function categoryPageIntro(category: string): string {
+  return `Naples homeowners looking for ${category} can start here. Category Anchors sit first, then Preferred Vendors, then the rest of the public list. No lead auctions.`;
+}
+
+export function buildSitemapEntries(vendors: Vendor[]): SitemapEntry[] {
+  const now = new Date();
+  const staticPages: SitemapEntry[] = [
+    { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
+    { url: absoluteUrl("/services"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/for-vendors"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteUrl("/newsletter"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+  ];
+
+  const issuePages = newsletterIssues.map((issue) => ({
+    url: absoluteUrl(`/newsletter/${issue.slug}`),
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+
+  const categoryPages = activeServiceCategories(vendors).map((category) => ({
+    url: absoluteUrl(`/services/category/${categoryToSlug(category)}`),
+    lastModified: now,
+    changeFrequency: "daily" as const,
+    priority: 0.8,
+  }));
+
+  const vendorPages = vendors
+    .filter((vendor) => vendor.slug.trim())
+    .map((vendor) => ({
+      url: absoluteUrl(`/services/${vendor.slug}`),
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    }));
+
+  return [...staticPages, ...issuePages, ...categoryPages, ...vendorPages];
+}
+
+export function robotsConfig() {
+  return {
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: ["/admin", "/api/"],
+    },
+    sitemap: `${SITE_URL}/sitemap.xml`,
+  };
+}
+
+export function localBusinessJsonLd(vendor: Vendor) {
+  const data: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: vendor.displayName,
+    url: absoluteUrl(`/services/${vendor.slug}`),
+    areaServed: "Naples, FL",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Naples",
+      addressRegion: "FL",
+      addressCountry: "US",
+      ...(vendor.address ? { streetAddress: vendor.address } : {}),
+    },
+    description: vendor.blurb,
+  };
+  if (vendor.phone) data.telephone = vendor.phone;
+  if (
+    typeof vendor.rating === "number" &&
+    typeof vendor.reviewCount === "number" &&
+    vendor.reviewCount > 0
+  ) {
+    data.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: vendor.rating,
+      reviewCount: vendor.reviewCount,
+    };
+  }
+  return data;
+}
+
+export function categoryItemListJsonLd(category: string, vendors: Vendor[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `${category} in Naples, FL`,
+    itemListOrder: "https://schema.org/ItemListOrderAscending",
+    numberOfItems: vendors.length,
+    itemListElement: vendors.map((vendor, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(`/services/${vendor.slug}`),
+      name: vendor.displayName,
+    })),
+  };
+}
