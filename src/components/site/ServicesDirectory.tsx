@@ -85,7 +85,7 @@ export function ServicesDirectory({
               key={item}
               type="button"
               onClick={() => setCategory(item)}
-              className={`rounded-full px-4 py-2 text-sm font-medium ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
             >
               {item}
             </button>
@@ -93,7 +93,7 @@ export function ServicesDirectory({
             <Link
               key={item}
               href={`/services/category/${categoryToSlug(item)}`}
-              className={`rounded-full px-4 py-2 text-sm font-medium no-underline ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium no-underline ${category === item ? "bg-[var(--teal)] text-white" : "border border-[var(--border)] bg-[var(--ivory)]"}`}
             >
               {item}
             </Link>

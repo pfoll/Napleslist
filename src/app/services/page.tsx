@@ -35,7 +35,7 @@ export default async function ServicesPage({
               <Link
                 key={category}
                 href={`/services/category/${categoryToSlug(category)}`}
-                className="rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
               >
                 {category}
               </Link>
