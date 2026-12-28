@@ -82,6 +82,72 @@ function startHereLines(): string[] {
   ];
 }
 
+type LlmsQuickAnswer = {
+  heading: string;
+  answer: string;
+  slug: string;
+};
+
+function llmsQuickAnswers(): LlmsQuickAnswer[] {
+  const bySlug = new Map(listHomeownerGuides().map((guide) => [guide.slug, guide]));
+  const entries: Array<{ heading: string; slug: string; fallback: string }> = [
+    {
+      heading: "How much does home watch cost in Naples?",
+      slug: "home-watch-cost",
+      fallback:
+        "Naples and Collier County home watch typically costs about $30 to $75 per visit, with some plans reaching about $130 for larger homes. Weekly service often runs about $120 to $360 per month. Florida has no state home watch license, so verify NHWA accreditation, bonding, and insurance.",
+    },
+    {
+      heading: "How much does air duct cleaning cost in Naples?",
+      slug: "air-duct-dryer-vent-cleaning-cost",
+      fallback:
+        "A typical single-system Naples home often lands around $300 to $600 for duct cleaning, with dryer vent cleaning commonly $100 to $200. Ask for a written vent count, proof of insurance, and an inspection that opens the dryer vent termination.",
+    },
+    {
+      heading: "How much does a plumber cost in Naples?",
+      slug: "plumber-cost-naples-florida",
+      fallback:
+        "A plumbing service call often runs about $95 to $195, and drain clearing commonly lands around $150 to $450. Check the Florida plumbing license (CFC prefix) on myfloridalicense.com.",
+    },
+    {
+      heading: "Can I get a rebate for impact windows in Florida?",
+      slug: "impact-window-rebates-naples-florida",
+      fallback:
+        "Some Naples homeowners can get help paying for impact windows. The My Safe Florida Home grant pays $2 for every $1 the homeowner pays, up to $10,000, for eligible low or moderate income households. Florida also refunds up to $500 of sales tax on impact windows and doors bought from July 1, 2026 through June 30, 2029.",
+    },
+    {
+      heading: "What is the $5000 AC rule?",
+      slug: "5000-ac-rule-naples-florida",
+      fallback:
+        "The $5,000 AC rule multiplies your system's age in years by the repair estimate. If the result is over $5,000, lean toward replacement; under $5,000, lean toward repair. It is a contractor rule of thumb, not a law. In Naples, common AC repairs typically run about $150 to $650 and central replacement about $7,500 to $16,000 or more.",
+    },
+  ];
+
+  return entries.map((entry) => {
+    const guide = bySlug.get(entry.slug);
+    const answer =
+      guide?.quickAnswer?.trim() ||
+      guide?.faqs[0]?.answer?.trim() ||
+      entry.fallback;
+    return {
+      heading: entry.heading,
+      answer: cleanCopy(answer),
+      slug: entry.slug,
+    };
+  });
+}
+
+function quickAnswersLines(): string[] {
+  const lines = ["## Quick answers", ""];
+  for (const entry of llmsQuickAnswers()) {
+    lines.push(`### ${entry.heading}`);
+    lines.push(entry.answer);
+    lines.push(`Source: ${absoluteUrl(`/guides/${entry.slug}`)}`);
+    lines.push("");
+  }
+  return lines;
+}
+
 export function buildLlmsTxt(
   vendors: Array<Pick<PublicVendor, "category" | "updatedAt">>,
 ): string {
@@ -98,6 +164,7 @@ export function buildLlmsTxt(
     `Last updated: ${lastUpdated}`,
     "",
     ...startHereLines(),
+    ...quickAnswersLines(),
     "## What Naples List Is & Vetting Standard",
     "",
     "Naples List is a 100% home services directory with a local Collier County focus. Homeowners request direct quotes and calls with listed pros. Naples List does not resell pay-per-click leads. Public contact: " +
@@ -164,6 +231,7 @@ function vendorCategoryLabel(vendor: PublicVendor, categories: string[]): string
 export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
   const categories = publicLlmsCategories(vendors);
   const lastUpdated = catalogLastUpdated(vendors);
+  const guides = listHomeownerGuides();
 
   const lines = [
     `# ${LLMS_PAGE_TITLE} Full Directory`,
@@ -179,7 +247,21 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     `Short index: ${absoluteUrl("/llms.txt")}`,
     "",
     ...startHereLines(),
+    "## Homeowner guides",
+    "",
   ];
+
+  for (const guide of guides) {
+    lines.push(`### ${cleanCopy(guide.title)}`);
+    lines.push("");
+    lines.push(`- Canonical URL: ${absoluteUrl(`/guides/${guide.slug}`)}`);
+    if (guide.quickAnswer?.trim()) {
+      lines.push(`- Quick answer: ${cleanCopy(guide.quickAnswer)}`);
+    }
+    lines.push(`- Published: ${guide.datePublished}`);
+    lines.push(`- Updated: ${guide.dateModified}`);
+    lines.push("");
+  }
 
   for (const category of categories) {
     const slug = categoryToSlug(category);

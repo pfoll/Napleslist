@@ -120,6 +120,13 @@ describe("vendor and category structured data", () => {
       ratingValue: 4.9,
       reviewCount: 128,
     });
+    if (vendor.license) {
+      assert.equal((jsonLd.identifier as { value?: string })?.value, vendor.license);
+      assert.equal(
+        (jsonLd.hasCredential as { identifier?: string })?.identifier,
+        vendor.license,
+      );
+    }
   });
 
   it("omits sameAs when a vendor has no verified website URL", () => {
@@ -128,6 +135,8 @@ describe("vendor and category structured data", () => {
     assert.equal(vendor.website, null);
     assert.equal("sameAs" in jsonLd, false);
     assert.deepEqual(jsonLd.areaServed, ["Naples, FL", "Collier County, FL"]);
+    assert.equal("identifier" in jsonLd, false);
+    assert.equal("hasCredential" in jsonLd, false);
   });
 
   it("builds /services CollectionPage and ItemList JSON-LD for active categories", () => {

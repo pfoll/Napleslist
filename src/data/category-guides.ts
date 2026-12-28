@@ -47,7 +47,7 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
     ranges: [
       { label: "Whole-home air duct cleaning, one system", range: "$300 to $600" },
       { label: "Standalone dryer vent cleaning", range: "$100 to $200" },
-      { label: "Duct and dryer vent package", range: "$150 to $450" },
+      { label: "Duct and dryer vent package", range: "$350 to $750" },
       { label: "Second system or larger estate home", range: "$600 to $1,000+" },
     ],
     priceDisclaimer: PRICE_DISCLAIMER,

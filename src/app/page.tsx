@@ -30,8 +30,20 @@ const pills = [
   { href: "/services/category/painting", label: "Painting" },
   { href: "/services/category/hurricane-shutters", label: "Shutters" },
   { href: "/services/category/lawn-landscaping", label: "Lawn" },
+  { href: "/services/category/home-watch", label: "Home Watch" },
   { href: "/guides", label: "Guides" },
   { href: "/newsletter", label: "Newsletter" },
+];
+
+const discoveryLinks = [
+  { href: "/services/category/home-watch", label: "Home Watch pros" },
+  { href: "/guides/home-watch-cost", label: "Home Watch cost" },
+  {
+    href: "/guides/impact-window-rebates-naples-florida",
+    label: "Impact window rebates",
+  },
+  { href: "/guides/5000-ac-rule-naples-florida", label: "$5,000 AC rule" },
+  { href: "/guides/plumber-cost-naples-florida", label: "Plumber cost" },
 ];
 
 export default async function HomePage() {
@@ -95,6 +107,29 @@ export default async function HomePage() {
                 className="rounded-full border border-white/25 bg-white/12 px-4 py-2 text-sm font-medium text-[#fbf9f5] no-underline backdrop-blur-md"
               >
                 {pill.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band-linen border-b border-[var(--border)] py-14">
+        <div className="container-nl">
+          <p className="eyebrow">Start with these Naples checks</p>
+          <h2 className="mt-3 max-w-3xl font-serif text-3xl md:text-4xl">
+            Local cost guides and Home Watch, one click from home.
+          </h2>
+          <p className="mt-3 max-w-2xl text-[var(--muted)]">
+            Direct links for seasonal owners pricing Home Watch, impact-window rebates, the $5,000 AC rule, and Naples plumber rates.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {discoveryLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+              >
+                {link.label}
               </Link>
             ))}
           </div>
