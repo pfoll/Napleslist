@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCard";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { estimateReadMinutes, newsletterIssues } from "@/data/newsletter";
 import { newsletterArchiveJsonLd } from "@/lib/seo";
@@ -58,6 +59,11 @@ export default function NewsletterArchivePage() {
               </article>
             ))}
         </div>
+
+        <p className="mt-10 text-[var(--muted)]">
+          Corrections, reader tips, or a local pro we should know about? Email{" "}
+          <PublicEmailLink className="text-[var(--teal)] underline" />.
+        </p>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
           <NewsletterSubscribeCard

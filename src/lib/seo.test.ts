@@ -125,6 +125,11 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     assert.equal(organization["@type"], "Organization");
     assert.equal(organization.name, "Naples List");
     assert.equal(organization.url, "https://napleslist.com");
+    assert.equal(organization.email, "hello@napleslist.com");
+    assert.equal(organization.contactPoint["@type"], "ContactPoint");
+    assert.equal(organization.contactPoint.email, "hello@napleslist.com");
+    assert.equal(organization.contactPoint.contactType, "customer service");
+    assert.equal(organization.contactPoint.areaServed, "US");
     assert.ok(organization.description);
     assert.deepEqual(organization.areaServed, ["Naples, FL", "Collier County, FL"]);
     assert.equal(

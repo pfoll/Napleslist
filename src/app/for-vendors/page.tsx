@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
@@ -101,6 +102,10 @@ export default async function ForVendorsPage({
           </h1>
           <p className="mt-5 max-w-3xl text-lg text-[var(--muted)]">
             Verified Collier County Google Ads cost per click is $79.04 for mold remediation, $68.42 for water damage restoration, $54.52 for exterior painting, and $49.37 for HVAC. A $99/mo Founding Preferred membership is less than 2 of those clicks in mold, water damage, or exterior painting, and right around 2 clicks in HVAC. Category visibility stays capped. Homeowners call or request a quote straight from the contractor profile.
+          </p>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            Questions about a seat, a claim, or a listing? Email{" "}
+            <PublicEmailLink className="text-[var(--teal)] underline" />.
           </p>
         </div>
       </section>

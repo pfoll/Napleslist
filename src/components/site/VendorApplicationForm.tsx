@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 
 export function VendorApplicationForm({ claimSlug }: { claimSlug?: string }) {
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
@@ -28,6 +29,10 @@ export function VendorApplicationForm({ claimSlug }: { claimSlug?: string }) {
   return (
     <form onSubmit={onSubmit} className="card space-y-3 p-6">
       <h2 className="font-serif text-3xl">Apply or inquire</h2>
+      <p className="text-[var(--muted)]">
+        Questions before you apply or claim a listing? Email{" "}
+        <PublicEmailLink className="text-[var(--teal)] underline" />.
+      </p>
       <input name="name" required placeholder="Your name" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
       <input name="businessName" required placeholder="Business name" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
       <input name="email" type="email" required placeholder="Email" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />

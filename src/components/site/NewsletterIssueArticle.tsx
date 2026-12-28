@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCard";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { estimateReadMinutes } from "@/data/newsletter";
 import type { NewsletterIssue } from "@/lib/types";
 
@@ -98,6 +99,10 @@ export function NewsletterIssueArticle({ issue }: { issue: NewsletterIssue }) {
       </section>
 
       <NewsletterSubscribeCard id="issue-email" />
+      <p className="newsletter-copy mt-8">
+        Corrections and reader tips:{" "}
+        <PublicEmailLink className="newsletter-inline-link" />.
+      </p>
     </article>
   );
 }

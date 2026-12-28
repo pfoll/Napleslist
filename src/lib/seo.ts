@@ -7,6 +7,7 @@ import {
   categoryToSlug,
 } from "@/lib/category-slug";
 import { listHomeownerGuides } from "@/lib/guides";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
 import type { NewsletterIssue, Vendor } from "@/lib/types";
 
 export const SITE_URL = "https://napleslist.com";
@@ -214,9 +215,16 @@ export function organizationJsonLd() {
     "@type": "Organization",
     name: "Naples List",
     url: SITE_URL,
+    email: PUBLIC_CONTACT_EMAIL,
     description: HOME_PAGE_DESCRIPTION,
     logo: absoluteUrl(SITE_LOGO_PATH),
     areaServed: ["Naples, FL", "Collier County, FL"],
+    contactPoint: {
+      "@type": "ContactPoint",
+      email: PUBLIC_CONTACT_EMAIL,
+      contactType: "customer service",
+      areaServed: "US",
+    },
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { getNeighborhood } from "@/data/neighborhoods";
 import { seedServiceCategories, slugToCategory } from "@/lib/category-slug";
@@ -215,6 +216,10 @@ export default async function HomeownerGuidePage({
               Home services
             </Link>
           </div>
+          <p className="mt-6 text-[var(--muted)]">
+            Questions about this guide? Email{" "}
+            <PublicEmailLink className="text-[var(--teal)] underline" />.
+          </p>
         </section>
       </section>
     </PublicShell>
