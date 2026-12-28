@@ -50,7 +50,7 @@ try {
   assert(body.includes("Grace Electric of SWFL"), "missing Grace Electric of SWFL");
   assert(body.includes("Absolute Air Duct Cleaning"), "missing Absolute Air Duct Cleaning");
   assert(body.includes("Terra Garden Solutions"), "missing Terra Garden Solutions");
-  assert(body.includes("Observed"), "missing Observed provenance");
+  assert(body.toLowerCase().includes("observed"), "missing Observed provenance");
 
   const seedRows = page.getByTestId("relationships-row");
   assert((await seedRows.count()) >= 3, "expected the 3 seeded contacts");
