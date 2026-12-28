@@ -280,6 +280,7 @@ export type ExceptionItem = {
   agentDispatchedAt?: string;
   agentSummary?: string;
   deliverable?: AgentDeliverable;
+  snoozedUntil?: string | null;
 };
 
 export type ScoringWeights = {

@@ -3,6 +3,8 @@ import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
+import { applyDetailingOutreachPark } from "@/lib/outreach-park";
+import { todayIso } from "@/lib/studio-dates";
 import {
   normalizeCategory,
   normalizeVendorRecord,
@@ -98,6 +100,7 @@ function createStore(): StoreShape {
     vendorEvents: {},
   };
   ensureFoundingPitchExceptions(seeded);
+  applyDetailingOutreachPark(seeded, todayIso());
   clearInactiveQueueAgentWork(seeded.exceptions, seeded.decisions);
   return seeded;
 }
@@ -155,6 +158,7 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     reasonCode: exception.reasonCode || "DATA_POSSIBLE_DUPE",
     scoring: { ...DEFAULT_SCORING, ...(exception.scoring ?? {}) },
     agentStatus: exception.agentStatus ?? "idle",
+    snoozedUntil: exception.snoozedUntil ?? null,
   };
 }
 
@@ -172,7 +176,8 @@ function foundingPitchExceptionsNeedPersist(
       prior.status !== item.status ||
       prior.entityId !== item.entityId ||
       prior.entityLabel !== item.entityLabel ||
-      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle")
+      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle") ||
+      (prior.snoozedUntil ?? null) !== (item.snoozedUntil ?? null)
     );
   });
 }
@@ -281,6 +286,7 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       raw.vendorEvents && typeof raw.vendorEvents === "object" ? raw.vendorEvents : {},
   };
   ensureFoundingPitchExceptions(hydrated);
+  applyDetailingOutreachPark(hydrated, todayIso());
   clearInactiveQueueAgentWork(hydrated.exceptions, hydrated.decisions);
   return hydrated;
 }
@@ -354,6 +360,7 @@ function memoryStore(): StoreShape {
     globalStore.__naplesListStore.vendors,
   );
   ensureFoundingPitchExceptions(globalStore.__naplesListStore);
+  applyDetailingOutreachPark(globalStore.__naplesListStore, todayIso());
   clearInactiveQueueAgentWork(
     globalStore.__naplesListStore.exceptions,
     globalStore.__naplesListStore.decisions,
@@ -389,11 +396,12 @@ async function ready(): Promise<StoreShape> {
         return globalStore.__naplesListHydrate;
       })();
   const foundingPitchChanged = ensureFoundingPitchExceptions(state);
+  const parkChanged = applyDetailingOutreachPark(state, todayIso());
   const inactiveQueueChanged = clearInactiveQueueAgentWork(
     state.exceptions,
     state.decisions,
   );
-  if (foundingPitchChanged || inactiveQueueChanged) {
+  if (foundingPitchChanged || parkChanged || inactiveQueueChanged) {
     await persist(state);
   }
   return state;
@@ -461,11 +469,12 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
 export async function ensureFoundingPitchQueue(): Promise<void> {
   const state = await ready();
   const foundingPitchChanged = ensureFoundingPitchExceptions(state);
+  const parkChanged = applyDetailingOutreachPark(state, todayIso());
   const inactiveQueueChanged = clearInactiveQueueAgentWork(
     state.exceptions,
     state.decisions,
   );
-  if (foundingPitchChanged || inactiveQueueChanged) {
+  if (foundingPitchChanged || parkChanged || inactiveQueueChanged) {
     await persist(state);
   }
 }

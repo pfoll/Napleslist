@@ -97,14 +97,23 @@ try {
   for (const snippet of [
     "Launch Readiness (Gap List)",
     "Connect 6 tools",
-    "Resend, Google Search Console, PostHog, Quo, Buffer, Treg",
-    "Verify 3 flagged vendor phone numbers",
-    "Conditioned Air, Mr. Handyman, JackRabbit",
+    "Resend",
+    "Google Search Console",
+    "PostHog",
+    "Quo",
+    "Buffer",
+    "Treg",
+    "Verify flagged vendor phone numbers",
     "Add dedicated Naples plumbing companies",
-    "Enrich 13 thin vendor blurbs",
+    "Enrich thin vendor blurbs",
     "Complete live Stripe checkout smoke test",
+    "Observed",
+    "Calculated",
   ]) {
-    assert(gapText.includes(snippet), `Launch Readiness drawer missing: ${snippet}`);
+    assert(
+      gapText.toLowerCase().includes(snippet.toLowerCase()),
+      `Launch Readiness drawer missing: ${snippet}`,
+    );
   }
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);

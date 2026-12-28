@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { loadMarketSignalContext } from "@/lib/demand-radar-ops";
+import { activeFocusExceptions } from "@/lib/outreach-park";
 import { getWeights, listExceptions, listVendors } from "@/lib/store";
+import { todayIso } from "@/lib/studio-dates";
 import { attachVendorMarketContext, rankExceptions } from "@/lib/triage-scoring";
 
 export async function GET() {
@@ -11,8 +13,9 @@ export async function GET() {
     loadMarketSignalContext(),
   ]);
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+  const visible = activeFocusExceptions(exceptions, vendors, todayIso());
   const ranked = rankExceptions(
-    exceptions.map((exception) => attachVendorMarketContext(exception, vendorsById.get(exception.entityId))),
+    visible.map((exception) => attachVendorMarketContext(exception, vendorsById.get(exception.entityId))),
     weights,
     {},
     market,
