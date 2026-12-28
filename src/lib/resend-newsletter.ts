@@ -160,7 +160,7 @@ export function renderNewsletterWelcomeHtml(
 
 export function buildNewsletterWelcomeText(): string {
   return [
-    "Hi neighbor, I'm Patrick. I'm a homeowner here in Briarwood, and I'm glad you found us.",
+    "Hi neighbor, I'm Patrick. I'm a homeowner here in Naples, and I'm glad you found us.",
     "",
     "I built Naples List because I got tired of national lead farms selling my phone number to 7 strangers every time I needed a pro. Here, you get the vetted local trades your Naples neighbors actually use.",
     "",
@@ -186,7 +186,7 @@ export function buildNewsletterWelcomeText(): string {
     "",
     "See you Wednesday,",
     "Patrick",
-    "Founder, Naples List, Briarwood, Naples",
+    "Founder, Naples List, Naples, FL",
     "",
     "Need a trade vetted right now? Just reply, or write to hello@napleslist.com.",
     "",

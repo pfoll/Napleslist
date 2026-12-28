@@ -156,7 +156,7 @@ export function seedRelationshipContacts(): RelationshipContact[] {
       phone: "(239) 309-1373",
       email: "",
       warmth: "Warm",
-      lastNote: "Patrick personally used and liked Aztec Plumbing at his Briarwood home.",
+      lastNote: "Patrick personally used and liked Aztec Plumbing at his Naples home.",
       nextFollowUpDate: "2027-01-15",
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -170,7 +170,7 @@ export function seedRelationshipContacts(): RelationshipContact[] {
       email: "",
       warmth: "Warm",
       lastNote:
-        "Patrick personally hired Fredy Cruz Lopez at 1446 Vintage Lane to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
+        "Patrick personally hired Fredy Cruz Lopez at his Naples home to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
       nextFollowUpDate: "2027-01-15",
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,

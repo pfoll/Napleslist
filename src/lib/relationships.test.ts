@@ -46,7 +46,7 @@ function contact(
 }
 
 describe("Studio relationships CRM", () => {
-  it("seeds Patrick's trusted Naples contractors, including Briarwood referrals", () => {
+  it("seeds Patrick's trusted Naples contractors, including personal referrals", () => {
     const seed = seedRelationshipContacts();
     assert.equal(seed.length, 5);
     assert.deepEqual(
@@ -87,7 +87,7 @@ describe("Studio relationships CRM", () => {
     assert.equal(seed[3]?.nextFollowUpDate, "2027-01-15");
     assert.equal(
       seed[3]?.lastNote,
-      "Patrick personally used and liked Aztec Plumbing at his Briarwood home.",
+      "Patrick personally used and liked Aztec Plumbing at his Naples home.",
     );
     assert.equal(seed[4]?.org, "Cruz Drywall Stucco Corp.");
     assert.equal(seed[4]?.role, "Founder / Owner");
@@ -96,7 +96,7 @@ describe("Studio relationships CRM", () => {
     assert.equal(seed[4]?.nextFollowUpDate, "2027-01-15");
     assert.equal(
       seed[4]?.lastNote,
-      "Patrick personally hired Fredy Cruz Lopez at 1446 Vintage Lane to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
+      "Patrick personally hired Fredy Cruz Lopez at his Naples home to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
     );
     const blob = JSON.stringify(seed).toLowerCase();
     assert.equal(blob.includes("fake"), false);
