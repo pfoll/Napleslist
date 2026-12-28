@@ -11,6 +11,10 @@ import { HOME_WATCH_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
 import { postalAddressJsonLd } from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
+import {
+  listIndexableRealtorPartners,
+  realtorConciergePath,
+} from "@/lib/realtor-partners";
 import type { NewsletterIssue, Vendor } from "@/lib/types";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 
@@ -360,7 +364,23 @@ export function buildSitemapEntries(
     priority: 0.8,
   }));
 
-  return [...staticPages, ...guidePages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
+  // Demo / sample partner pages stay out of the sitemap (isDemo partners are filtered).
+  const realtorPages = listIndexableRealtorPartners().map((partner) => ({
+    url: absoluteUrl(realtorConciergePath(partner.slug)),
+    lastModified: CONTENT_BASELINE_DATE,
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
+
+  return [
+    ...staticPages,
+    ...guidePages,
+    ...issuePages,
+    ...neighborhoodPages,
+    ...categoryPages,
+    ...vendorPages,
+    ...realtorPages,
+  ];
 }
 
 export function catalogLastUpdated(

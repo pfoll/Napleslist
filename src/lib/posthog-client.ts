@@ -7,6 +7,8 @@ export const POSTHOG_CUSTOM_EVENTS = [
   "newsletter_signup",
   "for_vendors_view",
   "stripe_checkout_click",
+  "realtor_concierge_view",
+  "realtor_concierge_signup",
 ] as const;
 
 export type PostHogCustomEvent = (typeof POSTHOG_CUSTOM_EVENTS)[number];
@@ -33,6 +35,11 @@ export type StripeBillingInterval = "monthly" | "annual";
 export type StripeCheckoutClickProperties = {
   tier: StripeCheckoutTier;
   billing_interval: StripeBillingInterval;
+};
+
+export type RealtorConciergeProperties = {
+  realtor_slug: string;
+  is_demo: boolean;
 };
 
 export const STRIPE_CHECKOUT_TELEMETRY = {
@@ -155,6 +162,15 @@ export function stripeCheckoutClickProperties(
   return STRIPE_CHECKOUT_TELEMETRY[linkId as StripeCheckoutLinkId];
 }
 
+export function realtorConciergeProperties(
+  input: RealtorConciergeProperties,
+): RealtorConciergeProperties {
+  return {
+    realtor_slug: input.realtor_slug,
+    is_demo: Boolean(input.is_demo),
+  };
+}
+
 function currentPathname(pathname?: string | null): string {
   if (pathname) return normalizePathname(pathname);
   if (typeof window === "undefined") return "";
@@ -242,6 +258,28 @@ export function captureStripeCheckoutClick(
   const properties = stripeCheckoutClickProperties(linkId);
   if (!properties) return false;
   return capturePostHogEvent("stripe_checkout_click", properties, pathname);
+}
+
+export function captureRealtorConciergeView(
+  input: RealtorConciergeProperties,
+  pathname?: string | null,
+): boolean {
+  return capturePostHogEvent(
+    "realtor_concierge_view",
+    realtorConciergeProperties(input),
+    pathname,
+  );
+}
+
+export function captureRealtorConciergeSignup(
+  input: RealtorConciergeProperties,
+  pathname?: string | null,
+): boolean {
+  return capturePostHogEvent(
+    "realtor_concierge_signup",
+    realtorConciergeProperties(input),
+    pathname,
+  );
 }
 
 export function capturePostHogPageview(
