@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { listHomeownerGuides } from "@/lib/guides";
 import {
@@ -52,6 +53,10 @@ export default function GuidesHubPage() {
           </h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
             Cost ranges, hurricane prep, and snowbird closing lists written for Naples and Collier County homes. Start with a guide, then browse the matching local trade.
+          </p>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            A correction or a local detail we missed? Email{" "}
+            <PublicEmailLink className="text-[var(--teal)] underline" />.
           </p>
           <p className="mt-6">
             <Link href="/services" className="btn btn-teal">

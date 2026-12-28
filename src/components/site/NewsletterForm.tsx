@@ -28,7 +28,7 @@ export function NewsletterForm({ id = "newsletter-email" }: { id?: string }) {
         name="email"
         type="email"
         required
-        placeholder="you@email.com"
+        placeholder="Your email"
         className="min-h-12 flex-1 rounded-full border border-[var(--border)] bg-white px-5"
       />
       <button className="btn btn-coral" type="submit">

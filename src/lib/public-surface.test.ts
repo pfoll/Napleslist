@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { GET } from "../app/api/vendors/route";
+import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from "./public-contact";
 
 const PUBLIC_DINING_NEEDLES = [
   "eat & drink",
@@ -96,6 +99,111 @@ describe("home services focus", () => {
     assert.equal(redirects.includes("eat-drink"), true);
     assert.equal(redirects.includes("dining"), true);
     assert.equal(redirects.includes("restaurant"), true);
+  });
+});
+
+const PUBLIC_MAILTO_SURFACES = [
+  "../components/site/SiteFooter.tsx",
+  "../components/site/PublicEmailLink.tsx",
+  "../components/site/VendorApplicationForm.tsx",
+  "../components/site/NewsletterIssueArticle.tsx",
+  "../components/site/NewsletterForm.tsx",
+  "../app/for-vendors/page.tsx",
+  "../app/newsletter/page.tsx",
+  "../app/guides/page.tsx",
+  "../app/guides/[slug]/page.tsx",
+  "./public-contact.ts",
+  "./seo.ts",
+] as const;
+
+const BANNED_PUBLIC_EMAILS = [
+  [/pfollen@hey\.com/i, "pfollen@hey.com"],
+  [/@gmail\.com/i, "@gmail.com"],
+  [/@hey\.com/i, "@hey.com"],
+  [/@example\.(com|org|net)/i, "example email"],
+  [/you@email\.com/i, "you@email.com"],
+  [/support@/i, "support@"],
+  [/info@napleslist\.com/i, "info@napleslist.com"],
+  [/patrick@napleslist\.com/i, "patrick@napleslist.com"],
+] as const;
+
+function publicWebsiteFiles(): string[] {
+  const srcRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const roots = [
+    join(srcRoot, "app"),
+    join(srcRoot, "components", "site"),
+    join(srcRoot, "components", "brand"),
+    join(srcRoot, "data"),
+  ];
+  const extras = [
+    join(srcRoot, "lib", "seo.ts"),
+    join(srcRoot, "lib", "public-contact.ts"),
+    join(srcRoot, "lib", "guides.ts"),
+    join(srcRoot, "lib", "search.ts"),
+    join(srcRoot, "lib", "social-metadata.ts"),
+  ];
+  const files: string[] = [];
+
+  function walk(dir: string) {
+    for (const entry of readdirSync(dir)) {
+      if (entry === "admin" || entry === "api" || entry === "vendors.ts") continue;
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.(tsx|ts|jsx|js)$/.test(entry)) files.push(full);
+    }
+  }
+
+  for (const root of roots) walk(root);
+  files.push(...extras);
+  return files;
+}
+
+describe("public contact email", () => {
+  it("publishes hello@napleslist.com as the only Naples List contact address", () => {
+    assert.equal(PUBLIC_CONTACT_EMAIL, "hello@napleslist.com");
+    assert.equal(PUBLIC_CONTACT_MAILTO, "mailto:hello@napleslist.com");
+
+    for (const relativePath of PUBLIC_MAILTO_SURFACES) {
+      const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+      assert.equal(source.includes("—"), false, relativePath);
+      assert.equal(source.includes("&mdash;"), false, relativePath);
+    }
+
+    const link = readFileSync(
+      new URL("../components/site/PublicEmailLink.tsx", import.meta.url),
+      "utf8",
+    );
+    assert.equal(link.includes("PUBLIC_CONTACT_MAILTO"), true);
+    assert.equal(link.includes("PUBLIC_CONTACT_EMAIL"), true);
+
+    for (const relativePath of [
+      "../components/site/SiteFooter.tsx",
+      "../components/site/VendorApplicationForm.tsx",
+      "../components/site/NewsletterIssueArticle.tsx",
+      "../app/for-vendors/page.tsx",
+      "../app/newsletter/page.tsx",
+      "../app/guides/page.tsx",
+      "../app/guides/[slug]/page.tsx",
+    ]) {
+      const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+      assert.equal(source.includes("PublicEmailLink"), true, relativePath);
+    }
+  });
+
+  it("keeps personal and placeholder emails off public pages and components", () => {
+    const files = publicWebsiteFiles();
+    assert.ok(files.length > 10);
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      const label = relative(join(dirname(fileURLToPath(import.meta.url)), ".."), file);
+      for (const [pattern, name] of BANNED_PUBLIC_EMAILS) {
+        assert.equal(pattern.test(source), false, `${label} contains ${name}`);
+      }
+      const naplesListEmails = source.match(/[a-z0-9._%+-]+@napleslist\.com/gi) ?? [];
+      for (const email of naplesListEmails) {
+        assert.equal(email.toLowerCase(), PUBLIC_CONTACT_EMAIL, label);
+      }
+    }
   });
 });
 

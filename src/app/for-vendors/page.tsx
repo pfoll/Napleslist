@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
+import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
@@ -74,6 +75,10 @@ export default async function ForVendorsPage({
           </h1>
           <p className="mt-5 max-w-3xl text-lg text-[var(--muted)]">
             The anti-Angi for Naples. No lead auctions, no race to the bottom. A short list, capped by trade, for owners who would rather be chosen than bid on. Paid placement starts on day 1, with no free trial.
+          </p>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            Questions about a seat, a claim, or a listing? Email{" "}
+            <PublicEmailLink className="text-[var(--teal)] underline" />.
           </p>
         </div>
       </section>
