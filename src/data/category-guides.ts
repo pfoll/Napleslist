@@ -607,6 +607,52 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
       },
     ],
   },
+  "home-watch": {
+    slug: "home-watch",
+    category: "Home Watch",
+    title: "Naples Home Watch hiring guide",
+    intro:
+      "Seasonal Naples homes sit empty through humidity and hurricane season. Home Watch is the scheduled visit that checks cooling, water, security, and storm prep while you are away. Naples List will not invent companies to fill this page.",
+    priceIntro:
+      "Typical Naples and Collier County visit ranges. Larger homes, weekly plans, and storm checks sit higher. See the full cost guide for the complete table.",
+    ranges: [
+      { label: "Standard visit, condo", range: "About $30 to $60 per visit" },
+      { label: "Standard visit, single-family home", range: "About $50 to $75 per visit" },
+      { label: "Weekly schedule", range: "About $120 to $360 per month" },
+      { label: "Hurricane package, pre-storm and post-storm", range: "About $450 to $600 per storm" },
+    ],
+    priceDisclaimer: PRICE_DISCLAIMER,
+    hiringChecklist: [
+      "Florida issues no state Home Watch license. Confirm NHWA accreditation on the NHWA directory when a company claims it.",
+      "Ask for general liability insurance and a surety bond, then confirm the certificate with the insurer. Bonding is voluntary, which makes it a useful signal.",
+      "Confirm the business is active on Sunbiz and that the principals match your contact.",
+      "Require a timestamped photo report after every visit, with the thermostat, ceilings, and any problem in the pictures.",
+      "Get the storm plan, shutter and lanai duties, and storm-check fees in writing before hurricane season.",
+      "Confirm gate access, key storage, and how contractors are let in. Naples List does not independently verify every claimed credential.",
+    ],
+    faqs: [
+      {
+        question: "What does Naples List require before listing a Home Watch pro?",
+        answer:
+          "A public Home Watch listing needs a real Collier County business, a reachable phone or website, and editorial review. NHWA accreditation, bonding, and general liability insurance are the hiring checks homeowners should still run themselves. Naples List does not invent companies to fill an empty category.",
+      },
+      {
+        question: "How often should Home Watch visit a seasonal Naples house?",
+        answer:
+          "Most seasonal owners book weekly or biweekly visits, plus an extra check after heavy rain or a named storm. Weekly visits find a failed AC or a slow leak sooner in summer humidity.",
+      },
+      {
+        question: "What should a Home Watch visit cover after a Naples storm?",
+        answer:
+          "Ask for a written storm checklist: roof edges and gutters from the ground, lanai and pool-cage damage, standing water, AC operation, and photos. Pre-storm and post-storm visits are often priced separately from the regular route.",
+      },
+      {
+        question: "Why does an empty Collier County house need scheduled Home Watch?",
+        answer:
+          "Cooling runs most of the year, and indoor humidity climbs quickly if the AC stops or a drain clogs. A slow leak can run for weeks in an empty home. Insurance vacancy language also varies by policy, so dated visit reports matter.",
+      },
+    ],
+  },
 };
 
 export function getCategoryGuide(slug: string): CategoryGuide | undefined {

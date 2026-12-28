@@ -7,6 +7,7 @@ import {
   categoryToSlug,
   vendorsInCategory,
 } from "@/lib/category-slug";
+import { HOME_WATCH_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
 import { postalAddressJsonLd } from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
@@ -33,6 +34,7 @@ const SHORT_CATEGORY_LABELS: Record<string, string> = {
   "Stone & Countertops": "Countertops",
   "Lawn & Landscaping": "Landscaping",
   "Water Damage Restoration": "Water Damage",
+  "Home Watch": "Home Watch",
 };
 
 const CATEGORY_META_DESCRIPTIONS: Record<string, string> = {
@@ -76,6 +78,8 @@ const CATEGORY_META_DESCRIPTIONS: Record<string, string> = {
     "Find vetted tree service pros in Naples, FL. Compare trimming, removal, stump grinding, and storm prep for Collier County homeowners.",
   "water-damage-restoration":
     "Find vetted water damage restoration pros in Naples, FL. Compare 24/7 extraction, drying, and mitigation plus local cost guidance.",
+  "home-watch":
+    "Find Naples Home Watch for seasonal homes. Collier County NHWA and bonded hiring checks, storm visits, and local cost guidance.",
 };
 
 const DANGLING_META_WORDS = new Set([
@@ -214,6 +218,9 @@ export function vendorProfileDescription(
 }
 
 export function categoryPageTitle(category: string): string {
+  if (category === HOME_WATCH_CATEGORY) {
+    return "Naples Home Watch Services | Naples List";
+  }
   const full = `${category} in Naples, FL | Naples List`;
   if (metaCharCount(full) <= 60) return full;
   return `${shortCategoryLabel(category)} in Naples, FL | Naples List`;
@@ -237,6 +244,9 @@ export function guidePageTitle(guide: { title: string; seoTitle?: string }): str
 }
 
 export function categoryPageIntro(category: string): string {
+  if (category === HOME_WATCH_CATEGORY) {
+    return "Seasonal Naples homeowners can start here for Home Watch while the house sits empty. Naples List lists vetted Collier County pros after review. No invented companies and no lead auctions.";
+  }
   return `Naples homeowners looking for ${category} can start here. Claimed featured memberships sit first when a seat is filled, then vetted public listings. No lead auctions.`;
 }
 

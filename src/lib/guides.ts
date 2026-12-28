@@ -1017,7 +1017,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     tags: ["Cost guide", "Home Watch", "Snowbird"],
     datePublished: PUBLISHED,
     dateModified: PUBLISHED,
-    categorySlugs: ["hvac", "pool", "hurricane-shutters", "pest-control"],
+    categorySlugs: ["home-watch", "hvac", "pool", "hurricane-shutters", "pest-control"],
     neighborhoodSlugs: ["pelican-bay", "park-shore", "north-naples", "port-royal"],
     intro:
       "Seasonal Naples homes sit empty through the humid summer and hurricane season. Price a standard visit separately from storm checks and vendor waits, and confirm who holds your keys before you leave.",

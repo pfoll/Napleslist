@@ -21,6 +21,7 @@ export const WATER_DAMAGE_CATEGORY = "Water Damage Restoration";
 export const PLUMBING_CATEGORY = "Plumbing";
 export const ROOFING_CATEGORY = "Roofing";
 export const PEST_CONTROL_CATEGORY = "Pest Control";
+export const HOME_WATCH_CATEGORY = "Home Watch";
 
 export const FEATURED_VENDOR_CATEGORIES = [
   ...TRADE_CATEGORIES,
@@ -38,6 +39,7 @@ export const PUBLIC_GUIDE_CATEGORIES = [
   PLUMBING_CATEGORY,
   ROOFING_CATEGORY,
   PEST_CONTROL_CATEGORY,
+  HOME_WATCH_CATEGORY,
 ] as const;
 
 export type ListingTier = "basic" | "preferred" | "anchor";

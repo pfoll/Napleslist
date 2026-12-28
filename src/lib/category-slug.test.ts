@@ -45,6 +45,7 @@ describe("category slug normalization", () => {
       "Air Duct & Dryer Vent Cleaning",
     );
     assert.equal(slugToCategory("hvac", categories), "HVAC");
+    assert.equal(slugToCategory("home-watch", categories), "Home Watch");
     assert.equal(slugToCategory("stone-countertops", categories), "Stone & Countertops");
   });
 

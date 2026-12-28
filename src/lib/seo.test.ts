@@ -47,6 +47,7 @@ describe("sitemap and robots", () => {
       assert.equal(urls.includes(`https://napleslist.com/newsletter/${slug}`), false);
     }
     assert.ok(urls.includes("https://napleslist.com/services/category/hvac"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/home-watch"));
     assert.ok(urls.includes("https://napleslist.com/services/category/air-duct-dryer-vent-cleaning"));
     assert.ok(urls.includes("https://napleslist.com/services/catalyst-air-conditioning"));
     for (const url of urls) {

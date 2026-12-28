@@ -1,5 +1,6 @@
 import {
   FEATURED_VENDOR_CATEGORIES,
+  HOME_WATCH_CATEGORY,
   PEST_CONTROL_CATEGORY,
   PLUMBING_CATEGORY,
   PUBLIC_GUIDE_CATEGORIES,
@@ -101,6 +102,9 @@ export function vendorBelongsToCategory(
   }
   if (slug === categoryToSlug(PEST_CONTROL_CATEGORY)) {
     return /\bpest\b|termite/.test(haystack);
+  }
+  if (slug === categoryToSlug(HOME_WATCH_CATEGORY)) {
+    return /\bhome[\s-]?watch\b/.test(haystack);
   }
   return false;
 }
