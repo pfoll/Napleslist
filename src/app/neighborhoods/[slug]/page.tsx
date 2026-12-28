@@ -9,9 +9,10 @@ import {
   listNeighborhoods,
   otherNeighborhoods,
 } from "@/data/neighborhoods";
-import { vendorsServingNeighborhood } from "@/lib/neighborhood-match";
+import { selectNeighborhoodVendors } from "@/lib/neighborhood-match";
 import {
   neighborhoodCollectionJsonLd,
+  neighborhoodFaqJsonLd,
   neighborhoodPageDescription,
   neighborhoodPageTitle,
 } from "@/lib/seo";
@@ -51,14 +52,10 @@ export default async function NeighborhoodPage({
   const neighborhood = getNeighborhood(slug);
   if (!neighborhood) notFound();
 
-  const vendors = vendorsServingNeighborhood(
-    (await listPublicVendors()) as Vendor[],
-    neighborhood.name,
-  );
-  const anchors = vendors.filter((vendor) => vendor.listingTier === "anchor");
-  const preferred = vendors.filter((vendor) => vendor.listingTier === "preferred");
-  const basic = vendors.filter((vendor) => vendor.listingTier === "basic");
+  const publicVendors = (await listPublicVendors()) as Vendor[];
+  const vendors = selectNeighborhoodVendors(publicVendors, neighborhood, 10);
   const jsonLd = neighborhoodCollectionJsonLd(neighborhood, vendors);
+  const faqJsonLd = neighborhoodFaqJsonLd(neighborhood.faqs);
   const nearby = otherNeighborhoods(neighborhood.slug);
 
   return (
@@ -66,6 +63,10 @@ export default async function NeighborhoodPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
       <section className="band-linen border-b border-[var(--border)] py-16">
         <div className="container-nl">
@@ -130,44 +131,46 @@ export default async function NeighborhoodPage({
           </div>
         </section>
 
-        {anchors.length ? (
+        {vendors.length ? (
           <section>
-            <p className="eyebrow">Pinned first</p>
-            <h2 className="mt-2 font-serif text-3xl">Category Anchor</h2>
+            <p className="eyebrow">Curated local slice</p>
+            <h2 className="mt-2 font-serif text-3xl">
+              {neighborhood.name} home-service pros
+            </h2>
+            <p className="mt-3 max-w-3xl text-[var(--muted)]">
+              A short list for this neighborhood: Category Anchors first, then Preferred Vendors, then top-rated public listings in the trades {neighborhood.name} houses actually call.
+            </p>
             <div className="mt-4 grid gap-5">
-              {anchors.map((vendor) => (
+              {vendors.map((vendor) => (
                 <VendorCard key={vendor.id} vendor={vendor} />
               ))}
             </div>
-          </section>
-        ) : null}
-        {preferred.length ? (
-          <section>
-            <p className="eyebrow">Capped at three per trade</p>
-            <h2 className="mt-2 font-serif text-3xl">Preferred Vendors</h2>
-            <div className="mt-4 grid gap-5">
-              {preferred.map((vendor) => (
-                <VendorCard key={vendor.id} vendor={vendor} />
-              ))}
+            <div className="mt-8">
+              <Link href="/services" className="btn btn-teal">
+                View all {publicVendors.length} Naples home-service pros
+              </Link>
             </div>
           </section>
-        ) : null}
-        {basic.length ? (
-          <section>
-            <p className="eyebrow">Public listings</p>
-            <h2 className="mt-2 font-serif text-3xl">Listed Vendors</h2>
-            <div className="mt-4 grid gap-5">
-              {basic.map((vendor) => (
-                <VendorCard key={vendor.id} vendor={vendor} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-        {!vendors.length ? (
+        ) : (
           <p className="text-[var(--muted)]">
             No public listings currently match {neighborhood.name}. Check the full services directory.
           </p>
-        ) : null}
+        )}
+
+        <section>
+          <p className="eyebrow">Neighborhood FAQ</p>
+          <h2 className="mt-2 font-serif text-3xl">
+            {neighborhood.name} homeowner questions
+          </h2>
+          <div className="mt-4 space-y-4">
+            {neighborhood.faqs.map((faq) => (
+              <article key={faq.question} className="card p-6">
+                <h3 className="font-serif text-2xl">{faq.question}</h3>
+                <p className="mt-3 text-[var(--muted)]">{faq.answer}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
         <section>
           <p className="eyebrow">More Naples neighborhoods</p>

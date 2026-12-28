@@ -27,6 +27,7 @@ const PUBLIC_NEWSLETTER_FILES = [
   "../data/newsletter-meta.ts",
   "../app/page.tsx",
   "../app/newsletter/page.tsx",
+  "../app/categories/page.tsx",
   "../app/newsletter/[issue]/page.tsx",
   "../app/sitemap.ts",
   "../components/site/NewsletterIssueArticle.tsx",

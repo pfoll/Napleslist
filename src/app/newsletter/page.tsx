@@ -4,6 +4,7 @@ import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCa
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { estimateReadMinutes, newsletterIssues } from "@/data/newsletter";
+import { newsletterArchiveJsonLd } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 
 export const metadata: Metadata = pageSocialMetadata({
@@ -14,8 +15,14 @@ export const metadata: Metadata = pageSocialMetadata({
 });
 
 export default function NewsletterArchivePage() {
+  const jsonLd = newsletterArchiveJsonLd();
+
   return (
     <PublicShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <section className="newsletter-archive-hero">
         <div className="container-nl">
           <p className="eyebrow">The Wednesday Letter</p>

@@ -61,6 +61,7 @@ describe("home services focus", () => {
       ["directory-data", "../data/directory.ts"],
       ["neighborhoods", "../data/neighborhoods.ts"],
       ["neighborhood-page", "../app/neighborhoods/[slug]/page.tsx"],
+      ["categories-redirect", "../app/categories/page.tsx"],
     ] as const;
     for (const [label, relative] of files) {
       const source = readFileSync(new URL(relative, import.meta.url), "utf8");

@@ -24,14 +24,14 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    default: "Naples List: The locals' guide to Naples, Florida",
-    template: "%s · Naples List",
+    default: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
+    template: "%s | Naples List",
   },
   description:
     "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
   metadataBase: new URL("https://napleslist.com"),
   openGraph: {
-    title: "Naples List: The locals' guide to Naples, Florida",
+    title: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
     description:
       "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
     url: "https://napleslist.com",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Naples List: The locals' guide to Naples, Florida",
+    title: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
     description:
       "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
     images: ["/opengraph-image"],

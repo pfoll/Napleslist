@@ -4,12 +4,18 @@ import { seedVendors } from "../data/vendors";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
 import {
+  HOME_PAGE_TITLE,
   buildSitemapEntries,
   categoryItemListJsonLd,
   localBusinessJsonLd,
+  newsletterArchiveJsonLd,
+  organizationJsonLd,
   robotsConfig,
   vendorProfileTitle,
+  websiteJsonLd,
 } from "./seo";
+import { newsletterIssues } from "../data/newsletter";
+import { readFileSync } from "node:fs";
 import { upsertVendor } from "./store";
 import type { Vendor } from "./types";
 
@@ -107,5 +113,80 @@ describe("vendor and category structured data", () => {
       jsonLd.itemListElement[0]?.url.startsWith("https://napleslist.com/services/"),
       true,
     );
+  });
+});
+
+describe("homepage, newsletter, title, and categories redirect", () => {
+  it("builds Organization and WebSite SearchAction JSON-LD with zero em dashes", () => {
+    const organization = organizationJsonLd();
+    const website = websiteJsonLd();
+    assert.equal(organization["@type"], "Organization");
+    assert.equal(organization.name, "Naples List");
+    assert.equal(organization.url, "https://napleslist.com");
+    assert.ok(organization.description);
+    assert.deepEqual(organization.areaServed, ["Naples, FL", "Collier County, FL"]);
+    assert.equal(
+      organization.logo,
+      "https://napleslist.com/brand/naples-list-logo-dark.png",
+    );
+    assert.equal(website["@type"], "WebSite");
+    assert.equal(website.name, "Naples List");
+    assert.equal(website.url, "https://napleslist.com");
+    assert.equal(website.potentialAction["@type"], "SearchAction");
+    assert.equal(
+      website.potentialAction.target,
+      "https://napleslist.com/services?q={search_term_string}",
+    );
+    assert.equal(
+      website.potentialAction["query-input"],
+      "required name=search_term_string",
+    );
+    const serialized = `${JSON.stringify(organization)}${JSON.stringify(website)}`;
+    assert.equal(serialized.includes("—"), false);
+  });
+
+  it("builds newsletter CollectionPage and Periodical JSON-LD for Issue #1", () => {
+    const jsonLd = newsletterArchiveJsonLd(newsletterIssues);
+    const serialized = JSON.stringify(jsonLd);
+    assert.equal(serialized.includes("CollectionPage"), true);
+    assert.equal(serialized.includes("Periodical"), true);
+    assert.equal(serialized.includes("https://napleslist.com/newsletter/1"), true);
+    assert.equal(
+      serialized.includes("Snowbird Season Starts Now (And Your House Knows It)"),
+      true,
+    );
+    assert.equal(serialized.includes("2026-12-30"), true);
+    assert.equal(serialized.includes("Naples List"), true);
+    assert.equal(serialized.includes("—"), false);
+    const collection = jsonLd["@graph"].find((node) => node["@type"] === "CollectionPage");
+    const periodical = jsonLd["@graph"].find((node) => node["@type"] === "Periodical");
+    assert.ok(collection);
+    assert.ok(periodical);
+    assert.equal(collection?.publisher.name, "Naples List");
+    assert.equal(periodical?.publisher.name, "Naples List");
+  });
+
+  it("uses the home-services homepage title and a clean subpage template", () => {
+    const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+    const homepage = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+    assert.equal(HOME_PAGE_TITLE, "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter");
+    assert.equal(layout.includes(HOME_PAGE_TITLE), true);
+    assert.equal(layout.includes('template: "%s | Naples List"'), true);
+    assert.equal(layout.includes("The locals' guide to Naples, Florida"), false);
+    assert.equal(homepage.includes("HOME_PAGE_TITLE"), true);
+    assert.equal(homepage.includes("organizationJsonLd"), true);
+    assert.equal(homepage.includes("websiteJsonLd"), true);
+    assert.equal(homepage.includes("—"), false);
+    assert.equal(layout.includes("—"), false);
+  });
+
+  it("permanently redirects /categories to /services", () => {
+    const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
+    const page = readFileSync(new URL("../app/categories/page.tsx", import.meta.url), "utf8");
+    assert.equal(
+      config.includes('{ source: "/categories", destination: "/services", permanent: true }'),
+      true,
+    );
+    assert.equal(page.includes('permanentRedirect("/services")'), true);
   });
 });

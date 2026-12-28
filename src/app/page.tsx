@@ -8,13 +8,18 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
 import { latestIssue } from "@/lib/newsletter";
 import { HOME_SEARCH_PLACEHOLDER } from "@/lib/search";
+import {
+  HOME_PAGE_DESCRIPTION,
+  HOME_PAGE_TITLE,
+  organizationJsonLd,
+  websiteJsonLd,
+} from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
 
 export const metadata: Metadata = pageSocialMetadata({
-  title: "Naples List: The locals' guide to Naples, Florida",
-  description:
-    "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
+  title: HOME_PAGE_TITLE,
+  description: HOME_PAGE_DESCRIPTION,
   path: "/",
 });
 
@@ -31,8 +36,19 @@ export default async function HomePage() {
   const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const issue = latestIssue();
 
+  const organizationLd = organizationJsonLd();
+  const websiteLd = websiteJsonLd();
+
   return (
     <PublicShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }}
+      />
       <section className="relative min-h-[78vh] overflow-hidden">
         <Image
           src="/images/naples-hero-editorial.jpg"
