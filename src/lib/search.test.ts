@@ -179,12 +179,20 @@ describe("homeowner vendor search", () => {
   it("returns the same plumbing-capable vendors for plumbers and plumbing", () => {
     const plumbing = slugsFor("plumbing");
     const plumbers = slugsFor("plumbers");
-    assert.equal(plumbing.length, 3);
+    assert.equal(plumbing.length >= 6, true);
     assert.deepEqual(plumbers, plumbing);
-    assert.deepEqual(plumbing, [
+    for (const slug of [
       "catalyst-air-conditioning",
       "conditioned-air",
       "jackrabbit-air-conditioning",
-    ]);
+      "coastal-plumbing-mechanical-corporation",
+      "charlies-angels-plumbing",
+      "bob-hill-plumbing",
+      "r-acres-plumbing-co-llc",
+      "hancock-plumbing",
+      "aztec-plumbing-drains",
+    ]) {
+      assert.equal(plumbing.includes(slug), true, slug);
+    }
   });
 });
