@@ -87,15 +87,22 @@ describe("MRR Run Rate and milestone helper", () => {
 
   it("keeps the Studio tile wired to live paid MRR and first-goal copy", () => {
     const page = readFileSync(join(process.cwd(), "src/app/admin/page.tsx"), "utf8");
+    const focus = readFileSync(
+      join(process.cwd(), "src/components/admin/FocusStudio.tsx"),
+      "utf8",
+    );
     const tile = readFileSync(
       join(process.cwd(), "src/components/admin/MrrRunRateTile.tsx"),
       "utf8",
     );
-    assert.equal(page.includes("MrrRunRateTile"), true);
+    assert.equal(page.includes("FocusStudio"), true);
     assert.equal(page.includes("buildMrrRunRateMetric"), true);
     assert.equal(page.includes("payingAccounts"), true);
+    assert.equal(focus.includes("MrrRunRateTile"), true);
     assert.equal(tile.includes("MRR Run Rate") || tile.includes("metric.kicker"), true);
+    assert.equal(tile.includes("mrrRunRateVendorHref"), true);
     assertNoEmDash("admin page", page);
+    assertNoEmDash("focus studio", focus);
     assertNoEmDash("run rate tile", tile);
   });
 });

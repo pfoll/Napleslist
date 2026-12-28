@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LaunchReadinessDrawer } from "@/components/admin/LaunchReadinessDrawer";
 import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
 
 const titles: Record<string, string> = {
@@ -113,6 +114,7 @@ export function StudioShell({
                 </div>
               ) : null}
             </div>
+            <LaunchReadinessDrawer />
             <StudioOpsBar preview={preview} />
           </nav>
         </div>

@@ -1,13 +1,24 @@
+import Link from "next/link";
+import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import type { MrrRunRateMetric } from "@/lib/mrr-run-rate";
+import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
+import { mrrRunRateVendorHref } from "@/lib/vendor-stage-filter";
 
 export function MrrRunRateTile({ metric }: { metric: MrrRunRateMetric }) {
+  const href = mrrRunRateVendorHref(metric.paidVendors);
   return (
-    <section
-      className="studio-panel mx-auto max-w-2xl p-5"
+    <Link
+      href={href}
+      className="studio-panel studio-kpi-tile mx-auto block max-w-2xl p-5 no-underline"
       data-testid="mrr-run-rate-tile"
       data-stage={metric.stage}
+      data-href={href}
+      aria-label={`MRR Run Rate. ${metric.milestoneLabel}. Open vendor pipeline.`}
     >
-      <p className="studio-kicker">{metric.kicker}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="studio-kicker">{metric.kicker}</p>
+        <ProvenancePill tag={STUDIO_PROVENANCE.mrrRunRate} />
+      </div>
       <p
         className="studio-mono mt-2 text-4xl tracking-tight text-white"
         data-testid="mrr-run-rate-value"
@@ -50,6 +61,6 @@ export function MrrRunRateTile({ metric }: { metric: MrrRunRateMetric }) {
           {metric.monthlyTargetLabel ? ` · ${metric.monthlyTargetLabel}` : ""}
         </p>
       ) : null}
-    </section>
+    </Link>
   );
 }

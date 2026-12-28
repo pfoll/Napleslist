@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Vendor } from "./types";
+import {
+  filterVendorsByStage,
+  mrrRunRateVendorHref,
+  parseVendorStageParam,
+  vendorStageHref,
+} from "./vendor-stage-filter";
+
+function vendor(id: string, pipelineStage: Vendor["pipelineStage"]): Vendor {
+  return {
+    id,
+    slug: id,
+    name: id,
+    displayName: id,
+    category: "HVAC",
+    services: ["HVAC"],
+    website: null,
+    phone: null,
+    phoneHref: null,
+    email: null,
+    address: null,
+    serviceArea: "Naples, FL",
+    hours: null,
+    founded: null,
+    license: null,
+    blurb: "Local HVAC.",
+    listingTier: "basic",
+    preferred: false,
+    claimed: false,
+    pipelineStage,
+    mrr: 0,
+    verifiedLicense: false,
+  };
+}
+
+describe("vendor stage URL filter", () => {
+  it("parses a valid stage query and ignores unknown values", () => {
+    assert.equal(parseVendorStageParam("founding-pitch"), "founding-pitch");
+    assert.equal(parseVendorStageParam("ACTIVE-PREFERRED"), "active-preferred");
+    assert.equal(parseVendorStageParam(["spotted"]), "spotted");
+    assert.equal(parseVendorStageParam("not-a-stage"), null);
+    assert.equal(parseVendorStageParam(""), null);
+    assert.equal(parseVendorStageParam(undefined), null);
+  });
+
+  it("filters vendors to the selected pipeline stage", () => {
+    const vendors = [
+      vendor("a", "spotted"),
+      vendor("b", "founding-pitch"),
+      vendor("c", "founding-pitch"),
+      vendor("d", "researched"),
+    ];
+    assert.deepEqual(
+      filterVendorsByStage(vendors, "founding-pitch").map((item) => item.id),
+      ["b", "c"],
+    );
+    assert.equal(filterVendorsByStage(vendors, "spotted").length, 1);
+    assert.equal(filterVendorsByStage(vendors, null).length, 4);
+  });
+
+  it("builds MRR drill-through hrefs from paid vendor count", () => {
+    assert.equal(mrrRunRateVendorHref(0), "/admin/vendors?stage=founding-pitch");
+    assert.equal(mrrRunRateVendorHref(1), "/admin/vendors?stage=active-preferred");
+    assert.equal(vendorStageHref(null), "/admin/vendors");
+    assert.equal(vendorStageHref("renewal-due"), "/admin/vendors?stage=renewal-due");
+  });
+});
