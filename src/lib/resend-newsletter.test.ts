@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
 import { POST as postNewsletter } from "../app/api/newsletter/route";
+import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
 import { listSubscribers } from "./store";
 import {
   DISPOSABLE_EMAIL_DOMAINS,
+  NEWSLETTER_LIST_UNSUBSCRIBE_HEADER,
+  NEWSLETTER_UNSUBSCRIBE_URL,
+  NEWSLETTER_WELCOME_HERO_URL,
+  NEWSLETTER_WELCOME_PREHEADER,
+  NEWSLETTER_WELCOME_SUBJECT,
   RESEND_NEWSLETTER_FROM,
+  RESEND_NEWSLETTER_REPLY_TO,
   bindResendFetchForTests,
   buildNewsletterWelcomeEmail,
   isDisposableOrTestEmail,
@@ -13,6 +21,23 @@ import {
   shouldSyncNewsletterSignupToResend,
   syncNewsletterSignupToResend,
 } from "./resend-newsletter";
+
+const HERO_IMAGE_PATH = new URL(
+  "../../public/images/newsletter-welcome-hero.jpg",
+  import.meta.url,
+);
+const WELCOME_HTML_PATH = new URL("./newsletter-welcome.html", import.meta.url);
+
+function assertNoEmDash(label: string, value: string) {
+  assert.equal(value.includes("\u2014"), false, `${label} contains an em dash`);
+  assert.equal(value.includes("&mdash;"), false, `${label} contains &mdash;`);
+}
+
+function assertNoDining(label: string, value: string) {
+  const lower = value.toLowerCase();
+  assert.equal(lower.includes("dining"), false, `${label} mentions dining`);
+  assert.equal(lower.includes("restaurant"), false, `${label} mentions restaurant`);
+}
 
 const ORIGINAL_KEY = process.env.RESEND_API_KEY;
 const ORIGINAL_SEGMENT = process.env.RESEND_GENERAL_SEGMENT_ID;
@@ -102,7 +127,29 @@ describe("disposable and test email guard", () => {
 });
 
 describe("Resend newsletter sync and welcome email", () => {
-  it("keeps welcome copy free of em dashes and sends from hello@napleslist.com", () => {
+  it("ships a non-empty JPEG hero at public/images/newsletter-welcome-hero.jpg", () => {
+    const stats = statSync(HERO_IMAGE_PATH);
+    assert.equal(stats.isFile(), true);
+    assert.equal(stats.size > 0, true);
+    const bytes = readFileSync(HERO_IMAGE_PATH);
+    assert.equal(bytes.length > 0, true);
+    assert.equal(bytes[0], 0xff);
+    assert.equal(bytes[1], 0xd8);
+    assert.equal(bytes[2], 0xff);
+  });
+
+  it("keeps the welcome HTML template aligned with the bundled module", () => {
+    const fileHtml = readFileSync(WELCOME_HTML_PATH, "utf8");
+    assert.equal(fileHtml, NEWSLETTER_WELCOME_HTML_TEMPLATE);
+    assert.equal(fileHtml.includes("{{unsubscribe_url}}"), false);
+    assert.equal(fileHtml.includes(NEWSLETTER_UNSUBSCRIBE_URL), true);
+    assert.equal(fileHtml.includes(NEWSLETTER_WELCOME_HERO_URL), true);
+    assert.equal(fileHtml.includes(NEWSLETTER_WELCOME_PREHEADER), true);
+    assertNoEmDash("welcome html file", fileHtml);
+    assertNoDining("welcome html file", fileHtml);
+  });
+
+  it("renders the visual welcome kit with exact subject, reply-to, and unsubscribe handling", () => {
     const email = buildNewsletterWelcomeEmail({
       email: "homeowner@napleslist.com",
       name: "Avery",
@@ -110,13 +157,50 @@ describe("Resend newsletter sync and welcome email", () => {
     const copy = newsletterWelcomeEmailCopy(email);
     assert.equal(email.from, "Naples List <hello@napleslist.com>");
     assert.equal(RESEND_NEWSLETTER_FROM, "Naples List <hello@napleslist.com>");
-    assert.equal(copy.includes("https://napleslist.com/services"), true);
-    assert.equal(copy.includes("https://napleslist.com/guides"), true);
-    assert.equal(copy.includes("Wednesday Naples List"), true);
-    assert.equal(copy.includes("—"), false);
-    assert.equal(copy.includes("&mdash;"), false);
+    assert.equal(email.reply_to, "hello@napleslist.com");
+    assert.equal(RESEND_NEWSLETTER_REPLY_TO, "hello@napleslist.com");
+    assert.equal(email.subject, "You're on the Naples List (your Wednesday preview inside)");
+    assert.equal(NEWSLETTER_WELCOME_SUBJECT, email.subject);
+    assert.equal(email.html.includes(NEWSLETTER_WELCOME_HERO_URL), true);
+    assert.equal(email.html.includes("Hi neighbor, I'm Patrick."), true);
+    assert.equal(email.html.includes("Your Day 1 cheat sheet"), true);
+    assert.equal(email.html.includes("https://napleslist.com/services"), true);
+    assert.equal(email.html.includes("https://napleslist.com/guides/home-watch-cost"), true);
+    assert.equal(email.html.includes("https://napleslist.com/guides"), true);
+    assert.equal(email.html.includes("01. The Neighbor's Note"), true);
+    assert.equal(email.html.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.html.includes("Hit reply"), true);
+    assert.equal(email.html.includes("Patrick"), true);
+    assert.equal(email.html.includes("{{unsubscribe_url}}"), false);
+    assert.equal(email.html.includes(NEWSLETTER_UNSUBSCRIBE_URL), true);
+    assert.equal(email.headers["List-Unsubscribe"], NEWSLETTER_LIST_UNSUBSCRIBE_HEADER);
+    assert.equal(
+      email.headers["List-Unsubscribe"],
+      "<mailto:hello@napleslist.com?subject=Unsubscribe%20from%20Naples%20List>",
+    );
+
+    assert.equal(email.text.includes("Hi neighbor, I'm Patrick."), true);
+    assert.equal(email.text.includes("https://napleslist.com/services"), true);
+    assert.equal(email.text.includes("https://napleslist.com/guides/home-watch-cost"), true);
+    assert.equal(email.text.includes("https://napleslist.com/guides"), true);
+    assert.equal(email.text.includes("01. The Neighbor's Note"), true);
+    assert.equal(email.text.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.text.includes("03. Collier County Cost and Storm Playbook"), true);
+    assert.equal(email.text.includes("Hit reply"), true);
+    assert.equal(email.text.includes("Patrick"), true);
+    assert.equal(email.text.includes(`Unsubscribe: ${NEWSLETTER_UNSUBSCRIBE_URL}`), true);
+    assert.equal(email.text.includes("{{unsubscribe_url}}"), false);
+
+    assertNoEmDash("welcome subject", email.subject);
+    assertNoEmDash("welcome text", email.text);
+    assertNoEmDash("welcome html", email.html);
+    assertNoEmDash("welcome copy", copy);
+    assertNoDining("welcome text", email.text);
+    assertNoDining("welcome html", email.html);
     assert.equal(copy.includes("gmail.com"), false);
     assert.equal(copy.includes("hey.com"), false);
+    assert.equal(copy.includes("pfollen@"), false);
+    assert.equal(copy.includes("{{unsubscribe_url}}"), false);
   });
 
   it("syncs a new real signup to the General segment and sends the welcome email", async () => {
@@ -161,14 +245,27 @@ describe("Resend newsletter sync and welcome email", () => {
     const payload = emailCall.body as {
       from: string;
       to: string[];
+      reply_to: string;
       subject: string;
       text: string;
       html: string;
+      headers: { "List-Unsubscribe": string };
     };
     assert.equal(payload.from, "Naples List <hello@napleslist.com>");
+    assert.equal(payload.reply_to, "hello@napleslist.com");
     assert.deepEqual(payload.to, ["homeowner@napleslist.com"]);
-    assert.equal(payload.text.includes("—"), false);
-    assert.equal(payload.html.includes("—"), false);
+    assert.equal(payload.subject, "You're on the Naples List (your Wednesday preview inside)");
+    assert.equal(payload.html.includes("https://napleslist.com/images/newsletter-welcome-hero.jpg"), true);
+    assert.equal(payload.html.includes("{{unsubscribe_url}}"), false);
+    assert.equal(payload.text.includes("{{unsubscribe_url}}"), false);
+    assert.equal(
+      payload.headers["List-Unsubscribe"],
+      "<mailto:hello@napleslist.com?subject=Unsubscribe%20from%20Naples%20List>",
+    );
+    assert.equal(payload.text.includes("\u2014"), false);
+    assert.equal(payload.html.includes("\u2014"), false);
+    assert.equal(payload.text.includes("&mdash;"), false);
+    assert.equal(payload.html.includes("&mdash;"), false);
     assert.equal(JSON.stringify(payload).includes("re_test_mock"), false);
   });
 

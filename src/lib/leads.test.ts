@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { POST as postApplication } from "../app/api/applications/route";
 import { POST as postNewsletter } from "../app/api/newsletter/route";
+import {
+  bindResendFetchForTests,
+  resetResendNewsletterForTests,
+} from "./resend-newsletter";
 import { getVendorEvents, getVendorBySlug, listSubscribers } from "./store";
 
 async function withWebhookServer(
@@ -41,6 +45,10 @@ async function withWebhookServer(
     );
   }
 }
+
+afterEach(() => {
+  resetResendNewsletterForTests();
+});
 
 describe("lead and newsletter webhook routing", () => {
   it("saves a quote request, increments quote_requests, and dispatches the webhook", async () => {
@@ -117,6 +125,11 @@ describe("lead and newsletter webhook routing", () => {
 
   it("saves a newsletter signup and dispatches newsletter_signup", async () => {
     const email = `reader-${Date.now()}@example.com`;
+    const resendCalls: string[] = [];
+    bindResendFetchForTests(async (input) => {
+      resendCalls.push(String(input));
+      throw new Error("Resend fetch must stay mocked in tests");
+    });
     const received = await withWebhookServer(
       () => undefined,
       async () => {
@@ -147,5 +160,6 @@ describe("lead and newsletter webhook routing", () => {
     assert.equal(event.name, "Wednesday Reader");
     assert.equal(event.source, "archive");
     assert.equal(typeof event.totalSubscribers, "number");
+    assert.equal(resendCalls.length, 0);
   });
 });

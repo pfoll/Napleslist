@@ -1,8 +1,20 @@
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
+import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "@/lib/newsletter-welcome-html";
 
 export const RESEND_API_BASE = "https://api.resend.com";
 export const RESEND_NEWSLETTER_FROM = `Naples List <${PUBLIC_CONTACT_EMAIL}>`;
+export const RESEND_NEWSLETTER_REPLY_TO = PUBLIC_CONTACT_EMAIL;
 export const RESEND_GENERAL_SEGMENT_NAME = "General";
+export const NEWSLETTER_WELCOME_SUBJECT =
+  "You're on the Naples List (your Wednesday preview inside)";
+export const NEWSLETTER_WELCOME_PREHEADER =
+  "Zero lead farms. Vetted 239 pros, real Collier County costs, and your first cheat sheet.";
+export const NEWSLETTER_WELCOME_HERO_URL =
+  "https://napleslist.com/images/newsletter-welcome-hero.jpg";
+export const NEWSLETTER_UNSUBSCRIBE_URL =
+  "mailto:hello@napleslist.com?subject=Unsubscribe%20from%20Naples%20List";
+export const NEWSLETTER_LIST_UNSUBSCRIBE_HEADER = `<${NEWSLETTER_UNSUBSCRIBE_URL}>`;
+const UNSUBSCRIBE_MERGE_TAG = "{{unsubscribe_url}}";
 
 export const DISPOSABLE_EMAIL_DOMAINS = [
   "example.com",
@@ -53,9 +65,13 @@ export type ResendNewsletterSyncResult = {
 export type ResendNewsletterWelcomeEmail = {
   from: string;
   to: string[];
+  reply_to: string;
   subject: string;
   text: string;
   html: string;
+  headers: {
+    "List-Unsubscribe": string;
+  };
 };
 
 type FetchLike = typeof fetch;
@@ -136,42 +152,63 @@ export function shouldSyncNewsletterSignupToResend(input: {
   return { ok: true };
 }
 
+export function renderNewsletterWelcomeHtml(
+  template: string = NEWSLETTER_WELCOME_HTML_TEMPLATE,
+): string {
+  return template.split(UNSUBSCRIBE_MERGE_TAG).join(NEWSLETTER_UNSUBSCRIBE_URL);
+}
+
+export function buildNewsletterWelcomeText(): string {
+  return [
+    "Hi neighbor, I'm Patrick. I'm a homeowner here in Briarwood, and I'm glad you found us.",
+    "",
+    "I built Naples List because I got tired of national lead farms selling my phone number to 7 strangers every time I needed a pro. Here, you get the vetted local trades your Naples neighbors actually use.",
+    "",
+    "Your Day 1 cheat sheet",
+    "Browse Vetted 239 Pros: https://napleslist.com/services",
+    "Collier County Home Watch Cost Guide: https://napleslist.com/guides/home-watch-cost",
+    "Read Local Guides: https://napleslist.com/guides",
+    "",
+    "3 things you get every Wednesday",
+    "01. The Neighbor's Note",
+    "A short, candid Collier County homeowner dispatch from someone who lives here too.",
+    "",
+    "02. Vetted 239 Pro Spotlight",
+    "Licensed, insured local trades with direct phone numbers and zero lead-farm spam.",
+    "",
+    "03. Collier County Cost and Storm Playbook",
+    "Honest local pricing benchmarks, scam red-flag alerts (like fake \"$49 air duct\" bait ads), August AC and hurricane prep.",
+    "",
+    "Browse Vetted 239 Pros: https://napleslist.com/services",
+    "Read the Home Watch Cost Guide: https://napleslist.com/guides/home-watch-cost",
+    "",
+    "Hit reply and tell me the one home project or contractor headache you're dealing with in Naples right now. I read every reply personally, and replying also tells your inbox we belong here.",
+    "",
+    "See you Wednesday,",
+    "Patrick",
+    "Founder, Naples List, Briarwood, Naples",
+    "",
+    "Need a trade vetted right now? Just reply, or write to hello@napleslist.com.",
+    "",
+    "You're receiving this because you joined the Naples List Wednesday Brief.",
+    `Unsubscribe: ${NEWSLETTER_UNSUBSCRIBE_URL}`,
+  ].join("\n");
+}
+
 export function buildNewsletterWelcomeEmail(input: {
   email: string;
   name?: string | null;
 }): ResendNewsletterWelcomeEmail {
-  const greetingName = String(input.name ?? "").trim();
-  const greeting = greetingName ? `Hi ${greetingName},` : "Hi,";
-  const text = [
-    greeting,
-    "",
-    "Welcome to the Wednesday Naples List.",
-    "",
-    "Each Wednesday we send a short homeowner letter for Naples and Collier County. You will get practical house notes and a curated path to vetted local home services.",
-    "",
-    "Browse the directory: https://napleslist.com/services",
-    "Read the homeowner guides: https://napleslist.com/guides",
-    "",
-    "If you have a question, reply to this email or write hello@napleslist.com.",
-    "",
-    "Naples List",
-    "https://napleslist.com",
-  ].join("\n");
-  const html = [
-    `<p>${greeting}</p>`,
-    "<p>Welcome to the Wednesday Naples List.</p>",
-    "<p>Each Wednesday we send a short homeowner letter for Naples and Collier County. You will get practical house notes and a curated path to vetted local home services.</p>",
-    '<p>Browse the directory: <a href="https://napleslist.com/services">https://napleslist.com/services</a><br />Read the homeowner guides: <a href="https://napleslist.com/guides">https://napleslist.com/guides</a></p>',
-    "<p>If you have a question, reply to this email or write hello@napleslist.com.</p>",
-    "<p>Naples List<br /><a href=\"https://napleslist.com\">https://napleslist.com</a></p>",
-  ].join("");
-
   return {
     from: RESEND_NEWSLETTER_FROM,
     to: [String(input.email).trim().toLowerCase()],
-    subject: "Welcome to the Wednesday Naples List",
-    text,
-    html,
+    reply_to: RESEND_NEWSLETTER_REPLY_TO,
+    subject: NEWSLETTER_WELCOME_SUBJECT,
+    text: buildNewsletterWelcomeText(),
+    html: renderNewsletterWelcomeHtml(),
+    headers: {
+      "List-Unsubscribe": NEWSLETTER_LIST_UNSUBSCRIBE_HEADER,
+    },
   };
 }
 
@@ -180,7 +217,14 @@ export function newsletterWelcomeEmailCopy(
     email: "homeowner@napleslist.com",
   }),
 ): string {
-  return [email.from, email.subject, email.text, email.html].join("\n");
+  return [
+    email.from,
+    email.reply_to,
+    email.subject,
+    email.headers["List-Unsubscribe"],
+    email.text,
+    email.html,
+  ].join("\n");
 }
 
 function resendFetch(): FetchLike {
