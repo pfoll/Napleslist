@@ -421,7 +421,8 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     override.license !== undefined ? override.license : vendor.license,
     vendor.slug,
   );
-  const verifiedLicense = hasRealFlLicense(license);
+  const verifiedLicense =
+    vendor.studioLicenseChecked === true || hasRealFlLicense(license);
   const displayName = stripEmDashes(vendor.displayName).trim() || vendor.displayName;
   const next: Vendor = {
     ...vendor,

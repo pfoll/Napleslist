@@ -79,6 +79,8 @@ export type Vendor = {
   pipelineStage: PipelineStage;
   mrr: number;
   verifiedLicense: boolean;
+  /** Studio-only override when Patrick marks a license checked without a parseable FL number. */
+  studioLicenseChecked?: boolean;
   demandCategory?: string | null;
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;

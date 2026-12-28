@@ -1,7 +1,9 @@
 import { FocusStudio } from "@/components/admin/FocusStudio";
 import { REVENUE_GOAL } from "@/config/pricing";
-import { loadMarketSignalContext } from "@/lib/demand-radar-ops";
+import { loadMarketSignalContext, loadEnrichedDemandRadar } from "@/lib/demand-radar-ops";
+import { buildLaunchReadinessSnapshot } from "@/lib/launch-readiness";
 import { buildMrrRunRateMetric } from "@/lib/mrr-run-rate";
+import { listRealtorPartners } from "@/lib/realtor-partners";
 import {
   autonomyFor,
   getWeights,
@@ -26,15 +28,30 @@ const TYPES: ExceptionType[] = [
   "renewal",
 ];
 
+function greetingForEasternNow(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "America/New_York",
+    }).format(new Date()),
+  );
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 export default async function AdminHomePage() {
-  const [exceptions, summary, weights, vendors, market, autonomyEntries] = await Promise.all([
-    listExceptions(),
-    revenueSummary(),
-    getWeights(),
-    listVendors(),
-    loadMarketSignalContext(),
-    Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const)),
-  ]);
+  const [exceptions, summary, weights, vendors, market, radar, autonomyEntries] =
+    await Promise.all([
+      listExceptions(),
+      revenueSummary(),
+      getWeights(),
+      listVendors(),
+      loadMarketSignalContext(),
+      loadEnrichedDemandRadar(),
+      Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const)),
+    ]);
   const autonomyByType = Object.fromEntries(autonomyEntries);
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const today = todayIso();
@@ -44,12 +61,27 @@ export default async function AdminHomePage() {
     mrr: summary.mrr,
     paidVendors: summary.payingAccounts,
   });
+  const launchReadiness = buildLaunchReadinessSnapshot({
+    vendors,
+    exceptions,
+    env: process.env,
+    today,
+  });
+  const realtorPartners = listRealtorPartners();
 
   return (
     <FocusStudio
       metric={runRate}
       parkedCount={parkedCount}
       parkedUntilLabel={parkedUntilLabel()}
+      vendors={vendors}
+      demandCategories={radar.categories}
+      launchReadiness={launchReadiness}
+      sitemapUrlCount={119}
+      realtorPartnerCount={realtorPartners.length}
+      realtorDemoLive
+      todayIso={today}
+      greeting={greetingForEasternNow()}
       exceptions={focusExceptions.map((exception) =>
         attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
       )}

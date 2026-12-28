@@ -8,7 +8,15 @@ export type ProvenanceTag = {
 export const STUDIO_PROVENANCE = {
   mrrRunRate: {
     kind: "Calculated",
-    title: "Calculated: Active paid MRR x 12",
+    title: "Calculated: Active paid MRR this month",
+  },
+  customerOne: {
+    kind: "Observed",
+    title: "Observed from live paid vendor seats toward Customer #1.",
+  },
+  launchReadiness: {
+    kind: "Observed",
+    title: "Observed from the live Launch Readiness gap list.",
   },
   activePaidPros: {
     kind: "Observed",
@@ -21,6 +29,14 @@ export const STUDIO_PROVENANCE = {
   readyForReview: {
     kind: "Observed",
     title: "Observed directly from live Studio records.",
+  },
+  toolSuite: {
+    kind: "Observed",
+    title: "Observed from live tool connection and catalog state.",
+  },
+  learningLoop: {
+    kind: "Calculated",
+    title: "Calculated from live Studio decisions, pipeline, and Demand Radar signals.",
   },
   vendorStageCounts: {
     kind: "Observed",

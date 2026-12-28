@@ -98,9 +98,12 @@ describe("MRR Run Rate and milestone helper", () => {
     assert.equal(page.includes("FocusStudio"), true);
     assert.equal(page.includes("buildMrrRunRateMetric"), true);
     assert.equal(page.includes("payingAccounts"), true);
-    assert.equal(focus.includes("MrrRunRateTile"), true);
+    assert.equal(
+      focus.includes("mrr-run-rate-tile") || focus.includes("MrrRunRateTile"),
+      true,
+    );
     assert.equal(tile.includes("MRR Run Rate") || tile.includes("metric.kicker"), true);
-    assert.equal(tile.includes("mrrRunRateVendorHref"), true);
+    assert.equal(tile.includes("mrrRunRateVendorHref") || tile.includes("paid=true"), true);
     assertNoEmDash("admin page", page);
     assertNoEmDash("focus studio", focus);
     assertNoEmDash("run rate tile", tile);

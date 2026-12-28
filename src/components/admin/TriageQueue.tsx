@@ -61,6 +61,9 @@ export function TriageQueue({
   market,
   queueView,
   onQueueViewChange,
+  openDraftId = null,
+  onOpenDraftHandled,
+  reviewCountHint = 0,
 }: {
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
@@ -69,6 +72,9 @@ export function TriageQueue({
   market: MarketSignalContext;
   queueView?: QueueView;
   onQueueViewChange?: (view: QueueView) => void;
+  openDraftId?: string | null;
+  onOpenDraftHandled?: () => void;
+  reviewCountHint?: number;
 }) {
   const [internalView, setInternalView] = useState<QueueView>("priority");
   const view = queueView ?? internalView;
@@ -141,6 +147,16 @@ export function TriageQueue({
     setReason("");
     setMessage("");
   }
+
+  useEffect(() => {
+    if (!openDraftId) return;
+    onQueueViewChange?.("review");
+    if (queueView === undefined) setInternalView("review");
+    openItem(openDraftId);
+    onOpenDraftHandled?.();
+    // Intentionally keyed only to openDraftId so parent CTA opens once per request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDraftId]);
 
   useEffect(() => {
     if (!polling) return;
@@ -235,16 +251,41 @@ export function TriageQueue({
     selectedException?.agentStatus && selectedException.agentStatus !== "idle",
   );
 
+  const focusSearchItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return [
+      ...visiblePriority.map((row) => ({
+        id: row.exception.id,
+        label: row.exception.entityLabel,
+        detail: row.exception.title,
+        kind: "priority" as const,
+      })),
+      ...rankedReview
+        .filter((item) =>
+          `${item.entityLabel} ${item.title} ${item.deliverable?.subject ?? ""}`
+            .toLowerCase()
+            .includes(q),
+        )
+        .map((item) => ({
+          id: item.id,
+          label: item.entityLabel,
+          detail: item.deliverable?.subject || item.title,
+          kind: "review" as const,
+        })),
+    ];
+  }, [query, visiblePriority, rankedReview]);
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <p className="studio-mono text-center text-sm text-[#9bb0b6]">
+      <p className="studio-mono text-center text-sm text-[var(--studio-muted)]">
         ${telemetry.mrr.toLocaleString("en-US")} / ${telemetry.goalBiweekly.toLocaleString("en-US")} biweekly
-        <span className="mx-2 text-white/20">·</span>
+        <span className="mx-2 text-[var(--studio-line)]">·</span>
         {open.length} open action{open.length === 1 ? "" : "s"}
         {polling ? (
           <>
-            <span className="mx-2 text-white/20">·</span>
-            <span className="text-emerald-300">Grok Bot working</span>
+            <span className="mx-2 text-[var(--studio-line)]">·</span>
+            <span className="text-[var(--studio-teal)]">Grok Bot working</span>
           </>
         ) : null}
       </p>
@@ -253,10 +294,10 @@ export function TriageQueue({
         id="priority-queue"
         data-testid="priority-queue"
         tabIndex={-1}
-        className="scroll-mt-6 space-y-5 outline-none"
+        className="space-y-5 outline-none"
       >
       <div className="flex justify-center">
-        <div className="inline-flex rounded-full border border-white/10 p-1">
+        <div className="inline-flex rounded-full border border-[var(--studio-line)] bg-white p-1">
           <button
             type="button"
             data-testid="priority-queue-tab"
@@ -265,7 +306,9 @@ export function TriageQueue({
               closeDrawer();
             }}
             className={`rounded-full px-3 py-1.5 text-sm ${
-              view === "priority" ? "bg-white/10 text-white" : "text-[#8aa0a8]"
+              view === "priority"
+                ? "bg-[var(--studio-teal)] text-white"
+                : "text-[var(--studio-muted)]"
             }`}
             aria-pressed={view === "priority"}
           >
@@ -279,7 +322,9 @@ export function TriageQueue({
               closeDrawer();
             }}
             className={`rounded-full px-3 py-1.5 text-sm ${
-              view === "review" ? "bg-white/10 text-white" : "text-[#8aa0a8]"
+              view === "review"
+                ? "bg-[var(--studio-teal)] text-white"
+                : "text-[var(--studio-muted)]"
             }`}
             aria-pressed={view === "review"}
           >
@@ -288,16 +333,38 @@ export function TriageQueue({
         </div>
       </div>
 
-      {view === "priority" ? (
-        <label className="block">
-          <span className="sr-only">Search Priority Queue</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search actions"
-            className="min-h-10 w-full rounded-full border border-white/10 bg-[#090d10] px-4 text-sm"
-          />
-        </label>
+      <label className="block">
+        <span className="sr-only">Search Focus queue and drafts</span>
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search actions and review drafts"
+          data-testid="focus-search"
+          className="min-h-10 w-full rounded-full border border-[var(--studio-line)] bg-white px-4 text-sm"
+        />
+      </label>
+      {query.trim() && focusSearchItems.length > 0 ? (
+        <ul className="studio-panel space-y-1 p-2" data-testid="focus-search-results">
+          {focusSearchItems.slice(0, 8).map((item) => (
+            <li key={`${item.kind}-${item.id}`}>
+              <button
+                type="button"
+                className="w-full rounded-xl px-3 py-2 text-left hover:bg-[rgba(14,86,100,0.06)]"
+                onClick={() => {
+                  setView(item.kind === "review" ? "review" : "priority");
+                  openItem(item.id);
+                }}
+              >
+                <span className="block text-sm font-medium text-[var(--studio-ink)]">
+                  {item.label}
+                </span>
+                <span className="text-xs text-[var(--studio-muted)]">
+                  {item.kind === "review" ? "Draft" : "Action"} · {item.detail}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       <div className="mt-5 space-y-5">
@@ -307,11 +374,11 @@ export function TriageQueue({
                 <div className="mb-1 flex items-center justify-between gap-3 px-4">
                   <h2
                     id={`queue-group-${group.id}`}
-                    className="studio-kicker text-[#c5d2d6]"
+                    className="studio-kicker"
                   >
                     {group.label}
                   </h2>
-                  <span className="studio-mono rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-[#8aa0a8]">
+                  <span className="studio-mono rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
                     {group.items.length}
                   </span>
                 </div>
@@ -322,15 +389,15 @@ export function TriageQueue({
                       type="button"
                       data-testid="priority-queue-item"
                       onClick={() => openItem(exception.id)}
-                      className="w-full rounded-2xl px-4 py-4 text-left hover:bg-white/4"
+                      className="w-full rounded-2xl px-4 py-4 text-left hover:bg-[var(--nl-surface-subtle)]"
                     >
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="font-medium">{exception.entityLabel}</p>
-                        <span className="studio-mono text-xs text-[#8aa0a8]">
+                        <span className="studio-mono text-xs text-[var(--nl-ink-2)]">
                           {priority.bucket} · {priority.score.toFixed(0)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm leading-6 text-[#8aa0a8]">{oneLine(exception.why)}</p>
+                      <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">{oneLine(exception.why)}</p>
                     </button>
                   ))}
                 </div>
@@ -341,11 +408,11 @@ export function TriageQueue({
                 key={exception.id}
                 type="button"
                 onClick={() => openItem(exception.id)}
-                className="w-full rounded-2xl px-4 py-4 text-left hover:bg-white/4"
+                className="w-full rounded-2xl px-4 py-4 text-left hover:bg-[var(--nl-surface-subtle)]"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-medium">{exception.entityLabel}</p>
-                  <span className="text-xs text-[#8aa0a8]">
+                  <span className="text-xs text-[var(--nl-ink-2)]">
                     {exception.agentStatus === "ready_for_review"
                       ? "Review"
                       : exception.agentStatus === "saving_draft"
@@ -357,19 +424,35 @@ export function TriageQueue({
                             : "Drafting"}
                   </span>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-[#8aa0a8]">
+                <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">
                   {oneLine(exception.deliverable?.subject || exception.title)}
                 </p>
               </button>
             ))}
         {view === "priority" && ranked.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">The priority queue is clear.</p>
+          <div className="px-4 py-10 text-center" data-testid="priority-queue-empty">
+            <p className="text-sm text-[var(--nl-ink-2)]">The priority queue is clear.</p>
+            {reviewCountHint > 0 || reviewCount > 0 ? (
+              <button
+                type="button"
+                className="mt-3 text-[13px] font-semibold text-[var(--nl-teal)]"
+                onClick={() => {
+                  setView("review");
+                  const first = rankedReview[0]?.id;
+                  if (first) openItem(first);
+                }}
+              >
+                Review {(reviewCountHint || reviewCount)} founding draft
+                {(reviewCountHint || reviewCount) === 1 ? "" : "s"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {view === "priority" && ranked.length > 0 && grouped.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">No actions match that search.</p>
+          <p className="px-4 py-10 text-center text-sm text-[var(--nl-ink-2)]">No actions match that search.</p>
         ) : null}
         {view === "review" && rankedReview.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-[#8aa0a8]">
+          <p className="px-4 py-10 text-center text-sm text-[var(--nl-ink-2)]">
             Nothing is waiting for review. Approve an action to start a draft.
           </p>
         ) : null}
@@ -384,11 +467,11 @@ export function TriageQueue({
         <button
           type="button"
           aria-label="Close execution drawer"
-          className="absolute inset-0 bg-black/45"
+          className="absolute inset-0 bg-[rgba(31,42,46,0.2)]"
           onClick={closeDrawer}
         />
         <aside
-          className={`absolute inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-white/10 bg-[#0c1115] shadow-[-24px_0_60px_rgba(0,0,0,0.35)] transition-transform duration-300 ${
+          className={`absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col border-l border-[var(--nl-border)] bg-[var(--nl-surface)] shadow-[var(--nl-shadow-drawer)] transition-transform duration-300 ${
             drawerOpen ? "translate-x-0" : "translate-x-full"
           }`}
           role="dialog"
@@ -396,11 +479,11 @@ export function TriageQueue({
           aria-labelledby="focus-drawer-title"
           data-testid="focus-work-drawer"
         >
-          <div className="flex items-center justify-between border-b border-white/8 px-6 py-4">
+          <div className="flex items-center justify-between border-b border-[var(--nl-border)] px-6 py-4">
             <p className="studio-kicker">Execution</p>
             <button
               type="button"
-              className="rounded-full px-3 py-1.5 text-sm text-[#9bb0b6] hover:text-white"
+              className="rounded-full px-3 py-1.5 text-sm text-[var(--nl-ink-2)] hover:text-[var(--nl-ink)]"
               data-testid="focus-drawer-close"
               onClick={closeDrawer}
             >
@@ -410,12 +493,12 @@ export function TriageQueue({
           <div className="flex-1 overflow-y-auto px-6 py-7 md:px-8">
             {selectedException ? (
               <>
-                <p className="text-sm text-[#8aa0a8]">{selectedException.entityLabel}</p>
+                <p className="text-sm text-[var(--nl-ink-2)]">{selectedException.entityLabel}</p>
                 <h2 id="focus-drawer-title" className="mt-2 font-serif text-3xl leading-tight">
                   {selectedException.title}
                 </h2>
-                <p className="mt-5 text-sm text-[#8aa0a8]">Why now</p>
-                <p className="mt-1 text-[15px] leading-7 text-[#c5d2d6]">
+                <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
+                <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
                   {twoSentences(selectedException.why)}
                 </p>
 
@@ -423,7 +506,7 @@ export function TriageQueue({
                   <div className="mt-5">
                     <button
                       type="button"
-                      className="text-sm text-[#8aa0a8] hover:text-white"
+                      className="text-sm text-[var(--nl-ink-2)] hover:text-[var(--nl-ink)]"
                       onClick={() => setScoreOpen((value) => !value)}
                     >
                       {scoreOpen ? "Hide score breakdown" : "Score breakdown"}
@@ -440,13 +523,13 @@ export function TriageQueue({
                   />
                 ) : (
                   <div className="mt-8">
-                    <label className="block text-sm text-[#9bb0b6]">
+                    <label className="block text-sm text-[var(--nl-ink-2)]">
                       Note
                       <textarea
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
                         placeholder="Optional"
-                        className="mt-2 min-h-20 w-full rounded-xl border border-white/10 bg-[#090d10] p-3 text-white"
+                        className="mt-2 min-h-20 w-full rounded-xl border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] p-3 text-[var(--nl-ink)]"
                       />
                     </label>
                     <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -458,14 +541,14 @@ export function TriageQueue({
                         Approve & Draft
                       </button>
                       <button
-                        className="rounded-full px-3 py-2 text-sm text-[#8aa0a8] hover:text-white"
+                        className="rounded-full px-3 py-2 text-sm text-[var(--nl-ink-2)] hover:text-[var(--nl-ink)]"
                         type="button"
                         onClick={() => void decide("defer")}
                       >
                         Skip
                       </button>
                       <button
-                        className="rounded-full px-3 py-2 text-sm text-[#8aa0a8] hover:text-[#ffb4b4]"
+                        className="rounded-full px-3 py-2 text-sm text-[var(--nl-ink-2)] hover:text-[#ffb4b4]"
                         type="button"
                         onClick={() => void decide("reject")}
                       >
@@ -474,10 +557,10 @@ export function TriageQueue({
                     </div>
                   </div>
                 )}
-                {message ? <p className="mt-4 text-sm text-[#d4af6a]">{message}</p> : null}
+                {message ? <p className="mt-4 text-sm text-[var(--nl-gold-ink)]">{message}</p> : null}
               </>
             ) : (
-              <p className="text-sm text-[#8aa0a8]">Select an action to begin.</p>
+              <p className="text-sm text-[var(--nl-ink-2)]">Select an action to begin.</p>
             )}
           </div>
         </aside>
@@ -487,7 +570,7 @@ export function TriageQueue({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/10 bg-[#0f151a]/95 px-4 py-2 text-sm text-[#d4af6a] shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface)] px-4 py-2 text-sm text-[var(--nl-gold-ink)] shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
         >
           {toast}
         </div>
@@ -498,11 +581,11 @@ export function TriageQueue({
 
 function ScoreWaterfall({ priority }: { priority: PriorityBreakdown }) {
   return (
-    <div className="mt-3 rounded-2xl border border-white/8 p-4">
+    <div className="mt-3 rounded-2xl border border-[var(--nl-border)] p-4">
       <div className="space-y-3">
         {priority.factors.map((factor) => (
           <div key={factor.key}>
-            <div className="flex justify-between gap-3 text-xs text-[#8aa0a8]">
+            <div className="flex justify-between gap-3 text-xs text-[var(--nl-ink-2)]">
               <span>
                 {factor.key === "demandRadar"
                   ? `Market Signal: +${factor.points} pts${factor.detail ? ` · ${factor.detail}` : ""}`
@@ -512,16 +595,16 @@ function ScoreWaterfall({ priority }: { priority: PriorityBreakdown }) {
                 {factor.raw} × {factor.weight}% = {factor.points}
               </span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/40">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--nl-surface-subtle)]">
               <div
-                className="h-1.5 rounded-full bg-white/25"
+                className="h-1.5 rounded-full bg-[var(--nl-teal)]"
                 style={{ width: `${Math.min(100, factor.raw)}%` }}
               />
             </div>
           </div>
         ))}
       </div>
-      <p className="studio-mono mt-3 text-sm text-[#8aa0a8]">
+      <p className="studio-mono mt-3 text-sm text-[var(--nl-ink-2)]">
         {priority.bucket} · {priority.score.toFixed(1)}
       </p>
     </div>

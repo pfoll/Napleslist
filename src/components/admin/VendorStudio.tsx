@@ -15,17 +15,48 @@ import {
   formatMonthlyRoiReceipt,
   type CategoryCpcInput,
 } from "@/lib/roi-receipt";
+import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
+import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
   PIPELINE_STAGES,
-  filterVendorsByStage,
+  buildVendorFilterHref,
+  filterVendorsByQuery,
+  isPaidVendor,
+  parsePaidParam,
+  parseSingleParam,
   parseVendorStageParam,
-  vendorStageHref,
+  vendorStageLabel,
+  type VendorFilterQuery,
 } from "@/lib/vendor-stage-filter";
-import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 
 const STAGES = PIPELINE_STAGES;
+
+type DrawerTab = "overview" | "drafts" | "embed";
+
+type ConfirmKind = "preferred" | "anchor" | "license";
+
+type PendingConfirm = {
+  vendorId: string;
+  kind: ConfirmKind;
+};
+
+type UndoToast = {
+  vendorId: string;
+  message: string;
+  revert: Partial<Vendor>;
+};
+
+const QUICK_ADD_JSON = `{
+  "slug": "example-hvac",
+  "name": "Example HVAC LLC",
+  "displayName": "Example HVAC",
+  "category": "HVAC",
+  "blurb": "Short editorial note.",
+  "services": ["AC Repair"]
+}`;
 
 function roiFor(
   vendorId: string | undefined,
@@ -37,12 +68,110 @@ function roiFor(
   );
 }
 
+function licenseRecordedOrChecked(vendor: Vendor): boolean {
+  return Boolean(
+    vendor.studioLicenseChecked ||
+      vendor.verifiedLicense ||
+      hasRealFlLicense(vendor),
+  );
+}
+
+function licenseChecked(vendor: Vendor): boolean {
+  return Boolean(vendor.studioLicenseChecked || vendor.verifiedLicense);
+}
+
+function tierLabel(vendor: Vendor): string {
+  if (vendor.listingTier === "anchor") return "Category Anchor";
+  if (vendor.listingTier === "preferred" || vendor.preferred) return "Preferred";
+  return "Basic";
+}
+
+function confirmCopy(kind: ConfirmKind, vendor: Vendor): { title: string; body: string } {
+  if (kind === "preferred") {
+    const nextPreferred = vendor.listingTier !== "preferred";
+    return {
+      title: nextPreferred ? "Mark as Preferred?" : "Remove Preferred?",
+      body: nextPreferred
+        ? `${vendor.displayName} will move to the Preferred listing tier.`
+        : `${vendor.displayName} will return to a Basic listing.`,
+    };
+  }
+  if (kind === "anchor") {
+    return {
+      title: "Mark as Category Anchor?",
+      body: `${vendor.displayName} will become the Category Anchor at $349 MRR.`,
+    };
+  }
+  const nextChecked = !licenseChecked(vendor);
+  return {
+    title: nextChecked ? "Mark license checked?" : "Clear license check?",
+    body: nextChecked
+      ? `Record that the Florida license for ${vendor.displayName} was checked in Studio.`
+      : `Clear the Studio license check for ${vendor.displayName}.`,
+  };
+}
+
+function patchForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
+  if (kind === "preferred") {
+    const nextPreferred = vendor.listingTier !== "preferred";
+    return {
+      listingTier: nextPreferred ? "preferred" : "basic",
+      preferred: nextPreferred,
+    };
+  }
+  if (kind === "anchor") {
+    return { listingTier: "anchor", preferred: true, mrr: 349 };
+  }
+  const nextChecked = !licenseChecked(vendor);
+  return {
+    studioLicenseChecked: nextChecked,
+    verifiedLicense: nextChecked || hasRealFlLicense(vendor),
+  };
+}
+
+function revertForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
+  if (kind === "preferred") {
+    return {
+      listingTier: vendor.listingTier,
+      preferred: vendor.preferred,
+    };
+  }
+  if (kind === "anchor") {
+    return {
+      listingTier: vendor.listingTier,
+      preferred: vendor.preferred,
+      mrr: vendor.mrr,
+    };
+  }
+  return {
+    studioLicenseChecked: Boolean(vendor.studioLicenseChecked),
+    verifiedLicense: vendor.verifiedLicense,
+  };
+}
+
+function toastMessage(kind: ConfirmKind, vendor: Vendor, patch: Partial<Vendor>): string {
+  if (kind === "preferred") {
+    return patch.listingTier === "preferred"
+      ? `${vendor.displayName} marked Preferred.`
+      : `${vendor.displayName} set to Basic.`;
+  }
+  if (kind === "anchor") {
+    return `${vendor.displayName} marked Category Anchor.`;
+  }
+  return patch.studioLicenseChecked
+    ? `${vendor.displayName} license marked checked.`
+    : `${vendor.displayName} license check cleared.`;
+}
+
 export function VendorStudio({
   vendors,
   events,
   categoryCpc,
   reportingMonth,
   initialStage = null,
+  initialPaid = false,
+  initialCategory = null,
+  initialVendor = null,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
@@ -50,62 +179,214 @@ export function VendorStudio({
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   initialStage?: PipelineStage | null;
+  initialPaid?: boolean;
+  initialCategory?: string | null;
+  initialVendor?: string | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlStage = parseVendorStageParam(searchParams.get("stage"));
-  const [stageFilter, setStageFilter] = useState<PipelineStage | null>(
-    urlStage ?? initialStage,
-  );
+  const urlPaid = parsePaidParam(searchParams.get("paid"));
+  const urlCategory = parseSingleParam(searchParams.get("category"));
+  const urlVendor = parseSingleParam(searchParams.get("vendor"));
+
+  const stageFilter = searchParams.has("stage") ? urlStage : initialStage;
+  const paidFilter = searchParams.has("paid") ? urlPaid : initialPaid;
+  const categoryFilter = searchParams.has("category") ? urlCategory : initialCategory;
+  const vendorParam = searchParams.has("vendor") ? urlVendor : initialVendor;
+
+  const [localVendors, setLocalVendors] = useState(vendors);
   const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>("overview");
   const [receiptVendorId, setReceiptVendorId] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [toast, setToast] = useState<UndoToast | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setStageFilter(urlStage);
-  }, [urlStage]);
+    setLocalVendors(vendors);
+  }, [vendors]);
 
-  const stageVendors = useMemo(
-    () => filterVendorsByStage(vendors, stageFilter),
-    [vendors, stageFilter],
+  const filterQuery: VendorFilterQuery = useMemo(
+    () => ({
+      stage: stageFilter,
+      paid: paidFilter || null,
+      category: categoryFilter,
+      vendor: vendorParam,
+    }),
+    [stageFilter, paidFilter, categoryFilter, vendorParam],
+  );
+
+  const queryVendors = useMemo(
+    () => filterVendorsByQuery(localVendors, filterQuery),
+    [localVendors, filterQuery],
   );
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase();
-    return stageVendors.filter((vendor) =>
-      `${vendor.displayName ?? ""} ${vendor.category ?? ""} ${vendor.pipelineStage ?? ""}`
+    const q = query.trim().toLowerCase();
+    if (!q) return queryVendors;
+    return queryVendors.filter((vendor) =>
+      `${vendor.displayName ?? ""} ${vendor.category ?? ""} ${vendor.pipelineStage ?? ""} ${vendor.listingTier ?? ""}`
         .toLowerCase()
         .includes(q),
     );
-  }, [stageVendors, query]);
+  }, [queryVendors, query]);
 
-  const [selectedId, setSelectedId] = useState(filtered[0]?.id);
+  useEffect(() => {
+    if (!vendorParam) return;
+    const match = localVendors.find(
+      (vendor) =>
+        vendor.id.toLowerCase() === vendorParam.toLowerCase() ||
+        vendor.slug.toLowerCase() === vendorParam.toLowerCase(),
+    );
+    if (!match) return;
+    setSelectedId(match.id);
+    setDrawerOpen(true);
+    setDrawerTab("overview");
+  }, [vendorParam, localVendors]);
+
+  useEffect(() => {
+    if (selectedId && filtered.some((vendor) => vendor.id === selectedId)) return;
+    setSelectedId(filtered[0]?.id);
+  }, [filtered, selectedId]);
+
   const selected =
-    filtered.find((vendor) => vendor.id === selectedId) ?? filtered[0] ?? null;
-  const receiptVendor = vendors.find((vendor) => vendor.id === receiptVendorId) ?? null;
-  const roi = roiFor(selected?.id, events);
+    localVendors.find((vendor) => vendor.id === selectedId) ??
+    filtered[0] ??
+    null;
+  const receiptVendor =
+    localVendors.find((vendor) => vendor.id === receiptVendorId) ?? null;
+  const confirmVendor =
+    localVendors.find((vendor) => vendor.id === pendingConfirm?.vendorId) ?? null;
 
-  function applyStage(next: PipelineStage | null) {
-    setStageFilter(next);
-    const href = vendorStageHref(next);
-    router.replace(href, { scroll: false });
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setDrawerOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  function replaceQuery(next: VendorFilterQuery) {
+    router.replace(buildVendorFilterHref(next), { scroll: false });
   }
 
   function toggleStage(stage: PipelineStage) {
-    applyStage(stageFilter === stage ? null : stage);
+    replaceQuery({
+      ...filterQuery,
+      stage: stageFilter === stage ? null : stage,
+    });
   }
 
-  async function patch(id: string, next: Partial<Vendor>) {
-    await fetch("/api/vendors", {
+  function clearStage() {
+    replaceQuery({ ...filterQuery, stage: null });
+  }
+
+  function clearPaid() {
+    replaceQuery({ ...filterQuery, paid: null });
+  }
+
+  function clearCategory() {
+    replaceQuery({ ...filterQuery, category: null });
+  }
+
+  function clearVendorParam() {
+    replaceQuery({ ...filterQuery, vendor: null });
+  }
+
+  function openDrawer(vendorId: string, tab: DrawerTab = "overview") {
+    setSelectedId(vendorId);
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  }
+
+  async function persistPatch(id: string, patch: Partial<Vendor>) {
+    const response = await fetch("/api/vendors", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, patch: next }),
+      body: JSON.stringify({ id, patch }),
     });
-    window.location.reload();
+    if (!response.ok) {
+      throw new Error("Could not save vendor");
+    }
   }
 
+  function applyLocalPatch(id: string, patch: Partial<Vendor>) {
+    setLocalVendors((current) =>
+      current.map((vendor) => (vendor.id === id ? { ...vendor, ...patch } : vendor)),
+    );
+  }
+
+  async function patchVendor(id: string, patch: Partial<Vendor>) {
+    applyLocalPatch(id, patch);
+    try {
+      await persistPatch(id, patch);
+    } catch {
+      setLocalVendors(vendors);
+    }
+  }
+
+  function requestConfirm(vendorId: string, kind: ConfirmKind) {
+    setPendingConfirm({ vendorId, kind });
+  }
+
+  async function runConfirmedAction() {
+    if (!pendingConfirm || !confirmVendor) return;
+    const { kind } = pendingConfirm;
+    const patch = patchForConfirm(kind, confirmVendor);
+    const revert = revertForConfirm(kind, confirmVendor);
+    setBusy(true);
+    applyLocalPatch(confirmVendor.id, patch);
+    setPendingConfirm(null);
+    try {
+      await persistPatch(confirmVendor.id, patch);
+      setToast({
+        vendorId: confirmVendor.id,
+        message: toastMessage(kind, confirmVendor, patch),
+        revert,
+      });
+    } catch {
+      applyLocalPatch(confirmVendor.id, revert);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undoLastAction() {
+    if (!toast) return;
+    const { vendorId, revert } = toast;
+    setToast(null);
+    applyLocalPatch(vendorId, revert);
+    try {
+      await persistPatch(vendorId, revert);
+    } catch {
+      setLocalVendors(vendors);
+    }
+  }
+
+  const emptyCopy = paidFilter
+    ? "No paid vendors match this filter."
+    : stageFilter
+      ? "No vendors in this stage."
+      : "No vendors match this filter.";
+
   return (
-    <div className="space-y-6">
-      <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-6 text-[var(--studio-ink)]">
+      <section className="studio-kpi-strip">
         {STAGES.map((stage) => {
           const active = stageFilter === stage;
           return (
@@ -121,8 +402,8 @@ export function VendorStudio({
               onClick={() => toggleStage(stage)}
             >
               <p className="studio-kicker leading-4">{stage}</p>
-              <p className="mt-2 text-2xl">
-                {vendors.filter((vendor) => vendor.pipelineStage === stage).length}
+              <p className="studio-metric mt-2 text-2xl">
+                {localVendors.filter((vendor) => vendor.pipelineStage === stage).length}
               </p>
               <div className="mt-2">
                 <ProvenancePill tag={STUDIO_PROVENANCE.vendorStageCounts} />
@@ -132,182 +413,346 @@ export function VendorStudio({
         })}
       </section>
 
-      {stageFilter ? (
-        <div
-          className="flex flex-wrap items-center gap-2"
-          data-testid="vendor-stage-filter-pill"
-        >
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-[#d5e0e3]">
-            Stage: {stageFilter}
-          </span>
-          <button
-            type="button"
-            className="rounded-full px-3 py-1 text-sm text-[#9bb0b6] hover:text-white"
-            data-testid="vendor-stage-filter-clear"
-            onClick={() => applyStage(null)}
+      <div className="flex flex-wrap items-center gap-2">
+        {stageFilter ? (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            data-testid="vendor-stage-filter-pill"
           >
-            Clear
-          </button>
-        </div>
-      ) : null}
+            <span className="rounded-full border border-[var(--studio-line)] bg-white px-3 py-1 text-sm text-[var(--studio-ink)]">
+              Stage: {stageFilter}
+            </span>
+            <button
+              type="button"
+              className="rounded-full px-3 py-1 text-sm text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+              data-testid="vendor-stage-filter-clear"
+              onClick={clearStage}
+            >
+              Clear
+            </button>
+          </div>
+        ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <aside className="studio-panel p-4">
+        {paidFilter ? (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            data-testid="vendor-paid-filter-pill"
+          >
+            <span className="rounded-full border border-[var(--studio-line)] bg-white px-3 py-1 text-sm text-[var(--studio-ink)]">
+              Paid vendors
+            </span>
+            <button
+              type="button"
+              className="rounded-full px-3 py-1 text-sm text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+              data-testid="vendor-paid-filter-clear"
+              onClick={clearPaid}
+            >
+              Clear
+            </button>
+          </div>
+        ) : null}
+
+        {categoryFilter ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[var(--studio-line)] bg-white px-3 py-1 text-sm text-[var(--studio-ink)]">
+              Category: {categoryFilter}
+            </span>
+            <button
+              type="button"
+              className="rounded-full px-3 py-1 text-sm text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+              onClick={clearCategory}
+            >
+              Clear
+            </button>
+          </div>
+        ) : null}
+
+        {vendorParam ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[var(--studio-line)] bg-white px-3 py-1 text-sm text-[var(--studio-ink)]">
+              Vendor: {vendorParam}
+            </span>
+            <button
+              type="button"
+              className="rounded-full px-3 py-1 text-sm text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+              onClick={clearVendorParam}
+            >
+              Clear
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <section className="studio-panel p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="studio-kicker">Vendor pipeline</p>
+            <p className="mt-1 text-sm text-[var(--studio-muted)]">
+              {filtered.length} listing{filtered.length === 1 ? "" : "s"}
+              {paidFilter ? " with paid billing" : ""}
+            </p>
+          </div>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filter vendors"
-            className="min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
+            className="min-h-11 w-full max-w-sm rounded-lg border border-[var(--studio-line)] bg-white px-3 text-[var(--studio-ink)]"
           />
-          <div className="mt-3 max-h-[640px] space-y-2 overflow-y-auto">
-            {filtered.length === 0 ? (
-              <p className="px-1 py-6 text-sm text-[#8aa0a8]">No vendors in this stage.</p>
-            ) : null}
-            {filtered.map((vendor) => (
-              <div
-                key={vendor.id}
-                className={`rounded-lg px-3 py-2 text-sm ${selected?.id === vendor.id ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
-              >
-                <button
-                  type="button"
-                  data-testid="vendor-list-item"
-                  data-stage={vendor.pipelineStage}
-                  onClick={() => setSelectedId(vendor.id)}
-                  className="w-full text-left"
-                >
-                  {vendor.displayName}
-                  <div className="text-xs text-[#9bb0b6]">{vendor.category} · {vendor.pipelineStage}</div>
-                  <RoiSummary counters={roiFor(vendor.id, events)} />
-                </button>
-                <button
-                  className="btn btn-ghost mt-2 min-h-9 px-3 py-1 text-xs"
-                  type="button"
-                  data-testid="roi-receipt-open"
-                  onClick={() => {
-                    setSelectedId(vendor.id);
-                    setReceiptVendorId(vendor.id);
-                  }}
-                >
-                  ROI Receipt
-                </button>
-              </div>
-            ))}
-          </div>
-        </aside>
+        </div>
 
-        {selected ? (
-          <div className="space-y-5">
-            <section key={selected.id} className="studio-panel p-5">
-              <p className="studio-kicker">Inline editor</p>
-              <h2 className="mt-2 font-serif text-3xl">{selected.displayName}</h2>
-              <p className="mt-2 text-sm text-[#9bb0b6]">
-                {selected.listingTier === "anchor"
-                  ? "Category Anchor"
-                  : selected.listingTier === "preferred"
-                    ? "Preferred Vendor"
-                    : "Basic listing"}
-                {" · "}
-                {selected.category}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  className="btn btn-gold"
-                  type="button"
-                  data-testid="roi-receipt-open-detail"
-                  onClick={() => setReceiptVendorId(selected.id)}
-                >
-                  ROI Receipt
-                </button>
-                <button className="btn btn-teal" type="button" onClick={() => patch(selected.id, { listingTier: selected.listingTier === "preferred" ? "basic" : "preferred", preferred: selected.listingTier !== "preferred" })}>
-                  Toggle Preferred
-                </button>
-                <button className="btn btn-gold" type="button" onClick={() => patch(selected.id, { listingTier: "anchor", preferred: true, mrr: 349 })}>
-                  Mark Anchor
-                </button>
-                <button className="btn btn-ghost" type="button" onClick={() => patch(selected.id, { verifiedLicense: !selected.verifiedLicense })}>
-                  {selected.verifiedLicense ? "Unverify license" : "Verify license"}
-                </button>
-              </div>
-              <label className="mt-4 block text-sm">
-                Pipeline
-                <select
-                  defaultValue={selected.pipelineStage}
-                  onChange={(event) => patch(selected.id, { pipelineStage: event.target.value as PipelineStage })}
-                  className="mt-2 min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
-                >
-                  {STAGES.map((stage) => (
-                    <option key={stage} value={stage}>{stage}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="mt-4 block text-sm">
-                MRR
-                <input
-                  type="number"
-                  defaultValue={selected.mrr}
-                  onBlur={(event) => patch(selected.id, { mrr: Number(event.target.value) })}
-                  className="mt-2 min-h-11 w-full rounded-lg border border-[#2a353a] bg-[#12181b] px-3 text-white"
-                />
-              </label>
-              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-                <RoiStat label="Views" value={roi.profile_views} />
-                <RoiStat label="Calls" value={roi.call_clicks} />
-                <RoiStat label="Web" value={roi.website_clicks} />
-                <RoiStat label="Quotes" value={roi.quote_requests} />
-              </div>
-              <p className="mt-4 text-sm text-[#9bb0b6]">{selected.blurb}</p>
-              {selected.billingStatus ? (
-                <p className="mt-2 text-xs text-[#d4af6a]">
-                  Billing {selected.billingStatus}
-                  {selected.stripeSubscriptionId ? ` · ${selected.stripeSubscriptionId}` : ""}
-                </p>
-              ) : null}
-              <div className="mt-5 border-t border-white/10 pt-4">
-                <CopyStripeCheckoutLinks />
-              </div>
-            </section>
-
-            <section className="studio-panel p-5">
-              <p className="studio-kicker">Quick Add / AI Intake</p>
-              <p className="mt-2 text-sm text-[#9bb0b6]">
-                Grok Bot can POST a structured vendor record to /api/vendors. Required fields: slug, name, displayName, category, blurb.
-              </p>
-              <pre className="mt-3 overflow-x-auto rounded-lg bg-[#12181b] p-3 text-xs">{`{
-  "slug": "example-hvac",
-  "name": "Example HVAC LLC",
-  "displayName": "Example HVAC",
-  "category": "HVAC",
-  "blurb": "Short editorial note.",
-  "services": ["AC Repair"]
-}`}</pre>
-            </section>
-
-            <section className="studio-panel p-5">
-              <p className="studio-kicker">Badge kit & founding outreach</p>
-              <CopyBlock title="Embed HTML" value={embedHtml(selected)} />
-              <CopyBlock title="Cold email" value={foundingEmail(selected)} />
-              <CopyBlock title="24-hr SMS follow-up" value={foundingSms(selected)} />
-              <CopyBlock title="30-second phone script" value={foundingPhoneScript(selected)} />
-            </section>
-
-            <section className="studio-panel p-5">
-              <p className="studio-kicker">Monthly ROI receipt</p>
-              <p className="mt-2 text-sm text-[#9bb0b6]">
-                Live profile views, call clicks, website clicks, and quote requests from the public listing.
-              </p>
-              <CopyBlock
-                title="Monthly performance summary"
-                value={formatMonthlyRoiReceipt(selected, roi, categoryCpc, reportingMonth)}
-              />
-            </section>
+        {filtered.length === 0 ? (
+          <div className="mt-4 px-1 py-8" data-testid="vendor-empty-stage">
+            <p className="studio-kicker">No matches</p>
+            <p className="mt-3 text-sm text-[var(--studio-muted)]">{emptyCopy}</p>
           </div>
         ) : (
-          <section className="studio-panel p-5" data-testid="vendor-empty-stage">
-            <p className="studio-kicker">Inline editor</p>
-            <p className="mt-3 text-sm text-[#8aa0a8]">No vendors in this stage.</p>
-          </section>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((vendor) => {
+              const counters = roiFor(vendor.id, events);
+              const showLicense = licenseRecordedOrChecked(vendor);
+              return (
+                <article
+                  key={vendor.id}
+                  className={`rounded-2xl border p-4 ${
+                    selected?.id === vendor.id
+                      ? "border-[rgba(14,86,100,0.45)] bg-[rgba(14,86,100,0.04)]"
+                      : "border-[var(--studio-line)] bg-white"
+                  }`}
+                  data-testid="vendor-list-item"
+                  data-stage={vendor.pipelineStage}
+                  data-paid={isPaidVendor(vendor) ? "true" : "false"}
+                >
+                  <button
+                    type="button"
+                    className="w-full text-left"
+                    onClick={() => setSelectedId(vendor.id)}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif text-xl text-[var(--studio-ink)]">
+                          {vendor.displayName}
+                        </h2>
+                        <p className="mt-1 text-sm text-[var(--studio-muted)]">
+                          {vendor.category}
+                        </p>
+                      </div>
+                      <span className="studio-mono rounded-full border border-[var(--studio-line)] px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--studio-teal)]">
+                        {vendorStageLabel(vendor.pipelineStage)}
+                      </span>
+                    </div>
+                  </button>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="rounded-full border border-[var(--studio-line)] px-2 py-0.5 text-xs text-[var(--studio-ink)]">
+                      {tierLabel(vendor)}
+                    </span>
+                    {showLicense ? (
+                      <span className="rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-xs text-[var(--studio-teal)]">
+                        {vendor.license
+                          ? `FL license ${vendor.license}`
+                          : "FL license checked"}
+                      </span>
+                    ) : null}
+                    {isPaidVendor(vendor) ? (
+                      <span className="rounded-full border border-[rgba(197,160,89,0.35)] px-2 py-0.5 text-xs text-[var(--studio-gold)]">
+                        Paid
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="studio-mono mt-3 text-[11px] text-[var(--studio-muted)]">
+                    Views {counters.profile_views} · Calls {counters.call_clicks} · Web{" "}
+                    {counters.website_clicks} · Quotes {counters.quote_requests}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
+                      type="button"
+                      data-testid="vendor-toggle-preferred"
+                      onClick={() => requestConfirm(vendor.id, "preferred")}
+                    >
+                      Toggle Preferred
+                    </button>
+                    <button
+                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
+                      type="button"
+                      data-testid="vendor-mark-anchor"
+                      onClick={() => requestConfirm(vendor.id, "anchor")}
+                    >
+                      Mark Anchor
+                    </button>
+                    <button
+                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
+                      type="button"
+                      data-testid="vendor-mark-license"
+                      onClick={() => requestConfirm(vendor.id, "license")}
+                    >
+                      {licenseChecked(vendor) ? "License checked" : "Mark license checked"}
+                    </button>
+                    <button
+                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
+                      type="button"
+                      data-testid="roi-receipt-open"
+                      onClick={() => {
+                        setSelectedId(vendor.id);
+                        setReceiptVendorId(vendor.id);
+                      }}
+                    >
+                      ROI Receipt
+                    </button>
+                    <button
+                      className="btn btn-teal min-h-9 px-3 py-1 text-xs"
+                      type="button"
+                      data-testid="vendor-open-drawer"
+                      onClick={() => openDrawer(vendor.id)}
+                    >
+                      Open Drawer
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
-      </div>
+      </section>
+
+      {drawerOpen && selected ? (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          <button
+            type="button"
+            aria-label="Close vendor drawer"
+            className="studio-overlay absolute inset-0"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside
+            data-testid="vendor-drawer"
+            className="studio-drawer absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="vendor-drawer-title"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--studio-line)] px-5 py-4">
+              <div>
+                <p className="studio-kicker">Vendor drawer</p>
+                <h2
+                  id="vendor-drawer-title"
+                  className="mt-1 font-serif text-2xl text-[var(--studio-ink)]"
+                >
+                  {selected.displayName}
+                </h2>
+                <p className="mt-1 text-sm text-[var(--studio-muted)]">
+                  {selected.category} · {tierLabel(selected)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded-full px-3 py-1.5 text-sm text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+                onClick={() => setDrawerOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="flex gap-1 border-b border-[var(--studio-line)] px-3 py-2">
+              {(
+                [
+                  ["overview", "Overview", "vendor-drawer-tab-overview"],
+                  ["drafts", "Drafts & Scripts", "vendor-drawer-tab-drafts"],
+                  ["embed", "Embed & Billing", "vendor-drawer-tab-embed"],
+                ] as const
+              ).map(([id, label, testId]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={testId}
+                  aria-pressed={drawerTab === id}
+                  className={`rounded-full px-3 py-1.5 text-sm ${
+                    drawerTab === id
+                      ? "bg-[rgba(14,86,100,0.1)] text-[var(--studio-teal)]"
+                      : "text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+                  }`}
+                  onClick={() => setDrawerTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-5">
+              {drawerTab === "overview" ? (
+                <OverviewTab
+                  vendor={selected}
+                  counters={roiFor(selected.id, events)}
+                  onPatch={(patch) => void patchVendor(selected.id, patch)}
+                  onConfirm={(kind) => requestConfirm(selected.id, kind)}
+                  onOpenReceipt={() => setReceiptVendorId(selected.id)}
+                />
+              ) : null}
+              {drawerTab === "drafts" ? (
+                <DraftsTab
+                  vendor={selected}
+                  counters={roiFor(selected.id, events)}
+                  categoryCpc={categoryCpc}
+                  reportingMonth={reportingMonth}
+                />
+              ) : null}
+              {drawerTab === "embed" ? <EmbedTab vendor={selected} /> : null}
+            </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {pendingConfirm && confirmVendor ? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Cancel confirmation"
+            className="studio-overlay absolute inset-0"
+            onClick={() => setPendingConfirm(null)}
+          />
+          <div className="studio-panel relative z-10 w-full max-w-md p-5">
+            <p className="studio-kicker">Confirm</p>
+            <h3 className="mt-2 font-serif text-2xl text-[var(--studio-ink)]">
+              {confirmCopy(pendingConfirm.kind, confirmVendor).title}
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--studio-muted)]">
+              {confirmCopy(pendingConfirm.kind, confirmVendor).body}
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost min-h-10 px-4 py-2 text-sm"
+                onClick={() => setPendingConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-teal min-h-10 px-4 py-2 text-sm"
+                disabled={busy}
+                onClick={() => void runConfirmedAction()}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div className="studio-toast" data-testid="vendor-undo-toast" role="status">
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            className="font-semibold text-[var(--studio-teal)]"
+            onClick={() => void undoLastAction()}
+          >
+            Undo
+          </button>
+        </div>
+      ) : null}
+
       {receiptVendor ? (
         <RoiReceiptModal
           vendor={receiptVendor}
@@ -321,37 +766,183 @@ export function VendorStudio({
   );
 }
 
-function RoiSummary({ counters }: { counters: VendorEventCounters }) {
+function OverviewTab({
+  vendor,
+  counters,
+  onPatch,
+  onConfirm,
+  onOpenReceipt,
+}: {
+  vendor: Vendor;
+  counters: VendorEventCounters;
+  onPatch: (patch: Partial<Vendor>) => void;
+  onConfirm: (kind: ConfirmKind) => void;
+  onOpenReceipt: () => void;
+}) {
   return (
-    <div className="mt-1 text-[11px] text-[#d4af6a]">
-      Views {counters.profile_views} · Calls {counters.call_clicks} · Web {counters.website_clicks} · Quotes {counters.quote_requests}
+    <div className="space-y-5">
+      <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
+      {vendor.billingStatus ? (
+        <p className="studio-mono text-xs text-[var(--studio-gold)]">
+          Billing {vendor.billingStatus}
+          {vendor.stripeSubscriptionId ? ` · ${vendor.stripeSubscriptionId}` : ""}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn btn-gold min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="roi-receipt-open-detail"
+          onClick={onOpenReceipt}
+        >
+          ROI Receipt
+        </button>
+        <button
+          className="btn btn-teal min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-toggle-preferred"
+          onClick={() => onConfirm("preferred")}
+        >
+          Toggle Preferred
+        </button>
+        <button
+          className="btn btn-gold min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-mark-anchor"
+          onClick={() => onConfirm("anchor")}
+        >
+          Mark Anchor
+        </button>
+        <button
+          className="btn btn-ghost min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-mark-license"
+          onClick={() => onConfirm("license")}
+        >
+          {licenseChecked(vendor) ? "License checked" : "Mark license checked"}
+        </button>
+      </div>
+
+      <label className="block text-sm text-[var(--studio-ink)]">
+        Pipeline
+        <select
+          value={vendor.pipelineStage}
+          onChange={(event) =>
+            onPatch({ pipelineStage: event.target.value as PipelineStage })
+          }
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 text-[var(--studio-ink)]"
+        >
+          {STAGES.map((stage) => (
+            <option key={stage} value={stage}>
+              {stage}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block text-sm text-[var(--studio-ink)]">
+        MRR
+        <input
+          type="number"
+          defaultValue={vendor.mrr}
+          key={`${vendor.id}-${vendor.mrr}`}
+          onBlur={(event) => onPatch({ mrr: Number(event.target.value) })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 text-[var(--studio-ink)]"
+        />
+      </label>
+
+      <div className="grid grid-cols-2 gap-2">
+        <RoiStat label="Views" value={counters.profile_views} />
+        <RoiStat label="Calls" value={counters.call_clicks} />
+        <RoiStat label="Web" value={counters.website_clicks} />
+        <RoiStat label="Quotes" value={counters.quote_requests} />
+      </div>
+    </div>
+  );
+}
+
+function DraftsTab({
+  vendor,
+  counters,
+  categoryCpc,
+  reportingMonth,
+}: {
+  vendor: Vendor;
+  counters: VendorEventCounters;
+  categoryCpc: CategoryCpcInput;
+  reportingMonth: string;
+}) {
+  return (
+    <div>
+      <p className="studio-kicker">Founding outreach</p>
+      <CopyBlock title="Cold email" value={foundingEmail(vendor)} />
+      <CopyBlock title="24-hr SMS follow-up" value={foundingSms(vendor)} />
+      <CopyBlock title="30-second phone script" value={foundingPhoneScript(vendor)} />
+      <CopyBlock
+        title="Monthly ROI receipt"
+        value={formatMonthlyRoiReceipt(vendor, counters, categoryCpc, reportingMonth)}
+      />
+    </div>
+  );
+}
+
+function EmbedTab({ vendor }: { vendor: Vendor }) {
+  const jsonLd = JSON.stringify(localBusinessJsonLd(vendor), null, 2);
+  return (
+    <div>
+      <p className="studio-kicker">Badge kit and billing</p>
+      <CopyBlock title="Embed HTML" value={embedHtml(vendor)} />
+      <CopyBlock title="JSON-LD" value={jsonLd} />
+      <div className="mt-5 border-t border-[var(--studio-line)] pt-4">
+        <CopyStripeCheckoutLinks />
+      </div>
+      <details className="mt-5 rounded-xl border border-[var(--studio-line)] p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-[var(--studio-ink)]">
+          Quick Add JSON
+        </summary>
+        <p className="mt-2 text-sm text-[var(--studio-muted)]">
+          POST a structured vendor record to /api/vendors. Required fields: slug, name,
+          displayName, category, blurb.
+        </p>
+        <pre className="studio-mono mt-3 overflow-x-auto rounded-lg bg-[rgba(14,86,100,0.04)] p-3 text-xs text-[var(--studio-ink)]">
+          {QUICK_ADD_JSON}
+        </pre>
+      </details>
     </div>
   );
 }
 
 function RoiStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-[#2a353a] px-3 py-2">
+    <div className="studio-kpi-tile rounded-lg border border-[var(--studio-line)] px-3 py-2">
       <p className="studio-kicker">{label}</p>
-      <p className="mt-1 text-2xl">{value}</p>
+      <p className="studio-metric mt-1 text-2xl">{value}</p>
     </div>
   );
 }
 
 function CopyBlock({ title, value }: { title: string; value: string }) {
+  const [copied, setCopied] = useState(false);
   return (
     <div className="mt-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-semibold">{title}</h3>
+        <h3 className="font-semibold text-[var(--studio-ink)]">{title}</h3>
         <button
-          className="btn btn-ghost"
+          className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
           type="button"
-          onClick={() => navigator.clipboard.writeText(value)}
+          onClick={() => {
+            void navigator.clipboard.writeText(value);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1600);
+          }}
         >
-          Copy
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-[#12181b] p-3 text-xs">{value}</pre>
+      <pre className="studio-mono mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-[rgba(14,86,100,0.04)] p-3 text-xs text-[var(--studio-ink)]">
+        {value}
+      </pre>
     </div>
   );
 }
