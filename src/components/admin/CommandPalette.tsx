@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   buildCommandPaletteItems,
+  commandPaletteActiveItem,
+  moveCommandPaletteIndex,
   searchCommandPalette,
   type CommandPaletteItem,
   type CommandPaletteInput,
@@ -20,24 +22,25 @@ export function CommandPalette({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const items = useMemo(() => buildCommandPaletteItems(catalog), [catalog]);
   const results = useMemo(() => searchCommandPalette(items, query), [items, query]);
 
   useEffect(() => {
-    if (!open) setQuery("");
+    if (!open) {
+      setQuery("");
+      setActiveIndex(0);
+    }
   }, [open]);
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        onOpenChange(!open);
-      }
-      if (event.key === "Escape" && open) onOpenChange(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onOpenChange]);
+    setActiveIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    if (activeIndex < results.length) return;
+    setActiveIndex(results.length === 0 ? 0 : results.length - 1);
+  }, [results.length, activeIndex]);
 
   function go(item: CommandPaletteItem) {
     onOpenChange(false);
@@ -49,6 +52,46 @@ export function CommandPalette({
     router.push(item.href);
   }
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onOpenChange(!open);
+        return;
+      }
+      if (!open) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onOpenChange(false);
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveIndex((current) => moveCommandPaletteIndex(current, 1, results.length));
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveIndex((current) => moveCommandPaletteIndex(current, -1, results.length));
+        return;
+      }
+      if (event.key === "Enter") {
+        const item = commandPaletteActiveItem(results, activeIndex);
+        if (!item) return;
+        event.preventDefault();
+        onOpenChange(false);
+        if (item.href.startsWith("/admin?panel=launch-readiness")) {
+          window.dispatchEvent(new CustomEvent("studio:open-launch-readiness"));
+          if (window.location.pathname !== "/admin") router.push("/admin");
+          return;
+        }
+        router.push(item.href);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onOpenChange, results, activeIndex, router]);
+
   if (!open) return null;
 
   return (
@@ -59,7 +102,11 @@ export function CommandPalette({
         className="absolute inset-0 bg-[rgba(31,42,46,0.2)] backdrop-blur-[1px]"
         onClick={() => onOpenChange(false)}
       />
-      <div className="relative mx-auto mt-[12vh] w-[min(560px,calc(100%-1.5rem))] overflow-hidden rounded-[14px] border border-[var(--nl-border)] bg-[var(--nl-surface)] shadow-[var(--nl-shadow-pop)]">
+      <div
+        className="relative mx-auto mt-[12vh] w-[min(560px,calc(100%-1.5rem))] overflow-hidden rounded-[14px] border border-[var(--nl-border)] bg-[var(--nl-surface)] shadow-[var(--nl-shadow-pop)]"
+        role="listbox"
+        aria-label="Studio command palette"
+      >
         <div className="border-b border-[var(--nl-border)] px-4 py-3">
           <input
             autoFocus
@@ -67,28 +114,43 @@ export function CommandPalette({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search drafts, vendors, categories, tools..."
             data-testid="command-palette-input"
+            aria-activedescendant={
+              results[activeIndex] ? `command-palette-option-${results[activeIndex].id}` : undefined
+            }
             className="min-h-11 w-full border-0 bg-transparent text-[14px] text-[var(--nl-ink)] outline-none placeholder:text-[var(--nl-ink-3)]"
           />
         </div>
         <ul className="max-h-[50vh] overflow-y-auto p-2">
-          {results.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left hover:bg-[rgba(14,86,100,0.08)] hover:text-[var(--nl-teal)]"
-                data-testid="command-palette-item"
-                onClick={() => go(item)}
-              >
-                <span>
-                  <span className="block text-[13.5px] font-medium text-[var(--nl-ink)]">
-                    {item.label}
+          {results.map((item, index) => {
+            const selected = index === activeIndex;
+            return (
+              <li key={item.id} role="presentation">
+                <button
+                  type="button"
+                  id={`command-palette-option-${item.id}`}
+                  role="option"
+                  aria-selected={selected}
+                  className={`flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left ${
+                    selected
+                      ? "bg-[rgba(14,86,100,0.12)] text-[var(--nl-teal)]"
+                      : "hover:bg-[rgba(14,86,100,0.08)] hover:text-[var(--nl-teal)]"
+                  }`}
+                  data-testid="command-palette-item"
+                  data-active={selected ? "true" : "false"}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => go(item)}
+                >
+                  <span>
+                    <span className="block text-[13.5px] font-medium text-[var(--nl-ink)]">
+                      {item.label}
+                    </span>
+                    <span className="text-[12px] text-[var(--nl-ink-3)]">{item.group}</span>
                   </span>
-                  <span className="text-[12px] text-[var(--nl-ink-3)]">{item.group}</span>
-                </span>
-                <span className="font-mono text-[11px] text-[var(--nl-ink-3)]">↵</span>
-              </button>
-            </li>
-          ))}
+                  <span className="font-mono text-[11px] text-[var(--nl-ink-3)]">↵</span>
+                </button>
+              </li>
+            );
+          })}
           {results.length === 0 ? (
             <li className="px-3 py-6 text-[13.5px] text-[var(--nl-ink-2)]">
               No matches for that search.

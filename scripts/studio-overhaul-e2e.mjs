@@ -55,7 +55,7 @@ async function runViewport(browser, viewport) {
   });
   const page = await context.newPage();
   const errors = await collectPage(page);
-  const summary = { viewport, routes: {}, clicks: {} };
+  const summary = { viewport, routes: {}, clicks: {}, metrics: {} };
 
   await unlockIfNeeded(page);
 
@@ -69,18 +69,63 @@ async function runViewport(browser, viewport) {
     const body = await page.locator("body").innerText();
     ok(!body.includes("Application error"), `${route} application error`);
     ok(!body.includes("—"), `${route} contains em dash`);
+    if (viewport.width <= 400) {
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      );
+      ok(!overflow, `${route} horizontal overflow at ${viewport.width}px`);
+    }
     summary.routes[route] = response.status();
   }
 
   // Focus drills and CTA
   await page.goto(base + "/admin", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(500);
+  const focusBody = await page.locator("body").innerText();
+  ok(/\b18 days\b/.test(focusBody), "Focus countdown missing 18 days");
+  ok(!/\b0 days to the Jan 15\b/.test(focusBody), "Focus countdown still shows 0 days");
+  const learning = await page.getByTestId("learning-loop-panel").innerText();
+  ok(!/Last \d+ review decisions/i.test(learning), "Learning Loop labels pending drafts as decisions");
+  ok(
+    /founding draft/i.test(learning) || /No decisions logged yet/i.test(learning),
+    "Learning Loop missing honest pending-draft copy",
+  );
+
   const realtor = page.getByTestId("tool-suite-realtor-concierge");
   await realtor.waitFor({ state: "visible", timeout: 15000 });
   const realtorText = await realtor.innerText();
   ok(realtorText.includes("Live"), "Realtor Concierge missing Live status");
   ok(realtorText.includes("/with/demo"), "Realtor Concierge missing /with/demo");
   ok(!realtorText.includes("Not live yet"), "Realtor Concierge still shows Not live yet");
+
+  if (viewport.width >= 1400) {
+    for (const id of [
+      "stripe",
+      "resend",
+      "posthog",
+      "google-search-console",
+      "quo",
+      "treg",
+      "realtor-concierge",
+    ]) {
+      const el = page.getByTestId(`tool-suite-${id}`);
+      const truncated = await el.evaluate((node) => {
+        const targets = Array.from(node.querySelectorAll("span, div"));
+        return targets.some(
+          (child) => child.scrollWidth > child.clientWidth + 1 && /\.\.\.|…/.test(child.textContent || ""),
+        );
+      });
+      ok(!truncated, `Tool Suite ${id} truncated with ellipsis at 1440`);
+      const text = await el.innerText();
+      ok(!text.includes("..."), `Tool Suite ${id} text contains ...`);
+    }
+    const gsc = await page.getByTestId("tool-suite-google-search-console").innerText();
+    ok(gsc.includes("GSC"), "GSC title missing");
+    ok(/119 sitemap URL/i.test(gsc), "GSC sitemap count missing");
+    const quo = await page.getByTestId("tool-suite-quo").innerText();
+    ok(quo.includes("Quo"), "Quo title missing");
+    ok(quo.includes("(239) 276-6060"), "Quo phone missing");
+  }
 
   const beforeScroll = await page.evaluate(() => window.scrollY);
   await page.getByTestId("ready-for-review-tile").click();
@@ -93,6 +138,10 @@ async function runViewport(browser, viewport) {
   ok(
     (await page.getByTestId("ready-for-review-tab").getAttribute("aria-pressed")) === "true",
     "Ready for Review tab not active",
+  );
+  ok(
+    (await page.getByTestId("ready-for-review-card").count()) > 0,
+    "Ready for Review card missing",
   );
   summary.clicks.readyForReview = { scrollBefore: beforeScroll, scrollAfter: afterReview };
 
@@ -112,24 +161,43 @@ async function runViewport(browser, viewport) {
     const drawerBox = await page.getByTestId("focus-work-drawer").boundingBox();
     ok(drawerBox && drawerBox.width <= 520, `drawer width ${drawerBox?.width}`);
     summary.clicks.reviewCta = "opened";
+    await page.keyboard.press("Escape");
   }
 
-  // Cmd+K
+  // Cmd+K keyboard navigation
   await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
   await page.getByTestId("command-palette").waitFor({ state: "visible", timeout: 5000 });
-  await page.getByTestId("command-palette-input").fill("stripe");
-  await page.waitForTimeout(100);
-  ok((await page.getByTestId("command-palette-item").count()) > 0, "Cmd+K stripe search empty");
-  await page.keyboard.press("Escape");
-  summary.clicks.commandPalette = "ok";
+  await page.getByTestId("command-palette-input").fill("");
+  await page.waitForTimeout(80);
+  const firstActive = await page.locator('[data-testid="command-palette-item"][data-active="true"]').count();
+  ok(firstActive === 1, "Cmd+K missing initial active item");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(80);
+  const secondHref = await page
+    .locator('[data-testid="command-palette-item"][data-active="true"]')
+    .getAttribute("id");
+  ok(Boolean(secondHref), "Cmd+K ArrowDown did not move highlight");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  ok((await page.getByTestId("command-palette").count()) === 0, "Cmd+K did not close after Enter");
+  summary.clicks.commandPalette = "arrow-enter-ok";
 
-  // Vendors drawer
+  // Vendors dense table + drawer + height
   await page.goto(base + "/admin/vendors", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(500);
+  if (viewport.width >= 1400) {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    summary.metrics.vendorsScrollHeight = height;
+    ok(height < 2200, `/admin/vendors scrollHeight ${height} >= 2200`);
+    ok((await page.getByTestId("vendor-table").count()) > 0, "vendor table missing");
+    ok((await page.getByTestId("vendor-list-item").count()) <= 15, "default page shows more than 15 rows");
+  }
   const openDrawer = page.getByTestId("vendor-open-drawer").first();
   if (await openDrawer.count()) {
     await openDrawer.click();
     await page.getByTestId("vendor-drawer").waitFor({ state: "visible", timeout: 10000 });
+    const vendorDrawer = await page.getByTestId("vendor-drawer").boundingBox();
+    ok(vendorDrawer && vendorDrawer.width <= 500, `vendor drawer width ${vendorDrawer?.width}`);
     await page.getByTestId("vendor-drawer-tab-drafts").click();
     await page.getByTestId("vendor-drawer-tab-embed").click();
     await page.getByTestId("vendor-drawer-tab-overview").click();

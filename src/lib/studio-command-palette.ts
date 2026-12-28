@@ -161,3 +161,25 @@ export function searchCommandPalette(
     .sort((a, b) => a.score - b.score || a.item.label.localeCompare(b.item.label));
   return scored.slice(0, limit).map((row) => row.item);
 }
+
+/** Move the active Cmd+K highlight, wrapping at both ends. */
+export function moveCommandPaletteIndex(
+  current: number,
+  delta: number,
+  length: number,
+): number {
+  if (length <= 0) return 0;
+  const next = current + delta;
+  if (next < 0) return length - 1;
+  if (next >= length) return 0;
+  return next;
+}
+
+export function commandPaletteActiveItem<T>(
+  results: T[],
+  activeIndex: number,
+): T | null {
+  if (results.length === 0) return null;
+  const index = Math.min(Math.max(activeIndex, 0), results.length - 1);
+  return results[index] ?? null;
+}

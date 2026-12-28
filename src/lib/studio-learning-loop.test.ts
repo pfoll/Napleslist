@@ -4,9 +4,10 @@ import { seedExceptions } from "../data/exceptions";
 import { seedVendors } from "../data/vendors";
 import {
   buildLearningLoopInsights,
+  completedReviewDecisions,
   learningLoopVisibleCopy,
 } from "./studio-learning-loop";
-import type { ExceptionItem, Vendor } from "./types";
+import type { DecisionRecord, ExceptionItem, Vendor } from "./types";
 
 function assertNoEmDash(label: string, value: string) {
   assert.equal(value.includes("—"), false, label);
@@ -28,21 +29,100 @@ describe("studio learning loop", () => {
       ],
       paidVendors: 0,
       reviewCount: 8,
+      decisions: [],
     });
 
     assert.equal(base.length >= 3, true);
-    assert.equal(
-      base.some((item) => item.id === "start-loop" || item.id === "recent-decisions"),
-      true,
-    );
+    assert.equal(base.some((item) => item.id === "pending-drafts"), true);
     assert.equal(base.some((item) => item.id === "closest-paid-seat"), true);
     assert.equal(base.some((item) => item.id === "parked-outreach"), true);
     assert.equal(base.some((item) => item.id === "demand-radar-signal"), true);
     assert.equal(
-      base.find((item) => item.id === "start-loop")?.detail.includes("8"),
+      base.find((item) => item.id === "pending-drafts")?.title.includes("8"),
       true,
     );
     assertNoEmDash("learning loop copy", learningLoopVisibleCopy(base));
+  });
+
+  it("never labels pending drafts as review decisions when zero decisions are logged", () => {
+    const pendingOnly = buildLearningLoopInsights({
+      exceptions: [
+        {
+          id: "draft-1",
+          entityLabel: "Grace Electric",
+          title: "Founding pitch draft",
+          status: "approved",
+          agentStatus: "ready_for_review",
+        } as unknown as ExceptionItem,
+        {
+          id: "draft-2",
+          entityLabel: "Absolute Air",
+          title: "Founding pitch draft",
+          status: "approved",
+          agentStatus: "ready_for_review",
+        } as unknown as ExceptionItem,
+      ],
+      vendors: seedVendors as Vendor[],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 8,
+      decisions: [],
+    });
+
+    const copy = learningLoopVisibleCopy(pendingOnly);
+    assert.equal(/Last \d+ review decisions/i.test(copy), false);
+    assert.equal(pendingOnly.some((item) => item.id === "recent-decisions"), false);
+    assert.equal(pendingOnly.some((item) => item.id === "pending-drafts"), true);
+    const pending = pendingOnly.find((item) => item.id === "pending-drafts");
+    assert.ok(pending);
+    assert.match(pending.title, /8 founding drafts ready to review/i);
+    assert.match(pending.detail, /0 completed review decisions/i);
+    assert.match(pending.detail, /approves or skips/i);
+    assert.equal(copy.toLowerCase().includes("pending drafts as review"), false);
+    assert.equal(completedReviewDecisions([]).length, 0);
+  });
+
+  it("reports completed review decisions only from logged triage outcomes", () => {
+    const decisions: DecisionRecord[] = [
+      {
+        id: "d1",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-1",
+        exceptionType: "founding-pitch",
+        entityId: "Grace Electric",
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+      {
+        id: "d2",
+        timestamp: "2026-12-28T12:05:00.000Z",
+        exceptionId: "ex-2",
+        exceptionType: "founding-pitch",
+        entityId: "Absolute Air",
+        aiRecommendation: "Defer",
+        patrickDecision: "defer",
+        reason: "Timing",
+        promotedToRule: false,
+      },
+    ];
+
+    const withDecisions = buildLearningLoopInsights({
+      exceptions: seedExceptions as ExceptionItem[],
+      vendors: seedVendors as Vendor[],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 3,
+      decisions,
+    });
+
+    assert.equal(completedReviewDecisions(decisions).length, 2);
+    assert.equal(withDecisions.some((item) => item.id === "recent-decisions"), true);
+    assert.equal(
+      withDecisions.find((item) => item.id === "recent-decisions")?.title.includes("2"),
+      true,
+    );
   });
 
   it("reacts when paid vendors and review count change", () => {
@@ -52,6 +132,7 @@ describe("studio learning loop", () => {
       parkedCount: 0,
       paidVendors: 0,
       reviewCount: 0,
+      decisions: [],
     });
     const paid = buildLearningLoopInsights({
       exceptions: [],
@@ -59,6 +140,7 @@ describe("studio learning loop", () => {
       parkedCount: 0,
       paidVendors: 2,
       reviewCount: 0,
+      decisions: [],
     });
 
     assert.equal(empty.some((item) => item.id === "start-loop-empty"), true);

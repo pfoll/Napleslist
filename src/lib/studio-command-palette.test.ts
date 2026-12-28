@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildCommandPaletteItems,
+  commandPaletteActiveItem,
+  moveCommandPaletteIndex,
   searchCommandPalette,
 } from "./studio-command-palette";
 import { buildStudioToolSuite } from "./studio-tool-suite";
@@ -54,5 +56,33 @@ describe("studio command palette indexing", () => {
 
     const radarHits = searchCommandPalette(items, "hvac");
     assert.equal(radarHits.some((item) => item.group === "Categories"), true);
+  });
+
+  it("moves ArrowDown / ArrowUp with wrap and selects Enter target", () => {
+    const items = buildCommandPaletteItems();
+    const results = searchCommandPalette(items, "");
+    assert.equal(results.length > 2, true);
+
+    assert.equal(moveCommandPaletteIndex(0, 1, results.length), 1);
+    assert.equal(moveCommandPaletteIndex(results.length - 1, 1, results.length), 0);
+    assert.equal(moveCommandPaletteIndex(0, -1, results.length), results.length - 1);
+    assert.equal(moveCommandPaletteIndex(2, -1, results.length), 1);
+    assert.equal(moveCommandPaletteIndex(0, 1, 0), 0);
+
+    const first = commandPaletteActiveItem(results, 0);
+    const second = commandPaletteActiveItem(results, 1);
+    assert.ok(first);
+    assert.ok(second);
+    assert.notEqual(first.id, second.id);
+    assert.equal(commandPaletteActiveItem(results, 0)?.href, results[0]?.href);
+
+    // Query change resets to index 0; ArrowDown then Enter selects the second hit.
+    const filtered = searchCommandPalette(items, "vendor");
+    assert.equal(filtered.length >= 1, true);
+    let active = 0;
+    active = moveCommandPaletteIndex(active, 1, filtered.length);
+    const chosen = commandPaletteActiveItem(filtered, active);
+    assert.ok(chosen);
+    assert.equal(chosen, filtered[Math.min(1, filtered.length - 1)]);
   });
 });

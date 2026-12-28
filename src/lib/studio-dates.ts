@@ -1,4 +1,6 @@
 export const STUDIO_TIME_ZONE = "America/New_York";
+/** Jan 15 Founding Class reopen, evaluated as a calendar date in America/New_York. */
+export const FOUNDING_CLASS_DATE = "2027-01-15";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
@@ -37,6 +39,18 @@ export function calendarDaysBetween(fromIso: string, toIso: string): number {
   const to = Date.parse(`${toIso}T00:00:00.000Z`);
   if (!Number.isFinite(from) || !Number.isFinite(to)) return 0;
   return Math.round((to - from) / MS_PER_DAY);
+}
+
+/**
+ * Whole calendar days remaining until the Jan 15 Founding Class (America/New_York).
+ * Uses YYYY-MM-DD calendar arithmetic so SSR (UTC process) and client (ET) agree.
+ */
+export function daysUntilFoundingClass(
+  today: string = todayIso(),
+  target: string = FOUNDING_CLASS_DATE,
+): number {
+  if (!isCalendarDate(today) || !isCalendarDate(target)) return 0;
+  return Math.max(0, calendarDaysBetween(today, target));
 }
 
 export function followUpRelativeLabel(

@@ -33,6 +33,7 @@ import {
 } from "@/lib/vendor-stage-filter";
 
 const STAGES = PIPELINE_STAGES;
+const VENDOR_PAGE_SIZE = 15;
 
 type DrawerTab = "overview" | "drafts" | "embed";
 
@@ -197,6 +198,8 @@ export function VendorStudio({
 
   const [localVendors, setLocalVendors] = useState(vendors);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("overview");
@@ -233,6 +236,20 @@ export function VendorStudio({
         .includes(q),
     );
   }, [queryVendors, query]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [stageFilter, paidFilter, categoryFilter, vendorParam, query, showAll]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / VENDOR_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageStart = showAll ? 0 : safePage * VENDOR_PAGE_SIZE;
+  const pageEnd = showAll
+    ? filtered.length
+    : Math.min(filtered.length, pageStart + VENDOR_PAGE_SIZE);
+  const pagedVendors = showAll ? filtered : filtered.slice(pageStart, pageEnd);
+  const showingFrom = filtered.length === 0 ? 0 : pageStart + 1;
+  const showingTo = pageEnd;
 
   useEffect(() => {
     if (!vendorParam) return;
@@ -483,12 +500,14 @@ export function VendorStudio({
         ) : null}
       </div>
 
-      <section className="studio-panel p-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section className="studio-panel overflow-hidden" data-testid="vendor-table-panel">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--nl-border)] px-4 py-4">
           <div>
             <p className="studio-kicker">Vendor pipeline</p>
-            <p className="mt-1 text-sm text-[var(--studio-muted)]">
-              {filtered.length} listing{filtered.length === 1 ? "" : "s"}
+            <p className="mt-1 text-sm text-[var(--studio-muted)]" data-testid="vendor-showing-range">
+              {filtered.length === 0
+                ? "Showing 0 of 0"
+                : `Showing ${showingFrom}-${showingTo} of ${filtered.length}`}
               {paidFilter ? " with paid billing" : ""}
             </p>
           </div>
@@ -501,119 +520,129 @@ export function VendorStudio({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="mt-4 px-1 py-8" data-testid="vendor-empty-stage">
+          <div className="px-4 py-8" data-testid="vendor-empty-stage">
             <p className="studio-kicker">No matches</p>
             <p className="mt-3 text-sm text-[var(--studio-muted)]">{emptyCopy}</p>
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((vendor) => {
-              const counters = roiFor(vendor.id, events);
-              const showLicense = licenseRecordedOrChecked(vendor);
-              return (
-                <article
-                  key={vendor.id}
-                  className={`rounded-2xl border p-4 ${
-                    selected?.id === vendor.id
-                      ? "border-[rgba(14,86,100,0.45)] bg-[rgba(14,86,100,0.04)]"
-                      : "border-[var(--studio-line)] bg-white"
-                  }`}
-                  data-testid="vendor-list-item"
-                  data-stage={vendor.pipelineStage}
-                  data-paid={isPaidVendor(vendor) ? "true" : "false"}
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full border-collapse text-left" data-testid="vendor-table">
+                <thead className="bg-[var(--nl-surface-subtle)]">
+                  <tr className="border-b border-[var(--nl-border)] text-[11px] uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
+                    <th className="px-4 py-2.5 font-semibold">Vendor</th>
+                    <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">Trade</th>
+                    <th className="px-3 py-2.5 font-semibold">Stage</th>
+                    <th className="hidden px-3 py-2.5 font-semibold md:table-cell">Tier</th>
+                    <th className="hidden px-3 py-2.5 font-semibold lg:table-cell">License</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedVendors.map((vendor) => {
+                    const showLicense = licenseRecordedOrChecked(vendor);
+                    const active = selected?.id === vendor.id;
+                    return (
+                      <tr
+                        key={vendor.id}
+                        className={`h-14 cursor-pointer border-b border-[#EFECE4] transition hover:bg-[var(--nl-surface-subtle)] ${
+                          active ? "bg-[rgba(14,86,100,0.05)]" : "bg-[#FFFFFF]"
+                        }`}
+                        data-testid="vendor-list-item"
+                        data-stage={vendor.pipelineStage}
+                        data-paid={isPaidVendor(vendor) ? "true" : "false"}
+                        onClick={() => openDrawer(vendor.id)}
+                      >
+                        <td className="max-w-[220px] px-4 py-2">
+                          <div className="truncate text-[13.5px] font-medium text-[var(--nl-ink)]">
+                            {vendor.displayName}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-[var(--nl-ink-3)] sm:hidden">
+                            {vendor.category}
+                          </div>
+                        </td>
+                        <td className="hidden px-3 py-2 sm:table-cell">
+                          <span className="inline-flex max-w-[140px] truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                            {vendor.category}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className="inline-flex max-w-[140px] truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            {vendorStageLabel(vendor.pipelineStage)}
+                          </span>
+                        </td>
+                        <td className="hidden px-3 py-2 md:table-cell">
+                          <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] text-[var(--nl-ink)]">
+                            {tierLabel(vendor)}
+                            {vendor.pipelineStage === "founding-pitch" ? " · Founding" : ""}
+                          </span>
+                        </td>
+                        <td className="hidden px-3 py-2 lg:table-cell">
+                          {showLicense ? (
+                            <span className="inline-flex max-w-[160px] truncate rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                              {vendor.license ? `FL ${vendor.license}` : "FL checked"}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[var(--nl-ink-3)]">-</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <button
+                            className="text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                            type="button"
+                            data-testid="vendor-open-drawer"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openDrawer(vendor.id);
+                            }}
+                          >
+                            Inspect →
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--nl-border)] px-4 py-3">
+              <p className="text-[12.5px] text-[var(--nl-ink-2)]">
+                {filtered.length === 0
+                  ? "Showing 0 of 0"
+                  : `Showing ${showingFrom}-${showingTo} of ${filtered.length}`}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="rounded-[10px] border border-[var(--nl-border)] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[var(--nl-ink-2)] disabled:opacity-40"
+                  data-testid="vendor-page-prev"
+                  disabled={showAll || safePage <= 0}
+                  onClick={() => setPage((current) => Math.max(0, current - 1))}
                 >
-                  <button
-                    type="button"
-                    className="w-full text-left"
-                    onClick={() => setSelectedId(vendor.id)}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-serif text-xl text-[var(--studio-ink)]">
-                          {vendor.displayName}
-                        </h2>
-                        <p className="mt-1 text-sm text-[var(--studio-muted)]">
-                          {vendor.category}
-                        </p>
-                      </div>
-                      <span className="studio-mono rounded-full border border-[var(--studio-line)] px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--studio-teal)]">
-                        {vendorStageLabel(vendor.pipelineStage)}
-                      </span>
-                    </div>
-                  </button>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-[var(--studio-line)] px-2 py-0.5 text-xs text-[var(--studio-ink)]">
-                      {tierLabel(vendor)}
-                    </span>
-                    {showLicense ? (
-                      <span className="rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-xs text-[var(--studio-teal)]">
-                        {vendor.license
-                          ? `FL license ${vendor.license}`
-                          : "FL license checked"}
-                      </span>
-                    ) : null}
-                    {isPaidVendor(vendor) ? (
-                      <span className="rounded-full border border-[rgba(197,160,89,0.35)] px-2 py-0.5 text-xs text-[var(--studio-gold)]">
-                        Paid
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <p className="studio-mono mt-3 text-[11px] text-[var(--studio-muted)]">
-                    Views {counters.profile_views} · Calls {counters.call_clicks} · Web{" "}
-                    {counters.website_clicks} · Quotes {counters.quote_requests}
-                  </p>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
-                      type="button"
-                      data-testid="vendor-toggle-preferred"
-                      onClick={() => requestConfirm(vendor.id, "preferred")}
-                    >
-                      Toggle Preferred
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
-                      type="button"
-                      data-testid="vendor-mark-anchor"
-                      onClick={() => requestConfirm(vendor.id, "anchor")}
-                    >
-                      Mark Anchor
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
-                      type="button"
-                      data-testid="vendor-mark-license"
-                      onClick={() => requestConfirm(vendor.id, "license")}
-                    >
-                      {licenseChecked(vendor) ? "License checked" : "Mark license checked"}
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-9 px-3 py-1 text-xs"
-                      type="button"
-                      data-testid="roi-receipt-open"
-                      onClick={() => {
-                        setSelectedId(vendor.id);
-                        setReceiptVendorId(vendor.id);
-                      }}
-                    >
-                      ROI Receipt
-                    </button>
-                    <button
-                      className="btn btn-teal min-h-9 px-3 py-1 text-xs"
-                      type="button"
-                      data-testid="vendor-open-drawer"
-                      onClick={() => openDrawer(vendor.id)}
-                    >
-                      Open Drawer
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="rounded-[10px] border border-[var(--nl-border)] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[var(--nl-ink-2)] disabled:opacity-40"
+                  data-testid="vendor-page-next"
+                  disabled={showAll || safePage >= pageCount - 1}
+                  onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
+                >
+                  Next
+                </button>
+                <button
+                  type="button"
+                  className="rounded-[10px] border border-[var(--nl-border)] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                  data-testid="vendor-show-all"
+                  aria-pressed={showAll}
+                  onClick={() => setShowAll((value) => !value)}
+                >
+                  {showAll ? "Paginate" : "Show all"}
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </section>
 
@@ -627,7 +656,7 @@ export function VendorStudio({
           />
           <aside
             data-testid="vendor-drawer"
-            className="studio-drawer absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col"
+            className="studio-drawer absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col"
             role="dialog"
             aria-modal="true"
             aria-labelledby="vendor-drawer-title"
