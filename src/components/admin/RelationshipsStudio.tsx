@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import {
   RELATIONSHIP_KPI_IDS,
@@ -17,6 +17,10 @@ import {
   type RelationshipRole,
   type RelationshipWarmth,
 } from "@/lib/relationships";
+import {
+  followUpRelativeLabel,
+  formatCalendarDate,
+} from "@/lib/studio-dates";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 
 type ContactForm = {
@@ -51,10 +55,12 @@ const emptyForm = (): ContactForm => ({
 
 export function RelationshipsStudio({
   initial,
+  initialTodayIso,
 }: {
   initial: RelationshipContact[];
+  initialTodayIso: string;
 }) {
-  const today = todayIsoDate();
+  const [today, setToday] = useState(initialTodayIso);
   const [contacts, setContacts] = useState(initial);
   const [kpi, setKpi] = useState<RelationshipKpiId>("all");
   const [addOpen, setAddOpen] = useState(false);
@@ -70,6 +76,10 @@ export function RelationshipsStudio({
   });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setToday(todayIsoDate());
+  }, []);
 
   const counts = useMemo(
     () => relationshipKpiCounts(contacts, today),
@@ -235,6 +245,13 @@ export function RelationshipsStudio({
           <p className="mt-1 max-w-2xl text-sm text-[#8aa0a8]">
             A short list of people Patrick actually knows. Every row ends in a next action.
           </p>
+          <p
+            className="mt-2 text-xs text-[#8aa0a8]"
+            data-testid="relationships-today"
+            data-today={today}
+          >
+            Today {formatCalendarDate(today)}
+          </p>
         </div>
         <button
           type="button"
@@ -319,6 +336,10 @@ export function RelationshipsStudio({
             const overdue =
               Boolean(contact.nextFollowUpDate) &&
               (contact.nextFollowUpDate ?? "") < today;
+            const followUpLabel = followUpRelativeLabel(
+              contact.nextFollowUpDate,
+              today,
+            );
             return (
               <article
                 key={contact.id}
@@ -339,9 +360,9 @@ export function RelationshipsStudio({
                     <p className="mt-2 text-xs text-[#8aa0a8]">
                       {contact.phone ? `${contact.phone} · ` : ""}
                       {contact.email ? `${contact.email} · ` : ""}
-                      Last touch {contact.lastTouchDate ?? "none"} · Follow-up{" "}
-                      {contact.nextFollowUpDate ?? "none"}
-                      {overdue ? " · Overdue" : ""}
+                      Last touch {formatCalendarDate(contact.lastTouchDate)} · Follow-up{" "}
+                      {formatCalendarDate(contact.nextFollowUpDate)}
+                      {followUpLabel ? ` · ${followUpLabel}` : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

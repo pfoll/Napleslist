@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  addCalendarDays,
+  calendarDaysBetween,
+  followUpRelativeLabel,
+  formatCalendarDate,
+  formatStudioNumber,
+  todayIso,
+} from "./studio-dates";
+
+const FROZEN_EVENING_ET = "2026-12-29T02:30:00.000Z";
+
+function runDateProbe(timeZone: string) {
+  const script = `
+    import {
+      formatCalendarDate,
+      todayIso,
+    } from "./src/lib/studio-dates.ts";
+    const frozen = new Date(${JSON.stringify(FROZEN_EVENING_ET)});
+    const naive = new Date("2026-12-28").toLocaleDateString("en-US");
+    process.stdout.write(JSON.stringify({
+      tz: process.env.TZ ?? "",
+      today: todayIso(frozen),
+      formatted: formatCalendarDate("2026-12-28"),
+      naive,
+    }));
+  `;
+  const result = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", script],
+    {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      env: { ...process.env, TZ: timeZone },
+    },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  return JSON.parse(result.stdout) as {
+    tz: string;
+    today: string;
+    formatted: string;
+    naive: string;
+  };
+}
+
+describe("Studio calendar dates", () => {
+  it("keeps YYYY-MM-DD formatting identical in UTC and America/New_York", () => {
+    const utc = runDateProbe("UTC");
+    const eastern = runDateProbe("America/New_York");
+
+    assert.equal(utc.today, "2026-12-28");
+    assert.equal(eastern.today, "2026-12-28");
+    assert.equal(utc.today, eastern.today);
+    assert.equal(utc.formatted, "2026-12-28");
+    assert.equal(eastern.formatted, "2026-12-28");
+    assert.equal(utc.formatted, eastern.formatted);
+    assert.equal(utc.naive, "12/28/2026");
+    assert.equal(eastern.naive, "12/27/2026");
+    assert.notEqual(utc.naive, eastern.naive);
+  });
+
+  it("computes Naples today from America/New_York even when the process clock is UTC", () => {
+    const frozen = new Date(FROZEN_EVENING_ET);
+    assert.equal(frozen.toISOString().slice(0, 10), "2026-12-29");
+    assert.equal(todayIso(frozen), "2026-12-28");
+    assert.equal(formatCalendarDate("2026-12-28"), "2026-12-28");
+    assert.equal(formatCalendarDate(undefined), "none");
+    assert.equal(formatCalendarDate(""), "none");
+    assert.equal(addCalendarDays("2026-12-28", 14), "2027-01-11");
+    assert.equal(calendarDaysBetween("2026-12-01", "2026-12-28"), 27);
+    assert.equal(followUpRelativeLabel("2026-12-28", "2026-12-28"), "Due today");
+    assert.equal(followUpRelativeLabel("2026-12-27", "2026-12-28"), "1 day overdue");
+    assert.equal(followUpRelativeLabel("2026-12-01", "2026-12-28"), "27 days overdue");
+    assert.equal(formatStudioNumber(1234567), "1,234,567");
+  });
+
+  it("keeps Studio date helpers free of em dashes and restricted copy", () => {
+    for (const relative of [
+      "src/lib/studio-dates.ts",
+      "src/lib/studio-dates.test.ts",
+      "src/app/admin/relationships/page.tsx",
+      "src/components/admin/RelationshipsStudio.tsx",
+      "scripts/hydration-e2e.mjs",
+    ]) {
+      const source = readFileSync(join(process.cwd(), relative), "utf8");
+      assert.equal(source.includes("\u2014"), false, relative);
+      const lower = source.toLowerCase();
+      assert.equal(lower.includes("din" + "ing"), false, relative);
+      assert.equal(lower.includes("restau" + "rant"), false, relative);
+    }
+  });
+});

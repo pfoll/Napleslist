@@ -1,6 +1,12 @@
 import { RelationshipsStudio } from "@/components/admin/RelationshipsStudio";
-import { listRelationships } from "@/lib/relationships";
+import { listRelationships, todayIsoDate } from "@/lib/relationships";
 
 export default async function AdminRelationshipsPage() {
-  return <RelationshipsStudio initial={await listRelationships()} />;
+  const initialTodayIso = todayIsoDate();
+  return (
+    <RelationshipsStudio
+      initial={await listRelationships(initialTodayIso)}
+      initialTodayIso={initialTodayIso}
+    />
+  );
 }

@@ -12,8 +12,10 @@ import {
   relationshipsVisibleCopy,
   seedRelationshipContacts,
   sortRelationships,
+  todayIsoDate,
   type RelationshipContact,
 } from "./relationships";
+import { formatCalendarDate, todayIso } from "./studio-dates";
 import {
   DEFAULT_RELATIONSHIPS_WEBHOOK_URL,
   buildRelationshipWebhookPayload,
@@ -276,6 +278,9 @@ describe("Studio relationships CRM", () => {
       "src/app/admin/relationships/page.tsx",
       "src/components/admin/RelationshipsStudio.tsx",
       "src/components/admin/StudioShell.tsx",
+      "src/lib/studio-dates.ts",
+      "src/lib/studio-dates.test.ts",
+      "scripts/hydration-e2e.mjs",
     ];
     for (const relative of files) {
       const source = readFileSync(join(process.cwd(), relative), "utf8");
@@ -309,6 +314,25 @@ describe("Studio relationships CRM", () => {
     );
     assert.equal(shell.includes("/admin/relationships"), true);
     assert.equal(shell.includes("Relationships"), true);
+
+    const page = readFileSync(
+      join(process.cwd(), "src/app/admin/relationships/page.tsx"),
+      "utf8",
+    );
+    const studio = readFileSync(
+      join(process.cwd(), "src/components/admin/RelationshipsStudio.tsx"),
+      "utf8",
+    );
+    assert.equal(page.includes("initialTodayIso"), true);
+    assert.equal(page.includes("todayIsoDate()"), true);
+    assert.equal(studio.includes("initialTodayIso"), true);
+    assert.equal(studio.includes("useState(initialTodayIso)"), true);
+    assert.equal(studio.includes("formatCalendarDate"), true);
+    assert.equal(studio.includes("toLocaleDateString"), false);
+    assert.equal(studio.includes("const today = todayIsoDate()"), false);
+    assert.equal(todayIsoDate(new Date("2026-12-29T02:30:00.000Z")), "2026-12-28");
+    assert.equal(todayIso(new Date("2026-12-29T02:30:00.000Z")), "2026-12-28");
+    assert.equal(formatCalendarDate("2026-12-28"), "2026-12-28");
 
     const draft = relationshipHeyDraft(seedRelationshipContacts()[0]!);
     assert.equal(draft.from, "patrick@napleslist.com");

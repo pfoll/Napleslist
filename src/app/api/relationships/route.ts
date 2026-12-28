@@ -70,7 +70,7 @@ async function emit(
 
 export async function GET(request: Request) {
   if (!requestHasAdminKey(request)) return unauthorized();
-  return NextResponse.json({ contacts: await listRelationships() });
+  return NextResponse.json({ contacts: await listRelationships(todayIsoDate()) });
 }
 
 export async function POST(request: Request) {

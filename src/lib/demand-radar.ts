@@ -301,7 +301,7 @@ export function demandRadarFactor(
 
 export function marketSignalDetail(signal: DemandRadarSignal | null | undefined): string {
   if (!signal) return "No Demand Radar match for this exception";
-  const value = Math.round(signal.monthlyCommercialSearchValue).toLocaleString();
+  const value = Math.round(signal.monthlyCommercialSearchValue).toLocaleString("en-US");
   return `${signal.category} · Mismatch ${Math.round(signal.mismatchScore)} · $${value}/mo search value`;
 }
 
