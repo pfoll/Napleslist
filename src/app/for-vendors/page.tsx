@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
 import { PublicShell } from "@/components/site/PublicShell";
@@ -5,11 +6,17 @@ import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { stripeLinkById } from "@/lib/stripe-links";
 import { listPublicVendors } from "@/lib/store";
 import type { Vendor } from "@/lib/types";
 
-export const metadata = { title: "For Vendors" };
+export const metadata: Metadata = pageSocialMetadata({
+  title: "For Vendors | Naples List",
+  description:
+    "Reach Naples homeowners who do not shop on price. Category Anchor and Preferred Vendor seats on a short local list, with no lead auctions.",
+  path: "/for-vendors",
+});
 
 export default async function ForVendorsPage({
   searchParams,

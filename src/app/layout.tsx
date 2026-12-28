@@ -38,12 +38,21 @@ export const metadata: Metadata = {
     siteName: "Naples List",
     locale: "en_US",
     type: "website",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Naples List: Vetted Naples Home Services and Wednesday Homeowner Letter",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Naples List: The locals' guide to Naples, Florida",
     description:
       "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
+    images: ["/opengraph-image"],
   },
 };
 

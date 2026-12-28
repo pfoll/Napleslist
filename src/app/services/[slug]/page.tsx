@@ -8,11 +8,11 @@ import { VendorEventTracker } from "@/components/site/VendorEventTracker";
 import { VendorProfileActions } from "@/components/site/VendorProfileActions";
 import { categoryToSlug, vendorsInCategory } from "@/lib/category-slug";
 import {
-  absoluteUrl,
   localBusinessJsonLd,
   vendorProfileDescription,
   vendorProfileTitle,
 } from "@/lib/seo";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { getPublicVendorBySlug, listPublicVendors } from "@/lib/store";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
@@ -42,20 +42,11 @@ export async function generateMetadata({
   }
   const title = vendorProfileTitle(vendor as Vendor);
   const description = vendorProfileDescription(vendor as Vendor);
-  const url = absoluteUrl(`/services/${vendor.slug}`);
-  return {
-    title: { absolute: title },
+  return pageSocialMetadata({
+    title,
     description,
-    alternates: { canonical: url },
-    openGraph: {
-      title,
-      description,
-      url,
-      siteName: "Naples List",
-      locale: "en_US",
-      type: "website",
-    },
-  };
+    path: `/services/${vendor.slug}`,
+  });
 }
 
 export default async function VendorProfilePage({

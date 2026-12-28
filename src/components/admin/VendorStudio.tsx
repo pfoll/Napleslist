@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
+import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
 import {
   embedHtml,
   foundingEmail,
   foundingPhoneScript,
   foundingSms,
-  roiReceipt,
 } from "@/lib/outreach";
+import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
 import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 
@@ -33,31 +34,18 @@ function roiFor(
 
 export function VendorStudio({
   vendors,
-  metrics,
   events,
 }: {
   vendors: Vendor[];
-  metrics: VendorMetrics[];
+  metrics?: VendorMetrics[];
   events: VendorEventCounters[];
 }) {
   const [selectedId, setSelectedId] = useState(vendors[0]?.id);
   const [query, setQuery] = useState("");
+  const [receiptVendorId, setReceiptVendorId] = useState<string | null>(null);
   const selected = vendors.find((vendor) => vendor.id === selectedId) ?? vendors[0];
+  const receiptVendor = vendors.find((vendor) => vendor.id === receiptVendorId) ?? null;
   const roi = roiFor(selected?.id, events);
-  const metric = metrics.find((item) => item.vendorId === selected?.id) ?? {
-    vendorId: selected?.id ?? "",
-    profileViews: roi.profile_views,
-    callClicks: roi.call_clicks,
-    quoteClicks: roi.quote_requests,
-    newsletterImpressions: 0,
-    nextSpotlightDate: "After first paid Preferred month",
-  };
-  const liveMetric = {
-    ...metric,
-    profileViews: roi.profile_views,
-    callClicks: roi.call_clicks,
-    quoteClicks: roi.quote_requests,
-  };
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
@@ -96,16 +84,31 @@ export function VendorStudio({
           />
           <div className="mt-3 max-h-[640px] space-y-2 overflow-y-auto">
             {filtered.map((vendor) => (
-              <button
+              <div
                 key={vendor.id}
-                type="button"
-                onClick={() => setSelectedId(vendor.id)}
-                className={`w-full rounded-lg px-3 py-2 text-left text-sm ${selected?.id === vendor.id ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
+                className={`rounded-lg px-3 py-2 text-sm ${selected?.id === vendor.id ? "bg-[#0E5664]" : "border border-[#2a353a]"}`}
               >
-                {vendor.displayName}
-                <div className="text-xs text-[#9bb0b6]">{vendor.category} · {vendor.pipelineStage}</div>
-                <RoiSummary counters={roiFor(vendor.id, events)} />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(vendor.id)}
+                  className="w-full text-left"
+                >
+                  {vendor.displayName}
+                  <div className="text-xs text-[#9bb0b6]">{vendor.category} · {vendor.pipelineStage}</div>
+                  <RoiSummary counters={roiFor(vendor.id, events)} />
+                </button>
+                <button
+                  className="btn btn-ghost mt-2 min-h-9 px-3 py-1 text-xs"
+                  type="button"
+                  data-testid="roi-receipt-open"
+                  onClick={() => {
+                    setSelectedId(vendor.id);
+                    setReceiptVendorId(vendor.id);
+                  }}
+                >
+                  ROI Receipt
+                </button>
+              </div>
             ))}
           </div>
         </aside>
@@ -125,6 +128,14 @@ export function VendorStudio({
                 {selected.category}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  className="btn btn-gold"
+                  type="button"
+                  data-testid="roi-receipt-open-detail"
+                  onClick={() => setReceiptVendorId(selected.id)}
+                >
+                  ROI Receipt
+                </button>
                 <button className="btn btn-teal" type="button" onClick={() => patch(selected.id, { listingTier: selected.listingTier === "preferred" ? "basic" : "preferred", preferred: selected.listingTier !== "preferred" })}>
                   Toggle Preferred
                 </button>
@@ -202,11 +213,18 @@ export function VendorStudio({
               <p className="mt-2 text-sm text-[#9bb0b6]">
                 Live profile views, call clicks, website clicks, and quote requests from the public listing.
               </p>
-              <CopyBlock title="Four-line receipt" value={roiReceipt(selected, liveMetric)} />
+              <CopyBlock title="Monthly performance summary" value={formatMonthlyRoiReceipt(selected, roi)} />
             </section>
           </div>
         ) : null}
       </div>
+      {receiptVendor ? (
+        <RoiReceiptModal
+          vendor={receiptVendor}
+          counters={roiFor(receiptVendor.id, events)}
+          onClose={() => setReceiptVendorId(null)}
+        />
+      ) : null}
     </div>
   );
 }

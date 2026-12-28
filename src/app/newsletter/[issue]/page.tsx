@@ -3,9 +3,10 @@ import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
 import { NewsletterIssueArticle } from "@/components/site/NewsletterIssueArticle";
 import { PublicShell } from "@/components/site/PublicShell";
-import { newsletterIssueUrl, newsletterIssues } from "@/data/newsletter";
+import { newsletterIssues } from "@/data/newsletter";
 import { getIssue, shouldRedirectNewsletterSlug } from "@/lib/newsletter";
 import { newsletterArticleJsonLd } from "@/lib/seo";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 
 export function generateStaticParams() {
   return newsletterIssues.map((issue) => ({ issue: issue.slug }));
@@ -23,27 +24,14 @@ export async function generateMetadata({
   }
 
   const title = `${issue.title} | Naples List`;
-  const url = newsletterIssueUrl(issue.slug);
 
-  return {
-    title: { absolute: title },
+  return pageSocialMetadata({
+    title,
     description: issue.description,
-    alternates: { canonical: url },
-    openGraph: {
-      title,
-      description: issue.description,
-      url,
-      siteName: "Naples List",
-      locale: "en_US",
-      type: "article",
-      publishedTime: issue.isoDate,
-    },
-    twitter: {
-      card: "summary",
-      title,
-      description: issue.description,
-    },
-  };
+    path: `/newsletter/${issue.slug}`,
+    type: "article",
+    publishedTime: issue.isoDate,
+  });
 }
 
 export default async function NewsletterIssuePage({

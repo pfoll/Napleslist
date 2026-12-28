@@ -4,22 +4,14 @@ import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCa
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { estimateReadMinutes, newsletterIssues } from "@/data/newsletter";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 
-export const metadata: Metadata = {
-  title: { absolute: "Wednesday Newsletter | Naples List" },
+export const metadata: Metadata = pageSocialMetadata({
+  title: "Wednesday Newsletter | Naples List",
   description:
     "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
-  alternates: { canonical: "https://napleslist.com/newsletter" },
-  openGraph: {
-    title: "Wednesday Newsletter | Naples List",
-    description:
-      "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
-    url: "https://napleslist.com/newsletter",
-    siteName: "Naples List",
-    locale: "en_US",
-    type: "website",
-  },
-};
+  path: "/newsletter",
+});
 
 export default function NewsletterArchivePage() {
   return (

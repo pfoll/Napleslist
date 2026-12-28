@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
@@ -7,7 +8,15 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
 import { latestIssue } from "@/lib/newsletter";
 import { HOME_SEARCH_PLACEHOLDER } from "@/lib/search";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
+
+export const metadata: Metadata = pageSocialMetadata({
+  title: "Naples List: The locals' guide to Naples, Florida",
+  description:
+    "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
+  path: "/",
+});
 
 const pills = [
   { href: "/services", label: "Services" },

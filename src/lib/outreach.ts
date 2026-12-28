@@ -1,4 +1,5 @@
-import type { Vendor } from "@/lib/types";
+import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
+import type { Vendor, VendorEventCounters } from "@/lib/types";
 
 export function profileUrl(vendor: Vendor): string {
   return `https://napleslist.com/services/${vendor.slug}`;
@@ -30,21 +31,27 @@ export function foundingPhoneScript(vendor: Vendor): string {
   return `Hi, this is Patrick with Naples List. We keep a short, curated list for Naples homeowners who do not shop on price — no lead auctions. ${vendor.displayName} is already on the ${vendor.category} page at napleslist.com/services/${vendor.slug}. We have a limited founding Preferred seat at $99 a month, and one Anchor seat for the trade. I can send the badge and the live profile if you want to look before deciding.`;
 }
 
-export function roiReceipt(vendor: Vendor, metrics: {
-  profileViews: number;
-  callClicks: number;
-  quoteClicks: number;
-  newsletterImpressions: number;
-  nextSpotlightDate: string;
-}): string {
-  return `${vendor.displayName} — Naples List monthly receipt
-
-Profile views: ${metrics.profileViews}
-Direct call / quote clicks: ${metrics.callClicks + metrics.quoteClicks}
-Newsletter impressions: ${metrics.newsletterImpressions}
-Next spotlight date: ${metrics.nextSpotlightDate}
-
-Live profile: ${profileUrl(vendor)}`;
+export function roiReceipt(
+  vendor: Vendor,
+  metrics: {
+    profileViews: number;
+    callClicks: number;
+    quoteClicks: number;
+    websiteClicks?: number;
+    newsletterImpressions?: number;
+    nextSpotlightDate?: string;
+  },
+): string {
+  const counters: Pick<
+    VendorEventCounters,
+    "profile_views" | "call_clicks" | "website_clicks" | "quote_requests"
+  > = {
+    profile_views: metrics.profileViews,
+    call_clicks: metrics.callClicks,
+    website_clicks: metrics.websiteClicks ?? 0,
+    quote_requests: metrics.quoteClicks,
+  };
+  return formatMonthlyRoiReceipt(vendor, counters);
 }
 
 export function embedHtml(vendor: Vendor): string {
