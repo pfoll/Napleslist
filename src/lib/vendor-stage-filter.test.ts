@@ -60,9 +60,10 @@ describe("vendor stage URL filter", () => {
     assert.equal(filterVendorsByStage(vendors, null).length, 4);
   });
 
-  it("builds MRR drill-through hrefs from paid vendor count", () => {
-    assert.equal(mrrRunRateVendorHref(0), "/admin/vendors?stage=founding-pitch");
-    assert.equal(mrrRunRateVendorHref(1), "/admin/vendors?stage=active-preferred");
+  it("builds MRR and Active Paid Pros drills to the paid filter, never founding-pitch", () => {
+    assert.equal(mrrRunRateVendorHref(0), "/admin/vendors?paid=true");
+    assert.equal(mrrRunRateVendorHref(1), "/admin/vendors?paid=true");
+    assert.equal(mrrRunRateVendorHref(0).includes("founding-pitch"), false);
     assert.equal(vendorStageHref(null), "/admin/vendors");
     assert.equal(vendorStageHref("renewal-due"), "/admin/vendors?stage=renewal-due");
   });

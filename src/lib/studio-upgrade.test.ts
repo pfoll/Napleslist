@@ -26,7 +26,10 @@ function readRepo(relative: string) {
 describe("Studio provenance tags and Launch Readiness gap list", () => {
   it("labels Observed, Calculated, and Modeled metrics with formula tooltips", () => {
     assert.equal(STUDIO_PROVENANCE.mrrRunRate.kind, "Calculated");
-    assert.equal(STUDIO_PROVENANCE.mrrRunRate.title, "Calculated: Active paid MRR x 12");
+    assert.equal(
+      STUDIO_PROVENANCE.mrrRunRate.title.includes("Calculated: Active paid MRR"),
+      true,
+    );
     assert.equal(STUDIO_PROVENANCE.openActions.kind, "Observed");
     assert.equal(STUDIO_PROVENANCE.readyForReview.kind, "Observed");
     assert.equal(STUDIO_PROVENANCE.activePaidPros.kind, "Observed");

@@ -4,17 +4,26 @@ import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
 import { listMetrics, listVendorEvents, listVendors } from "@/lib/store";
-import { parseVendorStageParam } from "@/lib/vendor-stage-filter";
+import {
+  parsePaidParam,
+  parseSingleParam,
+  parseVendorStageParam,
+} from "@/lib/vendor-stage-filter";
 
 export default async function AdminVendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string | string[] }>;
+  searchParams: Promise<{
+    stage?: string | string[];
+    paid?: string | string[];
+    category?: string | string[];
+    vendor?: string | string[];
+  }>;
 }) {
   const params = await searchParams;
   const radar = await loadDemandRadar();
   return (
-    <Suspense fallback={<p className="text-sm text-[#8aa0a8]">Loading vendors.</p>}>
+    <Suspense fallback={<p className="studio-muted text-sm">Loading vendors.</p>}>
       <VendorStudio
         vendors={await listVendors()}
         metrics={await listMetrics()}
@@ -22,6 +31,9 @@ export default async function AdminVendorsPage({
         categoryCpc={resolveCategoryCpcRows(radar)}
         reportingMonth={reportingMonthLabel()}
         initialStage={parseVendorStageParam(params.stage)}
+        initialPaid={parsePaidParam(params.paid)}
+        initialCategory={parseSingleParam(params.category)}
+        initialVendor={parseSingleParam(params.vendor)}
       />
     </Suspense>
   );
