@@ -1,5 +1,5 @@
 import type { EnrichedDemandRadarCategory } from "@/lib/demand-radar";
-import type { ExceptionItem, PipelineStage, Vendor } from "@/lib/types";
+import type { DecisionRecord, ExceptionItem, PipelineStage, Vendor } from "@/lib/types";
 
 export type LearningLoopInsight = {
   id: string;
@@ -17,6 +17,8 @@ export type LearningLoopInput = {
   demandCategories?: EnrichedDemandRadarCategory[];
   paidVendors: number;
   reviewCount: number;
+  /** Logged Patrick triage decisions (approve / modify / defer / reject). */
+  decisions?: DecisionRecord[];
 };
 
 function stageCount(vendors: Vendor[], stage: PipelineStage): number {
@@ -30,23 +32,40 @@ function topDemandOpportunity(
   return [...categories].sort((a, b) => b.mismatch_score - a.mismatch_score)[0] ?? null;
 }
 
-function recentReviewDecisions(exceptions: ExceptionItem[]): ExceptionItem[] {
-  return exceptions
+/**
+ * Completed review decisions are logged triage outcomes only.
+ * Pending drafts (ready_for_review / saving_draft / dispatched) are never counted here.
+ */
+export function completedReviewDecisions(
+  decisions: DecisionRecord[] | undefined,
+): DecisionRecord[] {
+  return (decisions ?? [])
     .filter((item) =>
-      ["ready_for_review", "completed", "saving_draft", "dispatched", "failed"].includes(
-        item.agentStatus ?? "",
-      ),
+      ["approve", "modify", "defer", "reject"].includes(item.patrickDecision),
     )
     .slice(0, 3);
+}
+
+function decisionLabel(decision: DecisionRecord): string {
+  const verb =
+    decision.patrickDecision === "approve"
+      ? "Approved"
+      : decision.patrickDecision === "modify"
+        ? "Modified"
+        : decision.patrickDecision === "defer"
+          ? "Skipped"
+          : "Rejected";
+  return `${verb} ${decision.entityId || decision.exceptionId}`;
 }
 
 /**
  * Builds the Focus "What Studio learned" panel from live Studio state.
  * Never returns a hardcoded bullet list; every insight is derived from inputs.
+ * Never labels pending drafts as "review decisions".
  */
 export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoopInsight[] {
   const insights: LearningLoopInsight[] = [];
-  const decisions = recentReviewDecisions(input.exceptions);
+  const decisions = completedReviewDecisions(input.decisions);
   const foundingPitch = stageCount(input.vendors, "founding-pitch");
   const researched = stageCount(input.vendors, "researched");
   const activePreferred = stageCount(input.vendors, "active-preferred");
@@ -54,30 +73,29 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
   const coveredCategories = new Set(
     input.vendors.map((vendor) => vendor.category).filter(Boolean),
   ).size;
+  const pendingDrafts = Math.max(0, input.reviewCount);
 
   if (decisions.length > 0) {
-    const labels = decisions
-      .map((item) => item.entityLabel || item.title || item.id)
-      .filter(Boolean)
-      .slice(0, 3);
+    const labels = decisions.map(decisionLabel).slice(0, 3);
     insights.push({
       id: "recent-decisions",
       title: `Last ${labels.length} review decision${labels.length === 1 ? "" : "s"}`,
       detail: labels.join(", "),
       provenance: "Observed",
       actionLabel:
-        input.reviewCount > 0
-          ? `Review ${input.reviewCount} draft${input.reviewCount === 1 ? "" : "s"}`
+        pendingDrafts > 0
+          ? `Review ${pendingDrafts} draft${pendingDrafts === 1 ? "" : "s"}`
           : undefined,
-      actionHref: input.reviewCount > 0 ? "/admin?view=review" : undefined,
+      actionHref: pendingDrafts > 0 ? "/admin?view=review" : undefined,
     });
-  } else if (input.reviewCount > 0) {
+  } else if (pendingDrafts > 0) {
     insights.push({
-      id: "start-loop",
-      title: "No decisions logged yet",
-      detail: `Review the ${input.reviewCount} draft${input.reviewCount === 1 ? "" : "s"} to start the loop.`,
+      id: "pending-drafts",
+      title: `${pendingDrafts} founding draft${pendingDrafts === 1 ? "" : "s"} ready to review`,
+      detail:
+        "0 completed review decisions logged yet. Studio will log patterns as Patrick approves or skips them.",
       provenance: "Observed",
-      actionLabel: `Review ${input.reviewCount} founding draft${input.reviewCount === 1 ? "" : "s"}`,
+      actionLabel: `Review ${pendingDrafts} founding draft${pendingDrafts === 1 ? "" : "s"}`,
       actionHref: "/admin?view=review",
     });
   } else {

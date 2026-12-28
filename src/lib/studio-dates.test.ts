@@ -4,8 +4,10 @@ import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  FOUNDING_CLASS_DATE,
   addCalendarDays,
   calendarDaysBetween,
+  daysUntilFoundingClass,
   followUpRelativeLabel,
   formatCalendarDate,
   formatStudioNumber,
@@ -81,6 +83,15 @@ describe("Studio calendar dates", () => {
     assert.equal(formatStudioUsd(68.42), "$68.42");
     assert.equal(reportingMonthLabel(new Date("2027-01-01T04:30:00.000Z")), "December 2026");
     assert.equal(reportingMonthLabel(new Date("2026-12-28T17:00:00.000Z")), "December 2026");
+  });
+
+  it("counts days until the 2027-01-15 Founding Class in America/New_York", () => {
+    assert.equal(FOUNDING_CLASS_DATE, "2027-01-15");
+    assert.equal(daysUntilFoundingClass("2026-12-28"), 18);
+    assert.equal(daysUntilFoundingClass("2027-01-14"), 1);
+    assert.equal(daysUntilFoundingClass("2027-01-15"), 0);
+    assert.equal(daysUntilFoundingClass("2027-01-16"), 0);
+    assert.equal(daysUntilFoundingClass("2026-01-15"), 365);
   });
 
   it("keeps Studio date helpers free of em dashes and restricted copy", () => {

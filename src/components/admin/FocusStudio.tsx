@@ -13,6 +13,7 @@ import {
   type MrrRunRateMetric,
 } from "@/lib/mrr-run-rate";
 import { isReadyForReviewItem } from "@/lib/queue-review";
+import { daysUntilFoundingClass } from "@/lib/studio-dates";
 import { buildLearningLoopInsights } from "@/lib/studio-learning-loop";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 import { buildStudioToolSuite } from "@/lib/studio-tool-suite";
@@ -20,6 +21,7 @@ import { activePaidProsHref, vendorStageHref } from "@/lib/vendor-stage-filter";
 import type { Vendor } from "@/lib/types";
 import type {
   AutonomyReadiness,
+  DecisionRecord,
   ExceptionItem,
   ExceptionType,
   ScoringWeights,
@@ -32,13 +34,6 @@ type Telemetry = {
 };
 
 type FocusTile = "customer" | "mrr" | "founding" | "review" | "priority" | "launch";
-
-function daysToFounding(todayIso: string, target = "2026-01-15"): number {
-  const start = Date.parse(`${todayIso}T12:00:00.000Z`);
-  const end = Date.parse(`${target}T12:00:00.000Z`);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
-  return Math.max(0, Math.ceil((end - start) / 86_400_000));
-}
 
 export function FocusStudio({
   metric,
@@ -57,6 +52,7 @@ export function FocusStudio({
   checkoutLinkCount = 3,
   todayIso = "2026-12-28",
   greeting = "Good afternoon",
+  decisions = [],
 }: {
   metric: MrrRunRateMetric;
   exceptions: ExceptionItem[];
@@ -75,6 +71,7 @@ export function FocusStudio({
   checkoutLinkCount?: number;
   todayIso?: string;
   greeting?: string;
+  decisions?: DecisionRecord[];
 }) {
   const [view, setView] = useState<QueueView>("review");
   const [selectedTile, setSelectedTile] = useState<FocusTile>("review");
@@ -87,7 +84,7 @@ export function FocusStudio({
   const researchedCount = vendors.length;
   const paidHref = activePaidProsHref();
   const foundingHref = vendorStageHref("founding-pitch");
-  const daysLeft = daysToFounding(todayIso);
+  const daysLeft = daysUntilFoundingClass(todayIso);
 
   const tools = useMemo(
     () =>
@@ -119,8 +116,9 @@ export function FocusStudio({
         demandCategories,
         paidVendors: metric.paidVendors,
         reviewCount,
+        decisions,
       }),
-    [exceptions, vendors, parkedCount, demandCategories, metric.paidVendors, reviewCount],
+    [exceptions, vendors, parkedCount, demandCategories, metric.paidVendors, reviewCount, decisions],
   );
 
   function openQueue(next: QueueView, tile: FocusTile) {
@@ -323,7 +321,7 @@ export function FocusStudio({
                   }`}
                   aria-hidden="true"
                 />
-                <span className="truncate text-[12.5px] font-semibold text-[var(--nl-ink)]">
+                <span className="whitespace-nowrap text-[12.5px] font-semibold text-[var(--nl-ink)]">
                   {tool.name}
                 </span>
                 <span
@@ -333,8 +331,8 @@ export function FocusStudio({
                   ↗
                 </span>
               </div>
-              <div className="truncate text-[12px] tabular-nums text-[var(--nl-ink-2)]">
-                {tool.id === "realtor-concierge" ? "Live · /with/demo" : tool.detail}
+              <div className="whitespace-nowrap text-[12px] tabular-nums text-[var(--nl-ink-2)]">
+                {tool.detail}
               </div>
             </Link>
           ))}

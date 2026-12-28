@@ -7,6 +7,7 @@ import { listRealtorPartners } from "@/lib/realtor-partners";
 import {
   autonomyFor,
   getWeights,
+  listDecisions,
   listExceptions,
   listVendors,
   revenueSummary,
@@ -42,7 +43,7 @@ function greetingForEasternNow(): string {
 }
 
 export default async function AdminHomePage() {
-  const [exceptions, summary, weights, vendors, market, radar, autonomyEntries] =
+  const [exceptions, summary, weights, vendors, market, radar, autonomyEntries, decisions] =
     await Promise.all([
       listExceptions(),
       revenueSummary(),
@@ -51,6 +52,7 @@ export default async function AdminHomePage() {
       loadMarketSignalContext(),
       loadEnrichedDemandRadar(),
       Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const)),
+      listDecisions(),
     ]);
   const autonomyByType = Object.fromEntries(autonomyEntries);
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
@@ -82,6 +84,7 @@ export default async function AdminHomePage() {
       realtorDemoLive
       todayIso={today}
       greeting={greetingForEasternNow()}
+      decisions={decisions}
       exceptions={focusExceptions.map((exception) =>
         attachVendorMarketContext(exception, vendorsById.get(exception.entityId)),
       )}

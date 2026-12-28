@@ -367,7 +367,14 @@ export function TriageQueue({
         </ul>
       ) : null}
 
-      <div className="mt-5 space-y-5">
+      <div
+        className={`mt-5 ${
+          view === "review"
+            ? "studio-panel overflow-hidden border-[var(--nl-border)] bg-[#FFFFFF] shadow-[var(--nl-shadow-card)]"
+            : "space-y-5"
+        }`}
+        data-testid={view === "review" ? "ready-for-review-card" : "priority-queue-card"}
+      >
         {view === "priority"
           ? grouped.map((group) => (
               <section key={group.id} aria-labelledby={`queue-group-${group.id}`}>
@@ -403,32 +410,55 @@ export function TriageQueue({
                 </div>
               </section>
             ))
-          : rankedReview.map((exception) => (
-              <button
-                key={exception.id}
-                type="button"
-                onClick={() => openItem(exception.id)}
-                className="w-full rounded-2xl px-4 py-4 text-left hover:bg-[var(--nl-surface-subtle)]"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-medium">{exception.entityLabel}</p>
-                  <span className="text-xs text-[var(--nl-ink-2)]">
-                    {exception.agentStatus === "ready_for_review"
-                      ? "Review"
-                      : exception.agentStatus === "saving_draft"
-                        ? "Saving"
-                        : exception.agentStatus === "completed"
-                          ? "Saved"
-                          : exception.agentStatus === "failed"
-                            ? "Failed"
-                            : "Drafting"}
-                  </span>
+          : (
+              <div className="divide-y divide-[#EFECE4]">
+                <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
+                  <span className="studio-kicker">Vendor</span>
+                  <span className="studio-kicker hidden sm:block">Trade</span>
+                  <span className="studio-kicker">Stage</span>
+                  <span className="studio-kicker text-right">Draft</span>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">
-                  {oneLine(exception.deliverable?.subject || exception.title)}
-                </p>
-              </button>
-            ))}
+                {rankedReview.map((exception) => (
+                  <button
+                    key={exception.id}
+                    type="button"
+                    data-testid="ready-for-review-item"
+                    onClick={() => openItem(exception.id)}
+                    className="grid w-full grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-[var(--nl-ink)]">
+                        {exception.entityLabel}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
+                        {oneLine(exception.deliverable?.subject || exception.title)}
+                      </span>
+                    </span>
+                    <span className="hidden min-w-0 sm:block">
+                      <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                        {exception.type}
+                      </span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                        Founding pitch
+                      </span>
+                    </span>
+                    <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
+                      {exception.agentStatus === "ready_for_review"
+                        ? "Draft ready"
+                        : exception.agentStatus === "saving_draft"
+                          ? "Saving"
+                          : exception.agentStatus === "completed"
+                            ? "Saved"
+                            : exception.agentStatus === "failed"
+                              ? "Failed"
+                              : "Drafting"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
         {view === "priority" && ranked.length === 0 ? (
           <div className="px-4 py-10 text-center" data-testid="priority-queue-empty">
             <p className="text-sm text-[var(--nl-ink-2)]">The priority queue is clear.</p>
