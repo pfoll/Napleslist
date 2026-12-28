@@ -91,10 +91,11 @@ describe("verified directory upgrade bundle", () => {
     assert.equal(snapshot.items.find((item) => item.id === "add-plumbing")?.status, "DONE");
     assert.equal(snapshot.items.find((item) => item.id === "enrich-blurbs")?.status, "DONE");
     assert.equal(snapshot.items.find((item) => item.id === "verify-phones")?.status, "DONE");
-    assert.equal(snapshot.items.find((item) => item.id === "connect-tools")?.status, "OPEN");
+    assert.equal(snapshot.items.find((item) => item.id === "connect-tools")?.status, "DONE");
+    assert.equal(snapshot.items.find((item) => item.id === "connect-tools")?.countLabel, "5 / 5 tools connected");
     assert.equal(snapshot.items.find((item) => item.id === "stripe-smoke")?.status, "OPEN");
-    assert.equal(snapshot.openCount, 2);
-    assert.equal(snapshot.pillLabel, "Launch Readiness · 2 open");
+    assert.equal(snapshot.openCount, 1);
+    assert.equal(snapshot.pillLabel, "Launch Readiness · 1 open");
   });
 
   it("restores Absolute Air Duct Cleaning and strips the unrelated Garcia domain", () => {

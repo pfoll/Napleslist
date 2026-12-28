@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
+  STRIPE_CHECKOUT_TELEMETRY,
   bindPostHogClientForTests,
+  captureForVendorsView,
   captureNewsletterSignup,
   capturePostHogEvent,
+  captureStripeCheckoutClick,
   captureVendorCallClick,
   captureVendorQuoteSubmit,
   captureVendorWebsiteClick,
@@ -14,6 +17,7 @@ import {
   readPostHogKey,
   resetPostHogClientForTests,
   shouldInitializePostHog,
+  stripeCheckoutClickProperties,
   vendorCallClickProperties,
   vendorQuoteSubmitProperties,
   vendorWebsiteClickProperties,
@@ -210,6 +214,42 @@ describe("PostHog custom event payloads", () => {
     });
     assert.deepEqual(captured[3]?.properties, { source: "homepage" });
   });
+
+  it("captures for_vendors_view once and all 6 stripe_checkout_click payloads", () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_public";
+    const captured: Array<{ event: string; properties?: Record<string, unknown> }> = [];
+    bindPostHogClientForTests({
+      capture(event, properties) {
+        captured.push({ event, properties });
+      },
+    });
+
+    assert.equal(captureForVendorsView("/for-vendors", "/for-vendors"), true);
+    assert.equal(captureForVendorsView("/for-vendors", "/for-vendors"), false);
+    assert.equal(captureForVendorsView("/for-vendors", "/admin"), false);
+
+    const expected = [
+      ["founding-monthly", { tier: "founding", billing_interval: "monthly" }],
+      ["founding-annual", { tier: "founding", billing_interval: "annual" }],
+      ["preferred-monthly", { tier: "preferred", billing_interval: "monthly" }],
+      ["anchor-monthly", { tier: "anchor_founding", billing_interval: "monthly" }],
+      ["anchor-standard-monthly", { tier: "anchor_standard", billing_interval: "monthly" }],
+      ["sponsor-monthly", { tier: "sponsor", billing_interval: "monthly" }],
+    ] as const;
+
+    assert.equal(Object.keys(STRIPE_CHECKOUT_TELEMETRY).length, 6);
+    for (const [linkId, properties] of expected) {
+      assert.deepEqual(stripeCheckoutClickProperties(linkId), properties);
+      assert.equal(captureStripeCheckoutClick(linkId, "/for-vendors"), true);
+      assert.equal(captureStripeCheckoutClick(linkId, "/admin/vendors"), false);
+    }
+
+    assert.equal(captured[0]?.event, "for_vendors_view");
+    assert.deepEqual(
+      captured.filter((item) => item.event === "stripe_checkout_click").map((item) => item.properties),
+      expected.map(([, properties]) => properties),
+    );
+  });
 });
 
 describe("Launch Readiness PostHog auto-detection", () => {
@@ -235,6 +275,6 @@ describe("Launch Readiness PostHog auto-detection", () => {
     const posthog = tools?.tools?.find((tool) => tool.id === "posthog");
     assert.equal(posthog?.envDetected, true);
     assert.equal(posthog?.connected, true);
-    assert.equal(tools?.countLabel, "1 / 6 tools connected");
+    assert.equal(tools?.countLabel, "5 / 5 tools connected");
   });
 });

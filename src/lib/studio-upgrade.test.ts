@@ -62,12 +62,11 @@ describe("Studio provenance tags and Launch Readiness gap list", () => {
     assert.equal(snapshot.items.every((item) => item.status === "OPEN" || item.status === "DONE"), true);
     const copy = launchReadinessVisibleCopy(snapshot);
     for (const snippet of [
-      "Connect 6 tools",
+      "Connect 5 tools",
       "Resend",
       "Google Search Console",
       "PostHog",
       "Quo",
-      "Buffer",
       "Treg",
       "Verify flagged vendor phone numbers",
       "Add dedicated Naples plumbing companies",
@@ -76,7 +75,8 @@ describe("Studio provenance tags and Launch Readiness gap list", () => {
     ]) {
       assert.equal(copy.includes(snippet), true, snippet);
     }
-    assert.equal(LAUNCH_READINESS_TOOLS.map((tool) => tool.name).join(", "), "Resend, Google Search Console, PostHog, Quo, Buffer, Treg");
+    assert.equal(LAUNCH_READINESS_TOOLS.map((tool) => tool.name).join(", "), "Google Search Console, PostHog, Resend, Quo, Treg");
+    assert.equal(copy.includes("Buffer"), false);
     assertNoEmDash("launch readiness copy", copy);
   });
 

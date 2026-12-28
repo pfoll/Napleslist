@@ -144,12 +144,11 @@ try {
   const drawerText = await drawer.innerText();
   for (const snippet of [
     "Launch Readiness (Gap List)",
-    "Connect 6 tools",
+    "Connect 5 tools",
     "Resend",
     "Google Search Console",
     "PostHog",
     "Quo",
-    "Buffer",
     "Treg",
     "Add dedicated Naples plumbing companies",
     "active plumbing pros",
@@ -165,6 +164,8 @@ try {
       `drawer missing ${snippet}`,
     );
   }
+  assert(!drawerText.includes("Buffer"), "drawer still lists Buffer");
+  assert(drawerText.includes("5 / 5 tools connected"), "drawer did not show 5 / 5 tools connected");
 
   const stripeToggle = page.getByTestId("launch-readiness-toggle-stripe-smoke");
   await stripeToggle.click();

@@ -1,3 +1,6 @@
+"use client";
+
+import { captureStripeCheckoutClick } from "@/lib/posthog-client";
 import type { StripeCheckoutLink } from "@/lib/stripe-links";
 
 export function StripeCheckoutButton({
@@ -12,6 +15,10 @@ export function StripeCheckoutButton({
   const className =
     tone === "gold" ? "btn btn-gold" : tone === "ghost" ? "btn btn-ghost" : "btn btn-teal";
 
+  function onClick() {
+    captureStripeCheckoutClick(link.id);
+  }
+
   if (link.external) {
     return (
       <a
@@ -19,6 +26,7 @@ export function StripeCheckoutButton({
         href={link.href}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={onClick}
       >
         {children}
       </a>
@@ -26,7 +34,7 @@ export function StripeCheckoutButton({
   }
 
   return (
-    <a className={className} href={link.href}>
+    <a className={className} href={link.href} onClick={onClick}>
       {children}
     </a>
   );

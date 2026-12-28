@@ -5,6 +5,8 @@ export const POSTHOG_CUSTOM_EVENTS = [
   "vendor_website_click",
   "vendor_quote_submit",
   "newsletter_signup",
+  "for_vendors_view",
+  "stripe_checkout_click",
 ] as const;
 
 export type PostHogCustomEvent = (typeof POSTHOG_CUSTOM_EVENTS)[number];
@@ -19,6 +21,31 @@ export type NewsletterSignupProperties = {
   category?: string;
 };
 
+export type StripeCheckoutTier =
+  | "founding"
+  | "preferred"
+  | "anchor_founding"
+  | "anchor_standard"
+  | "sponsor";
+
+export type StripeBillingInterval = "monthly" | "annual";
+
+export type StripeCheckoutClickProperties = {
+  tier: StripeCheckoutTier;
+  billing_interval: StripeBillingInterval;
+};
+
+export const STRIPE_CHECKOUT_TELEMETRY = {
+  "founding-monthly": { tier: "founding", billing_interval: "monthly" },
+  "founding-annual": { tier: "founding", billing_interval: "annual" },
+  "preferred-monthly": { tier: "preferred", billing_interval: "monthly" },
+  "anchor-monthly": { tier: "anchor_founding", billing_interval: "monthly" },
+  "anchor-standard-monthly": { tier: "anchor_standard", billing_interval: "monthly" },
+  "sponsor-monthly": { tier: "sponsor", billing_interval: "monthly" },
+} as const satisfies Record<string, StripeCheckoutClickProperties>;
+
+export type StripeCheckoutLinkId = keyof typeof STRIPE_CHECKOUT_TELEMETRY;
+
 type PostHogCaptureClient = {
   capture: (event: string, properties?: Record<string, unknown>) => void;
   opt_in_capturing?: () => void;
@@ -30,6 +57,7 @@ type PostHogRuntime = {
   capturingEnabled: boolean;
   client: PostHogCaptureClient | null;
   lastPageviewKey: string | null;
+  lastForVendorsViewKey: string | null;
 };
 
 const runtime: PostHogRuntime = {
@@ -37,6 +65,7 @@ const runtime: PostHogRuntime = {
   capturingEnabled: false,
   client: null,
   lastPageviewKey: null,
+  lastForVendorsViewKey: null,
 };
 
 function trimEnv(value: string | undefined): string {
@@ -119,6 +148,13 @@ export function newsletterSignupProperties(
   return properties;
 }
 
+export function stripeCheckoutClickProperties(
+  linkId: string,
+): StripeCheckoutClickProperties | null {
+  if (!(linkId in STRIPE_CHECKOUT_TELEMETRY)) return null;
+  return STRIPE_CHECKOUT_TELEMETRY[linkId as StripeCheckoutLinkId];
+}
+
 function currentPathname(pathname?: string | null): string {
   if (pathname) return normalizePathname(pathname);
   if (typeof window === "undefined") return "";
@@ -186,6 +222,28 @@ export function captureNewsletterSignup(
   );
 }
 
+export function captureForVendorsView(
+  pageviewKey = "/for-vendors",
+  pathname?: string | null,
+): boolean {
+  const path = currentPathname(pathname ?? "/for-vendors");
+  if (path !== "/for-vendors") return false;
+  if (!canCapture(path)) return false;
+  if (runtime.lastForVendorsViewKey === pageviewKey) return false;
+  runtime.client?.capture("for_vendors_view", { path: "/for-vendors" });
+  runtime.lastForVendorsViewKey = pageviewKey;
+  return true;
+}
+
+export function captureStripeCheckoutClick(
+  linkId: string,
+  pathname?: string | null,
+): boolean {
+  const properties = stripeCheckoutClickProperties(linkId);
+  if (!properties) return false;
+  return capturePostHogEvent("stripe_checkout_click", properties, pathname);
+}
+
 export function capturePostHogPageview(
   pageviewKey: string,
   pathname?: string | null,
@@ -209,6 +267,7 @@ export function syncPostHogPath(pathname: string | null | undefined): void {
   }
   runtime.capturingEnabled = false;
   runtime.lastPageviewKey = null;
+  runtime.lastForVendorsViewKey = null;
   if (runtime.initialized) {
     runtime.client?.opt_out_capturing?.();
   }
@@ -250,6 +309,7 @@ export function bindPostHogClientForTests(client: PostHogCaptureClient | null): 
   runtime.initialized = Boolean(client);
   runtime.capturingEnabled = Boolean(client);
   runtime.lastPageviewKey = null;
+  runtime.lastForVendorsViewKey = null;
 }
 
 export function resetPostHogClientForTests(): void {
@@ -257,4 +317,5 @@ export function resetPostHogClientForTests(): void {
   runtime.initialized = false;
   runtime.capturingEnabled = false;
   runtime.lastPageviewKey = null;
+  runtime.lastForVendorsViewKey = null;
 }
