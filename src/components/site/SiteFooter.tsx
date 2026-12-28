@@ -44,6 +44,7 @@ export function SiteFooter() {
           <h2 className="font-serif text-2xl">Naples List</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/for-vendors">For vendors</Link></li>
+            <li><Link href="/llms.txt">llms.txt</Link></li>
             <li><PublicEmailLink /></li>
           </ul>
         </div>

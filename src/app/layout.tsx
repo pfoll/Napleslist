@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import { PostHogProvider } from "@/components/PostHogProvider";
+import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from "@/lib/seo";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -25,17 +26,25 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    default: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
+    default: HOME_PAGE_TITLE,
     template: "%s | Naples List",
   },
-  description:
-    "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
+  description: HOME_PAGE_DESCRIPTION,
   metadataBase: new URL("https://napleslist.com"),
+  alternates: {
+    types: {
+      "text/plain": [
+        {
+          url: "https://napleslist.com/llms.txt",
+          title: "llms.txt",
+        },
+      ],
+    },
+  },
   openGraph: {
-    title: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
-    description:
-      "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
-    url: "https://napleslist.com",
+    title: HOME_PAGE_TITLE,
+    description: HOME_PAGE_DESCRIPTION,
+    url: "https://napleslist.com/",
     siteName: "Naples List",
     locale: "en_US",
     type: "website",
@@ -50,9 +59,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter",
-    description:
-      "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.",
+    title: HOME_PAGE_TITLE,
+    description: HOME_PAGE_DESCRIPTION,
     images: ["/opengraph-image"],
   },
   icons: {
@@ -73,6 +81,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${fraunces.variable} ${inter.variable} ${jetbrains.variable} antialiased`}>
+        <link
+          rel="alternate"
+          type="text/plain"
+          href="https://napleslist.com/llms.txt"
+          title="llms.txt"
+        />
         <PostHogProvider>{children}</PostHogProvider>
       </body>
     </html>

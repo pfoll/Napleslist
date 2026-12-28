@@ -17,6 +17,7 @@ export type GuideSection = {
 export type HomeownerGuide = {
   slug: string;
   title: string;
+  seoTitle?: string;
   summary: string;
   description: string;
   readMinutes: number;
@@ -26,10 +27,13 @@ export type HomeownerGuide = {
   categorySlugs: string[];
   neighborhoodSlugs: string[];
   intro: string;
+  quickAnswer?: string;
   ranges?: GuideRange[];
+  priceTable?: GuideRange[];
   priceDisclaimer?: string;
   sections: GuideSection[];
   faqs: GuideFaq[];
+  relatedGuideSlugs?: string[];
 };
 
 const PUBLISHED = "2026-12-28";
@@ -40,6 +44,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "air-duct-dryer-vent-cleaning-cost",
     title: "Air Duct and Dryer Vent Cleaning Cost Guide for Naples",
+    seoTitle: "Air Duct & Dryer Vent Cleaning Cost in Naples | Naples List",
     summary:
       "Local price ranges, dryer-vent fire risks, and Collier County hiring checks for duct and dryer vent cleaning.",
     description:
@@ -100,6 +105,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "ac-repair-hvac-service-cost",
     title: "AC Repair and HVAC Service Cost Guide for Naples",
+    seoTitle: "AC Repair & HVAC Service Cost in Naples | Naples List",
     summary:
       "What Naples AC repair, seasonal tune-ups, and system replacement often cost, plus license and drain-line checks.",
     description:
@@ -160,6 +166,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "pool-service-repair-cost",
     title: "Pool Service and Repair Cost Guide for Naples",
+    seoTitle: "Pool Service & Repair Cost in Naples | Naples List",
     summary:
       "Weekly pool service, green-to-clean recovery, and common equipment repairs for Naples and Collier County homes.",
     description:
@@ -220,6 +227,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "roof-repair-hurricane-inspection-cost",
     title: "Roof Repair and Hurricane Inspection Cost Guide for Naples",
+    seoTitle: "Naples Roof Repair & Hurricane Inspection Cost | Naples List",
     summary:
       "Typical Naples roof repair, leak tracing, and pre-storm inspection ranges, plus permit and insurance notes.",
     description:
@@ -280,6 +288,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "plumbing-water-heater-cost",
     title: "Plumbing and Water Heater Cost Guide for Naples",
+    seoTitle: "Plumbing & Water Heater Cost in Naples | Naples List",
     summary:
       "Local ranges for Naples plumbing calls, water heater replacement, and shutoff planning for seasonal homes.",
     description:
@@ -340,6 +349,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "pest-control-termite-cost",
     title: "Pest Control and Termite Cost Guide for Naples",
+    seoTitle: "Pest Control & Termite Cost in Naples | Naples List",
     summary:
       "Typical Naples pest routes, termite inspections, and tenting ranges, plus HOA and seasonal-home notes.",
     description:
@@ -400,6 +410,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "water-damage-restoration-cost",
     title: "Water Damage Restoration Cost Guide for Naples",
+    seoTitle: "Water Damage Restoration Cost in Naples | Naples List",
     summary:
       "Extraction, drying, and rebuild ranges for Naples water losses, plus insurance and mold-prevention steps.",
     description:
@@ -460,6 +471,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "mobile-detailing-ceramic-coating-cost",
     title: "Mobile Detailing and Ceramic Coating Cost Guide for Naples",
+    seoTitle: "Naples Mobile Detailing & Ceramic Coating Cost | Naples List",
     summary:
       "Local wash, detail, paint-correction, and ceramic coating ranges for Naples vehicles parked in salt air.",
     description:
@@ -520,6 +532,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "mold-inspection-remediation-cost",
     title: "Mold Inspection and Remediation Cost Guide for Naples",
+    seoTitle: "Mold Inspection & Remediation Cost in Naples | Naples List",
     summary:
       "Local mold inspection, lab, and remediation ranges, with Florida licensing notes for Collier County homes.",
     description:
@@ -579,6 +592,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "hurricane-shutters-cost",
     title: "Hurricane Shutter Cost Guide for Naples",
+    seoTitle: "Hurricane Shutter Cost in Naples | Naples List",
     summary:
       "Installed shutter ranges, permit notes, and HOA review checks for Naples storm protection.",
     description:
@@ -638,6 +652,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "lawn-landscaping-cost",
     title: "Lawn and Landscaping Cost Guide for Naples",
+    seoTitle: "Lawn & Landscaping Cost in Naples | Naples List",
     summary:
       "Weekly lawn visits, irrigation calls, and landscape refresh ranges for Naples and Collier County yards.",
     description:
@@ -698,6 +713,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "impact-windows-doors-cost",
     title: "Impact Windows and Doors Cost Guide for Naples",
+    seoTitle: "Impact Windows & Doors Cost in Naples | Naples List",
     summary:
       "Installed impact opening ranges, permit notes, and HOA checks for Naples homes.",
     description:
@@ -758,6 +774,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "painting-cost",
     title: "Painting Cost Guide for Naples Homes",
+    seoTitle: "Painting Cost Guide for Naples | Naples List",
     summary:
       "Interior, exterior, and cabinet painting ranges for Naples houses, with prep and HOA color notes.",
     description:
@@ -817,6 +834,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "naples-hurricane-season-prep-checklist",
     title: "Naples Hurricane-Season Prep Checklist",
+    seoTitle: "Naples Hurricane-Season Prep Checklist | Naples List",
     summary:
       "Pre-storm, 72-hour, and post-storm steps for Naples and Collier County homes, including shutters, generators, roofs, and flood readiness.",
     description:
@@ -905,6 +923,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "snowbird-house-closing-checklist",
     title: "Snowbird House-Closing Checklist for Naples",
+    seoTitle: "Snowbird House-Closing Checklist | Naples List",
     summary:
       "A summer closing list for seasonal Naples owners: AC humidistat, water shutoff, shutters, pool, lawn, pest, and home-watch visits.",
     description:
@@ -984,6 +1003,109 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "A common pattern is a visit every one to two weeks, plus an extra check after heavy rain or a named storm. Ask for photos of the AC thermostat, ceilings, and any water on the floor.",
       },
+    ],
+  },
+  {
+    slug: "home-watch-cost",
+    title: "Home Watch Cost Guide for Naples",
+    seoTitle: "Home Watch Cost Guide for Naples | Naples List",
+    summary:
+      "Local per-visit home watch rates, storm check pricing, and Collier County hiring checks for seasonal Naples homeowners.",
+    description:
+      "Naples home watch cost guide with local per-visit rates, storm check pricing, and Collier County hiring checks for seasonal homeowners.",
+    readMinutes: 6,
+    tags: ["Cost guide", "Home Watch", "Snowbird"],
+    datePublished: PUBLISHED,
+    dateModified: PUBLISHED,
+    categorySlugs: ["hvac", "pool", "hurricane-shutters", "pest-control"],
+    neighborhoodSlugs: ["pelican-bay", "park-shore", "north-naples", "port-royal"],
+    intro:
+      "Seasonal Naples homes sit empty through the humid summer and hurricane season. Price a standard visit separately from storm checks and vendor waits, and confirm who holds your keys before you leave.",
+    quickAnswer:
+      "Naples and Collier County home watch typically costs about $30 to $75 per visit, with some plans reaching about $130 for larger homes. Most seasonal owners book weekly or biweekly visits. Florida has no state home watch license, so verify NHWA accreditation, bonding, and general liability insurance before handing over keys.",
+    priceTable: [
+      { label: "Standard visit, condo", range: "About $30 to $60 per visit" },
+      { label: "Standard visit, single-family home", range: "About $50 to $75 per visit" },
+      { label: "Larger homes, up to about 5,000 sq ft", range: "Up to about $90 to $130 per visit" },
+      { label: "Weekly schedule (about 4 visits per month)", range: "About $120 to $360 per month" },
+      { label: "Biweekly schedule (about 2 visits per month)", range: "About $60 to $190 per month" },
+      { label: "Emergency or hurricane visit", range: "Often double the basic visit rate" },
+      { label: "Hurricane package, pre-storm and post-storm visits", range: "About $450 to $600 per storm, by home size" },
+      { label: "Vendor, contractor, or delivery wait (key holder)", range: "About $40 to $70 per hour, often with a one-hour minimum" },
+    ],
+    priceDisclaimer:
+      "These figures are typical Naples and Collier County market ranges based on published local provider price lists, not quotes or guarantees. Final cost varies by home size, visit frequency, and scope.",
+    sections: [
+      {
+        heading: "Why Naples and Collier County homes need scheduled checks",
+        paragraphs: [
+          "Cooling runs most of the year in Naples, and indoor humidity climbs quickly if the AC stops or the condensate drain clogs. Mold can start in closets and on drywall before anyone notices, and a slow leak can run for weeks in an empty home.",
+          "Insurance is the second reason. Florida has no statewide vacancy rule that applies to every policy. Many HO-3 forms, including the Citizens Property Insurance HO-3, exclude theft and vandalism after a dwelling has been vacant for more than 30 consecutive days. Other carriers use 30 to 60 days, and some add inspection duties for empty homes. A furnished snowbird home is often treated as unoccupied rather than vacant, but your policy's definitions decide. Read the vacancy language and keep dated photo reports.",
+          "Storm season is the third reason. Atlantic hurricane season runs June 1 to November 30, overlapping the months many seasonal owners are away. Lanai furniture, pool cages, and shutters need a look before and after a named storm.",
+          "Seasonal owners often leave in spring and return in late fall, so set visits before departure.",
+        ],
+      },
+      {
+        heading: "What a standard home watch inspection covers",
+        paragraphs: [
+          "Ask for the written checklist before signing.",
+        ],
+        bullets: [
+          "Interior: AC operation, thermostat or humidistat setting, and humidity reading.",
+          "Interior: condensate drain line and signs of water around the air handler.",
+          "Interior: water heater, under-sink supply lines, toilets, and visible plumbing.",
+          "Interior: ceilings, walls, and floors for stains or moisture.",
+          "Interior: breaker panel and smoke or CO detectors where accessible.",
+          "Interior: pest activity, unusual odors, and door, window, and alarm security.",
+          "Exterior: roof edges, gutters, and visible storm damage from the ground.",
+          "Exterior: lanai, pool cage, screens, and cage door latches.",
+          "Exterior: pool water level and equipment, if the home has a pool.",
+          "Exterior: landscaping, irrigation, and HOA appearance standards.",
+          "Exterior: mail, packages, and flyers that signal an empty home.",
+        ],
+      },
+      {
+        heading: "Collier County hiring checklist",
+        paragraphs: [
+          "Florida issues no state license for home watch, so these checks replace a license lookup.",
+        ],
+        bullets: [
+          "NHWA accreditation. NHWA says accredited members pass background checks on company principals, carry liability insurance, hold proper bonding, and commit to its Code of Ethics. Confirm on the NHWA directory.",
+          "Active Florida LLC on Sunbiz. Confirm the business is active on sunbiz.org and the principals match your contact.",
+          "General liability insurance and a surety bond. Ask for a certificate and confirm it with the insurer. Bonding is voluntary, which makes it a useful signal.",
+          "Local business tax receipt. Ask for the current Collier County or city receipt.",
+          "Timestamped photo reports. Require a report after every visit, with photos of the thermostat, ceilings, and any problem.",
+          "Hurricane and vendor-access protocol. Get the storm plan, shutter and lanai duties, and storm check fees in writing. Confirm gate access, key storage, and how contractors are let in.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "How much does home watch cost in Naples?",
+        answer:
+          "Typical Naples and Collier County market ranges run about $30 to $75 per visit, and some plans for larger homes reach about $90 to $130 per visit. Weekly service often lands around $120 to $360 per month, and biweekly around $60 to $190 per month. Price depends on home size, visit frequency, and whether the home has a pool.",
+      },
+      {
+        question: "How often should a home watch service visit my Naples home?",
+        answer:
+          "Most seasonal owners choose weekly or biweekly visits, plus an extra check after heavy rain or a named storm. Weekly visits find a failed AC or a slow leak sooner, which matters most in summer humidity. Check your insurance policy for any inspection requirement before you pick a schedule.",
+      },
+      {
+        question: "Does Florida require a license for home watch companies?",
+        answer:
+          "No. Florida has no state home watch license. Verify NHWA accreditation, an active Florida business on Sunbiz, general liability insurance, and a surety bond, and ask for timestamped photo reports after every visit.",
+      },
+      {
+        question: "Does homeowners insurance require home watch visits in Florida?",
+        answer:
+          "It depends on the policy. Florida has no statewide vacancy rule. Many HO-3 forms, including Citizens, exclude theft and vandalism after more than 30 consecutive vacant days, and other carriers use 30 to 60 days or set their own inspection duties. Read your policy and ask your agent what documentation they expect.",
+      },
+    ],
+    relatedGuideSlugs: [
+      "snowbird-house-closing-checklist",
+      "naples-hurricane-season-prep-checklist",
+      "ac-repair-hvac-service-cost",
+      "mold-inspection-remediation-cost",
     ],
   },
 ];

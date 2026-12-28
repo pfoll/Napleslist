@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
@@ -7,10 +8,66 @@ import {
   directoryPicks,
 } from "@/data/directory";
 import { isDiningDirectorySlug } from "@/lib/dining-redirects";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import type { DirectoryCategory } from "@/lib/types";
+
+const DIRECTORY_SEO: Record<
+  DirectoryCategory,
+  { title: string; description: string }
+> = {
+  events: {
+    title: "Naples Events | Naples List",
+    description:
+      "Naples arts and community events, with standing cultural institutions and sourced weekly notes. Naples List does not invent event dates.",
+  },
+  live: {
+    title: "Naples Home Watch & Household Services | Naples List",
+    description:
+      "Home watch, design, and household services seasonal Naples homeowners use when the house sits empty for the summer.",
+  },
+  play: {
+    title: "Things to Do in Naples, FL | Naples List",
+    description:
+      "Beaches, gardens, and outdoor institutions for an unhurried Naples week, from Naples Pier to Naples Botanical Garden.",
+  },
+  shop: {
+    title: "Naples Shopping Districts | Naples List",
+    description:
+      "Naples shopping districts worth an afternoon, including Fifth Avenue South and Third Street South.",
+  },
+  stay: {
+    title: "Where to Stay in Naples, FL | Naples List",
+    description:
+      "Beach resorts and in-town inns for visiting family in Naples, FL. Established properties, not a booking engine.",
+  },
+};
 
 export function generateStaticParams() {
   return DIRECTORY_CATEGORIES.map((category) => ({ category }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}): Promise<Metadata> {
+  const { category } = await params;
+  if (isDiningDirectorySlug(category)) {
+    return { title: { absolute: "Home Services in Naples, FL | Naples List" } };
+  }
+  if (!DIRECTORY_CATEGORIES.includes(category as DirectoryCategory)) {
+    return { title: { absolute: "Naples List" } };
+  }
+  const key = category as DirectoryCategory;
+  const seo = DIRECTORY_SEO[key];
+  return {
+    ...pageSocialMetadata({
+      title: seo.title,
+      description: seo.description,
+      path: `/directory/${key}`,
+    }),
+    robots: { index: false, follow: true },
+  };
 }
 
 export default async function DirectoryCategoryPage({

@@ -5,47 +5,235 @@ import { pricing } from "@/config/pricing";
 import {
   activeServiceCategories,
   categoryToSlug,
+  vendorsInCategory,
 } from "@/lib/category-slug";
 import { listHomeownerGuides } from "@/lib/guides";
+import { postalAddressJsonLd } from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
 import type { NewsletterIssue, Vendor } from "@/lib/types";
 
 export const SITE_URL = "https://napleslist.com";
+export const CONTENT_BASELINE_DATE = "2026-12-28";
 export const HOME_PAGE_TITLE =
-  "Naples List | Vetted Naples, FL Home Services & Homeowner Newsletter";
+  "Naples List | Vetted Naples Home Services & Newsletter";
 export const HOME_PAGE_DESCRIPTION =
   "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
+export const FOR_VENDORS_DESCRIPTION =
+  "Founding Preferred is $99/mo, under 2 verified Collier County Google Ads clicks in mold or water damage. Capped category seats and direct homeowner calls.";
+export const NEWSLETTER_ISSUE_DESCRIPTION =
+  "Issue #1 of the Naples List Wednesday letter: a 5-minute check for dryer vents, shutter tracks, and salt-air stucco, plus Google Ads and DBPR license math.";
 export const SITE_LOGO_PATH = "/brand/naples-list-stacked-light.png";
+export const HOME_PAGE_URL = `${SITE_URL}/`;
+
+const SHORT_CATEGORY_LABELS: Record<string, string> = {
+  "Air Duct & Dryer Vent Cleaning": "Air Duct Cleaning",
+  "Mobile Detailing & Ceramic Coating": "Mobile Detailing",
+  "Mold Inspection & Remediation": "Mold Remediation",
+  "Impact Windows & Doors": "Impact Windows",
+  "Stone & Countertops": "Countertops",
+  "Lawn & Landscaping": "Landscaping",
+  "Water Damage Restoration": "Water Damage",
+};
+
+const CATEGORY_META_DESCRIPTIONS: Record<string, string> = {
+  "air-duct-dryer-vent-cleaning":
+    "Find vetted air duct and dryer vent cleaning pros in Naples, FL. Compare duct cleaning, dryer vent service, and local cost guidance for Collier County.",
+  cleaning:
+    "Find vetted house cleaning pros in Naples, FL. Compare residential cleaning services, coverage, and contact details for Collier County homes.",
+  electrical:
+    "Find vetted electricians serving Naples, FL. Compare residential electrical services, licensing notes, and coverage across Collier County.",
+  handyman:
+    "Find vetted handyman services in Naples, FL. Compare pros for small repairs, drywall, trim, doors, and home maintenance in Collier County.",
+  "hurricane-shutters":
+    "Find vetted hurricane shutter companies in Naples, FL. Compare shutter types, motor repair, installation, and Collier County permit notes.",
+  hvac: "Find vetted HVAC and AC repair pros in Naples, FL. Compare services, licensing notes, and local AC repair cost guidance for Collier County homes.",
+  "impact-windows-doors":
+    "Find vetted impact window and door installers in Naples, FL. Compare products, licensing notes, and installed cost guidance for Collier County.",
+  "lawn-landscaping":
+    "Find vetted lawn care and landscaping pros in Naples, FL. Compare design, maintenance, and irrigation services plus local cost guidance.",
+  "mobile-detailing-ceramic-coating":
+    "Find vetted mobile detailing and ceramic coating pros in Naples, FL. Compare car, boat, and RV detailing services and local price guidance.",
+  "mold-inspection-remediation":
+    "Find vetted mold inspection and remediation pros in Naples, FL. Compare 24/7 response, assessment steps, and local cost guidance.",
+  "outdoor-lighting":
+    "Find vetted outdoor lighting pros in Naples, FL. Compare landscape and patio lighting design and installation for Collier County homes.",
+  painting:
+    "Find vetted painting contractors in Naples, FL. Compare interior, exterior, and cabinet painting plus local cost guidance for Collier County.",
+  pavers:
+    "Find vetted paver installers serving Naples, FL. Compare driveway, patio, and pool deck paver installation and repair for Collier County homes.",
+  "pest-control":
+    "Find vetted pest control and termite pros in Naples, FL. Compare treatment options, WDO inspections, and local cost guidance for Collier County.",
+  plumbing:
+    "Find vetted plumbers in Naples, FL. Compare plumbing repair, water heater service, licensing notes, and local cost guidance for Collier County.",
+  pool: "Find vetted pool service and repair companies in Naples, FL. Compare weekly maintenance, repairs, and renovations plus local cost guidance.",
+  remodeling:
+    "Find vetted remodeling contractors in Naples, FL. Compare kitchen, bath, and whole-home remodeling pros and licensing notes in Collier County.",
+  roofing:
+    "Find vetted roofing contractors serving Naples, FL. Compare roof repair, replacement, and hurricane inspection guidance for Collier County homes.",
+  "stone-countertops":
+    "Find vetted stone and countertop fabricators in Naples, FL. Compare quartz, granite, and marble templating, fabrication, and installation.",
+  "tree-services":
+    "Find vetted tree service pros in Naples, FL. Compare trimming, removal, stump grinding, and storm prep for Collier County homeowners.",
+  "water-damage-restoration":
+    "Find vetted water damage restoration pros in Naples, FL. Compare 24/7 extraction, drying, and mitigation plus local cost guidance.",
+};
+
+const DANGLING_META_WORDS = new Set([
+  "and",
+  "or",
+  "the",
+  "of",
+  "in",
+  "with",
+  "for",
+  "to",
+  "since",
+  "including",
+  "a",
+  "an",
+]);
 
 export type SitemapEntry = {
   url: string;
-  lastModified?: Date;
+  lastModified?: Date | string;
   changeFrequency?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
   priority?: number;
 };
 
+export function canonicalUrl(path: string): string {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    try {
+      const parsed = new URL(path);
+      if (parsed.origin === SITE_URL) {
+        return canonicalUrl(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+      }
+      return path;
+    } catch {
+      return path;
+    }
+  }
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (normalized === "/" || normalized === "") return HOME_PAGE_URL;
+  return `${SITE_URL}${normalized.replace(/\/+$/, "")}`;
+}
+
 export function absoluteUrl(path: string): string {
-  if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  return canonicalUrl(path);
+}
+
+export function isoDateOnly(value: string | null | undefined): string {
+  const raw = value?.trim().slice(0, 10) ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : CONTENT_BASELINE_DATE;
+}
+
+export function latestIsoDate(values: Array<string | null | undefined>): string {
+  return values.map(isoDateOnly).sort().at(-1) ?? CONTENT_BASELINE_DATE;
+}
+
+export function shortCategoryLabel(category: string): string {
+  return SHORT_CATEGORY_LABELS[category] ?? category;
+}
+
+function decodeMetaText(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function metaCharCount(value: string): number {
+  return [...decodeMetaText(value)].length;
+}
+
+export function fitMetaDescription(value: string, max = 160, min = 70): string {
+  let text = decodeMetaText(value);
+  if (!text) return text;
+  if (metaCharCount(text) <= max) {
+    if (!/[.!?]$/.test(text) && metaCharCount(`${text}.`) <= max) text = `${text}.`;
+    return text;
+  }
+
+  const chars = [...text];
+  const window = chars.slice(0, max).join("");
+  const boundaries = [window.lastIndexOf(". "), window.lastIndexOf("; "), window.lastIndexOf(", ")];
+  let cut = Math.max(...boundaries);
+  if (cut < min) cut = window.lastIndexOf(" ");
+  let trimmed = (cut > 0 ? window.slice(0, cut) : window).replace(/[,:;.\s]+$/, "");
+
+  while (trimmed) {
+    const last = trimmed.split(" ").pop()?.toLowerCase().replace(/[^a-z]/g, "") ?? "";
+    if (!DANGLING_META_WORDS.has(last)) break;
+    const next = trimmed.slice(0, trimmed.lastIndexOf(" ")).trim();
+    if (!next) break;
+    trimmed = next.replace(/[,:;.\s]+$/, "");
+  }
+
+  const opens = (trimmed.match(/\(/g) ?? []).length;
+  const closes = (trimmed.match(/\)/g) ?? []).length;
+  if (opens > closes) {
+    trimmed = trimmed.slice(0, trimmed.lastIndexOf("(")).trim().replace(/[,:;.\s]+$/, "");
+  }
+  if (!/[.!?]$/.test(trimmed)) trimmed = `${trimmed}.`;
+  if (metaCharCount(trimmed) > max) {
+    trimmed = [...trimmed].slice(0, max - 1).join("").replace(/[,:;.\s]+$/, "") + ".";
+  }
+  return trimmed;
 }
 
 export function vendorProfileTitle(vendor: Pick<Vendor, "displayName" | "category">): string {
-  return `${vendor.displayName} - ${vendor.category} in Naples, FL | Naples List`;
+  const name = vendor.displayName.trim();
+  const candidates = [
+    `${name} | ${vendor.category} in Naples, FL`,
+    `${name} | ${shortCategoryLabel(vendor.category)} Naples`,
+    `${name} | Naples List`,
+  ];
+  return candidates.find((title) => metaCharCount(title) <= 60) ?? `${name} | Naples List`;
 }
 
 export function vendorProfileDescription(
-  vendor: Pick<Vendor, "displayName" | "category" | "blurb" | "serviceArea">,
+  vendor: Pick<Vendor, "displayName" | "category" | "blurb" | "serviceArea" | "address">,
 ): string {
-  const area = vendor.serviceArea?.trim() || "Naples, FL";
-  return `${vendor.displayName} is listed for ${vendor.category} in Naples, FL. ${vendor.blurb} Service area: ${area}.`;
+  const name = vendor.displayName.trim();
+  let blurb = vendor.blurb.trim();
+  const listedPrefix = new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} is listed for .+? in Naples, FL\\.\\s*`,
+    "i",
+  );
+  blurb = blurb.replace(listedPrefix, "").replace(/\s*Service area:\s*.+$/i, "").trim();
+  let description = fitMetaDescription(`${name}: ${blurb}`);
+  if (metaCharCount(description) < 70) {
+    const area = vendor.serviceArea?.trim() || "Naples, FL";
+    description = fitMetaDescription(`${name}: ${blurb} Serving ${area}.`);
+  }
+  return description;
 }
 
 export function categoryPageTitle(category: string): string {
-  return `Best ${category} in Naples, FL | Naples List`;
+  const full = `${category} in Naples, FL | Naples List`;
+  if (metaCharCount(full) <= 60) return full;
+  return `${shortCategoryLabel(category)} in Naples, FL | Naples List`;
 }
 
 export function categoryPageDescription(category: string): string {
-  return `Find trusted ${category} vendors in Naples, FL. Naples List keeps a short local directory of vetted public listings, with paid Founding Preferred and Exclusive Category Anchor memberships for claimed pros.`;
+  const slug = categoryToSlug(category);
+  return (
+    CATEGORY_META_DESCRIPTIONS[slug] ??
+    fitMetaDescription(
+      `Find vetted ${category} pros in Naples, FL. Compare services, licensing notes, and local cost guidance for Collier County homes.`,
+    )
+  );
+}
+
+export function guidePageTitle(guide: { title: string; seoTitle?: string }): string {
+  if (guide.seoTitle?.trim()) return guide.seoTitle.trim();
+  const branded = `${guide.title} | Naples List`;
+  if (metaCharCount(branded) <= 60) return branded;
+  return fitMetaDescription(guide.title, 60, 20).replace(/\.$/, "") + " | Naples List";
 }
 
 export function categoryPageIntro(category: string): string {
@@ -53,45 +241,31 @@ export function categoryPageIntro(category: string): string {
 }
 
 export function neighborhoodPageTitle(name: string): string {
-  return `Trusted Home Services in ${name}, Naples FL | Naples List`;
+  return `Home Services in ${name}, Naples FL | Naples List`;
 }
 
 export function neighborhoodPageDescription(name: string, description: string): string {
   return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of vetted public listings and paid featured memberships.`;
 }
 
+export function vendorContentDate(
+  vendor: Pick<Vendor, "updatedAt">,
+): string {
+  return isoDateOnly(vendor.updatedAt);
+}
+
 export function buildSitemapEntries(
-  vendors: Array<Pick<Vendor, "slug" | "category">>,
+  vendors: Array<
+    Pick<Vendor, "slug" | "category" | "updatedAt"> &
+      Partial<Pick<Vendor, "displayName" | "blurb" | "listingTier" | "services" | "name">>
+  >,
 ): SitemapEntry[] {
-  const now = new Date();
-  const staticPages: SitemapEntry[] = [
-    { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: absoluteUrl("/services"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: absoluteUrl("/for-vendors"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-    { url: absoluteUrl("/newsletter"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-    { url: absoluteUrl("/guides"), lastModified: now, changeFrequency: "weekly", priority: 0.8 },
-  ];
-
-  const guidePages = listHomeownerGuides().map((guide) => ({
-    url: absoluteUrl(`/guides/${guide.slug}`),
-    lastModified: now,
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
-  }));
-
-  const issuePages = newsletterIssues.map((issue) => ({
-    url: absoluteUrl(`/newsletter/${issue.slug}`),
-    lastModified: now,
-    changeFrequency: "monthly" as const,
-    priority: 0.6,
-  }));
-
-  const neighborhoodPages = listNeighborhoods().map((neighborhood) => ({
-    url: absoluteUrl(`/neighborhoods/${neighborhood.slug}`),
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.8,
-  }));
+  const guides = listHomeownerGuides();
+  const neighborhoods = listNeighborhoods();
+  const guideDates = guides.map((guide) => isoDateOnly(guide.dateModified));
+  const issueDates = newsletterIssues.map((issue) => isoDateOnly(issue.isoDate));
+  const neighborhoodDates = neighborhoods.map(() => CONTENT_BASELINE_DATE);
+  const vendorDates = vendors.map((vendor) => vendorContentDate(vendor));
 
   const categoryNames = [
     ...activeServiceCategories(vendors),
@@ -102,9 +276,21 @@ export function buildSitemapEntries(
     const slug = categoryToSlug(category);
     if (!slug || seenCategorySlugs.has(slug)) return [];
     seenCategorySlugs.add(slug);
+    const members = vendorsInCategory(
+      vendors.map((vendor) => ({
+        ...vendor,
+        displayName: vendor.displayName ?? vendor.slug,
+        blurb: vendor.blurb ?? "",
+        listingTier: vendor.listingTier ?? "basic",
+      })),
+      category,
+    );
     return [{
       url: absoluteUrl(`/services/category/${slug}`),
-      lastModified: now,
+      lastModified: latestIsoDate([
+        CONTENT_BASELINE_DATE,
+        ...members.map((vendor) => vendorContentDate(vendor)),
+      ]),
       changeFrequency: "daily" as const,
       priority: 0.8,
     }];
@@ -114,12 +300,67 @@ export function buildSitemapEntries(
     .filter((vendor) => vendor.slug.trim())
     .map((vendor) => ({
       url: absoluteUrl(`/services/${vendor.slug}`),
-      lastModified: now,
+      lastModified: vendorContentDate(vendor),
       changeFrequency: "weekly" as const,
       priority: 0.7,
     }));
 
+  const servicesDate = latestIsoDate([
+    CONTENT_BASELINE_DATE,
+    ...categoryPages.map((entry) => String(entry.lastModified)),
+    ...vendorDates,
+  ]);
+  const guidesDate = latestIsoDate([CONTENT_BASELINE_DATE, ...guideDates]);
+  const newsletterDate = latestIsoDate([CONTENT_BASELINE_DATE, ...issueDates]);
+  const homeDate = latestIsoDate([
+    CONTENT_BASELINE_DATE,
+    servicesDate,
+    guidesDate,
+    newsletterDate,
+    ...neighborhoodDates,
+  ]);
+
+  const staticPages: SitemapEntry[] = [
+    { url: absoluteUrl("/"), lastModified: homeDate, changeFrequency: "weekly", priority: 1 },
+    { url: absoluteUrl("/services"), lastModified: servicesDate, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/for-vendors"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteUrl("/newsletter"), lastModified: newsletterDate, changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteUrl("/guides"), lastModified: guidesDate, changeFrequency: "weekly", priority: 0.8 },
+  ];
+
+  const guidePages = guides.map((guide) => ({
+    url: absoluteUrl(`/guides/${guide.slug}`),
+    lastModified: isoDateOnly(guide.dateModified),
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  const issuePages = newsletterIssues.map((issue) => ({
+    url: absoluteUrl(`/newsletter/${issue.slug}`),
+    lastModified: isoDateOnly(issue.isoDate),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+
+  const neighborhoodPages = neighborhoods.map((neighborhood) => ({
+    url: absoluteUrl(`/neighborhoods/${neighborhood.slug}`),
+    lastModified: CONTENT_BASELINE_DATE,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }));
+
   return [...staticPages, ...guidePages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
+}
+
+export function catalogLastUpdated(
+  vendors: Array<Pick<Vendor, "updatedAt">>,
+): string {
+  return latestIsoDate([
+    CONTENT_BASELINE_DATE,
+    ...listHomeownerGuides().map((guide) => guide.dateModified),
+    ...newsletterIssues.map((issue) => issue.isoDate),
+    ...vendors.map((vendor) => vendor.updatedAt),
+  ]);
 }
 
 export const AI_CRAWLER_USER_AGENTS = [
@@ -178,8 +419,10 @@ export function localBusinessJsonLd(
     | "reviewCount"
     | "website"
     | "category"
+    | "serviceArea"
   >,
 ) {
+  const postal = postalAddressJsonLd(vendor.address, vendor.serviceArea);
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -188,10 +431,7 @@ export function localBusinessJsonLd(
     areaServed: ["Naples, FL", "Collier County, FL"],
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Naples",
-      addressRegion: "FL",
-      addressCountry: "US",
-      ...(vendor.address ? { streetAddress: vendor.address } : {}),
+      ...postal,
     },
     description: vendor.blurb,
   };
@@ -281,12 +521,12 @@ export function newsletterArticleJsonLd(issue: NewsletterIssue) {
     author: {
       "@type": "Organization",
       name: "Naples List",
-      url: SITE_URL,
+      url: HOME_PAGE_URL,
     },
     publisher: {
       "@type": "Organization",
       name: "Naples List",
-      url: SITE_URL,
+      url: HOME_PAGE_URL,
     },
   };
 }
@@ -296,7 +536,7 @@ export function organizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Naples List",
-    url: SITE_URL,
+    url: HOME_PAGE_URL,
     email: PUBLIC_CONTACT_EMAIL,
     description: HOME_PAGE_DESCRIPTION,
     logo: absoluteUrl(SITE_LOGO_PATH),
@@ -315,7 +555,7 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Naples List",
-    url: SITE_URL,
+    url: HOME_PAGE_URL,
     potentialAction: {
       "@type": "SearchAction",
       target: "https://napleslist.com/services?q={search_term_string}",
@@ -330,7 +570,7 @@ export function newsletterArchiveJsonLd(
   const publisher = {
     "@type": "Organization",
     name: "Naples List",
-    url: SITE_URL,
+    url: HOME_PAGE_URL,
   };
   const issueParts = issues.map((issue) => ({
     "@type": "PublicationIssue",
@@ -485,12 +725,12 @@ export function guideArticleJsonLd(guide: {
     author: {
       "@type": "Organization",
       name: "Naples List",
-      url: SITE_URL,
+      url: HOME_PAGE_URL,
     },
     publisher: {
       "@type": "Organization",
       name: "Naples List",
-      url: SITE_URL,
+      url: HOME_PAGE_URL,
     },
   };
 }
@@ -537,7 +777,7 @@ export function forVendorsServiceJsonLd() {
     provider: {
       "@type": "Organization",
       name: "Naples List",
-      url: SITE_URL,
+      url: HOME_PAGE_URL,
     },
     areaServed: ["Naples, FL", "Collier County, FL"],
     url: absoluteUrl("/for-vendors"),

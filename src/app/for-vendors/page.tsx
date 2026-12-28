@@ -8,6 +8,7 @@ import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing } from "@/config/pricing";
 import { scarcityGrid } from "@/lib/scarcity";
 import {
+  FOR_VENDORS_DESCRIPTION,
   FOR_VENDORS_FAQS,
   categoryFaqJsonLd,
   forVendorsServiceJsonLd,
@@ -19,8 +20,7 @@ import type { Vendor } from "@/lib/types";
 
 export const metadata: Metadata = pageSocialMetadata({
   title: "For Vendors | Naples List",
-  description:
-    "Founding Preferred is $99/mo, less than 2 verified Collier County Google Ads clicks in mold, water damage, or exterior painting. Capped category seats, direct homeowner calls, and 2027 vendor seals.",
+  description: FOR_VENDORS_DESCRIPTION,
   path: "/for-vendors",
 });
 

@@ -7,13 +7,13 @@ export const newsletterIssues: NewsletterIssue[] = [
     number: 1,
     slug: "1",
     title: "Snowbird Season Starts Now (And Your House Knows It)",
-    dateLabel: "December 30, 2026",
-    weekdayDateLabel: "Wednesday, December 30, 2026",
-    isoDate: "2026-12-30",
+    dateLabel: "December 28, 2026",
+    weekdayDateLabel: "Monday, December 28, 2026",
+    isoDate: "2026-12-28",
     intro:
       "That week between Christmas and New Year's, when US-41 fills overnight, the lanai sliders finally open, and every Collier County house hands you the list you ignored all summer.",
     description:
-      "Issue #1 of the Naples List Wednesday letter: a five-minute homeowner check for dryer vents, shutter tracks, and salt-air stucco, plus the local math on Google Ads clicks and Florida DBPR licenses.",
+      "Issue #1 of the Naples List Wednesday letter: a 5-minute check for dryer vents, shutter tracks, and salt-air stucco, plus Google Ads and DBPR license math.",
     opening: [
       "There is a very specific Naples week, and you are standing in it. Christmas is still on the counter in leftover cookie tins. New Year's is close enough to hear. Then US-41 does that overnight trick: the drive that took nine minutes in August suddenly takes twenty-two, and every other car has out-of-state plates and a very determined look.",
       "The humidity finally drops enough that you crack the lanai sliders and remember what outside air feels like. The house notices too. Six months of closed-up summer cooling left a quiet to-do list on the dryer, the shutter tracks, the stucco, and the caulk you meant to look at back in June. Snowbird season does not wait for you to feel ready. It just arrives, parks in the driveway, and asks whether anyone checked the vents.",
