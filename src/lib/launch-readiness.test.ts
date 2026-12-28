@@ -203,7 +203,7 @@ describe("dynamic Launch Readiness directory checks", () => {
 });
 
 describe("Launch Readiness env detection and persisted toggles", () => {
-  it("detects the six named tools from environment variables", () => {
+  it("detects the five named tools and reflects live connected integrations", () => {
     assert.equal(detectLaunchReadinessToolEnv("resend", { RESEND_API_KEY: "rk_test" }), true);
     assert.equal(
       detectLaunchReadinessToolEnv("posthog", { NEXT_PUBLIC_POSTHOG_KEY: "phc_test" }),
@@ -226,15 +226,49 @@ describe("Launch Readiness env detection and persisted toggles", () => {
       today: "2026-12-28",
     });
     const tools = snapshot.items.find((item) => item.id === "connect-tools");
-    assert.equal(tools?.countLabel, "2 / 6 tools connected");
+    assert.equal(tools?.title, "Connect 5 tools");
+    assert.equal(tools?.countLabel, "5 / 5 tools connected");
+    assert.equal(tools?.status, "DONE");
+    assert.equal(tools?.tools?.length, 5);
+    assert.equal(
+      tools?.tools?.map((tool) => tool.name).join(", "),
+      "Google Search Console, PostHog, Resend, Quo, Treg",
+    );
+    assert.equal(tools?.tools?.some((tool) => tool.name === "Buffer"), false);
+    assert.equal(tools?.tools?.every((tool) => tool.connected), true);
+    assert.equal(tools?.detail.includes("Google Search Console"), true);
+    assert.equal(snapshot.items.find((item) => item.id === "stripe-smoke")?.status, "OPEN");
+  });
+
+  it("honors a persisted Reopen on a live connected tool", () => {
+    const persisted = applyLaunchReadinessToggle(emptyLaunchReadinessState(), {
+      action: "reopen",
+      gateId: "connect-tools",
+      toolId: "quo",
+    });
+    const snapshot = buildLaunchReadinessSnapshot({
+      vendors: [
+        vendor({
+          category: "Cleaning",
+          blurb: longBlurb("Clean Phone Co"),
+          phone: "239-262-4512",
+          phoneHref: "tel:+12392624512",
+        }),
+      ],
+      persisted,
+      env: {},
+      today: "2026-12-28",
+    });
+    const tools = snapshot.items.find((item) => item.id === "connect-tools");
+    assert.equal(tools?.countLabel, "4 / 5 tools connected");
     assert.equal(tools?.status, "OPEN");
-    assert.equal(tools?.detail.includes("Resend, Google Search Console, PostHog, Quo, Buffer, Treg") || tools?.detail.includes("Google Search Console"), true);
+    assert.equal(tools?.tools?.find((tool) => tool.id === "quo")?.connected, false);
   });
 
   it("marks tools and the Stripe smoke test done, then reopens them from persisted state", async () => {
     resetLaunchReadinessMemoryForTests();
     let state = emptyLaunchReadinessState();
-    for (const toolId of ["resend", "google-search-console", "posthog", "quo", "buffer", "treg"] as const) {
+    for (const toolId of ["google-search-console", "posthog", "resend", "quo", "treg"] as const) {
       state = applyLaunchReadinessToggle(state, {
         action: "mark-done",
         gateId: "connect-tools",

@@ -582,6 +582,50 @@ export async function listSubscribers(): Promise<Subscriber[]> {
   return (await ready()).subscribers;
 }
 
+function subscriberDomain(email: string): string {
+  const normalized = email.trim().toLowerCase();
+  const at = normalized.lastIndexOf("@");
+  if (at < 0 || at === normalized.length - 1) return "";
+  return normalized.slice(at + 1);
+}
+
+export async function removeSubscribers(input: {
+  emails?: string[];
+  domains?: string[];
+}): Promise<{
+  removedCount: number;
+  remainingCount: number;
+  removedEmails: string[];
+}> {
+  const emails = new Set(
+    (input.emails ?? [])
+      .map((value) => String(value ?? "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const domains = new Set(
+    (input.domains ?? [])
+      .map((value) => String(value ?? "").trim().toLowerCase().replace(/^@/, ""))
+      .filter(Boolean),
+  );
+  const state = await ready();
+  const removedEmails: string[] = [];
+  state.subscribers = state.subscribers.filter((subscriber) => {
+    const email = subscriber.email.trim().toLowerCase();
+    const domain = subscriberDomain(email);
+    const matched = emails.has(email) || (domain !== "" && domains.has(domain));
+    if (matched) removedEmails.push(subscriber.email);
+    return !matched;
+  });
+  if (removedEmails.length) {
+    await persist(state);
+  }
+  return {
+    removedCount: removedEmails.length,
+    remainingCount: state.subscribers.length,
+    removedEmails,
+  };
+}
+
 export async function listExceptions(): Promise<ExceptionItem[]> {
   return (await ready()).exceptions;
 }

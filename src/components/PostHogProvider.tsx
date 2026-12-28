@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import {
+  captureForVendorsView,
   capturePostHogPageview,
   initPostHogIfAllowed,
   isPostHogAllowedPath,
@@ -28,6 +29,9 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
       const search = typeof window === "undefined" ? "" : window.location.search;
       capturePostHogPageview(`${pathname}${search}`, pathname);
+      if (pathname === "/for-vendors") {
+        captureForVendorsView(`${pathname}${search}`, pathname);
+      }
     }
 
     void syncAnalytics();

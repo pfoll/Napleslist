@@ -96,12 +96,11 @@ try {
   const gapText = await gap.innerText();
   for (const snippet of [
     "Launch Readiness (Gap List)",
-    "Connect 6 tools",
+    "Connect 5 tools",
     "Resend",
     "Google Search Console",
     "PostHog",
     "Quo",
-    "Buffer",
     "Treg",
     "Verify flagged vendor phone numbers",
     "Add dedicated Naples plumbing companies",

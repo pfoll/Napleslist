@@ -1,4 +1,5 @@
 import { sendGrokWebhook, type GrokDispatchResult } from "@/lib/grok-webhook";
+import { syncNewsletterSignupToResend } from "@/lib/resend-newsletter";
 import {
   addApplication,
   addSubscriber,
@@ -109,6 +110,18 @@ export async function submitNewsletterSignup(input: {
     totalSubscribers: subscribers.length,
     actionTaken: "newsletter_signup",
   });
+
+  try {
+    await syncNewsletterSignupToResend({
+      email: subscriber.email,
+      name: subscriber.name ?? input.name ?? null,
+      source: subscriber.source ?? input.source ?? "website",
+      created: true,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Resend sync failed";
+    console.error("[napleslist] Resend newsletter sync threw", { reason });
+  }
 
   return {
     subscriber,

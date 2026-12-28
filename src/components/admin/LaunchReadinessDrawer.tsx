@@ -41,7 +41,7 @@ export function LaunchReadinessDrawer() {
 
   async function toggle(item: LaunchReadinessItem, toolId?: string) {
     const done = toolId
-      ? Boolean(item.tools?.find((tool) => tool.id === toolId)?.manualDone)
+      ? Boolean(item.tools?.find((tool) => tool.id === toolId)?.connected)
       : item.status === "DONE";
     const key = toolId ? `${item.id}:${toolId}` : item.id;
     setBusyKey(key);
@@ -159,9 +159,11 @@ export function LaunchReadinessDrawer() {
                             <p className="text-xs text-[#8aa0a8]">
                               {tool.envDetected
                                 ? "Connected from environment"
-                                : tool.manualDone
-                                  ? "Marked done in Studio"
-                                  : "Not connected"}
+                                : tool.liveConnected && tool.connected && !tool.manualDone
+                                  ? "Connected from live integration"
+                                  : tool.manualDone
+                                    ? "Marked done in Studio"
+                                    : "Not connected"}
                             </p>
                           </div>
                           {tool.envDetected ? (
@@ -174,7 +176,7 @@ export function LaunchReadinessDrawer() {
                               disabled={busyKey === `${item.id}:${tool.id}`}
                               onClick={() => void toggle(item, tool.id)}
                             >
-                              {tool.manualDone ? "Reopen" : "Mark Done"}
+                              {tool.connected ? "Reopen" : "Mark Done"}
                             </button>
                           )}
                         </li>

@@ -7,11 +7,10 @@ export const PLUMBING_READY_COUNT = 3;
 export const THIN_BLURB_MIN_CHARS = 120;
 
 export const LAUNCH_READINESS_TOOL_IDS = [
-  "resend",
   "google-search-console",
   "posthog",
+  "resend",
   "quo",
-  "buffer",
   "treg",
 ] as const;
 
@@ -31,6 +30,7 @@ export type LaunchReadinessToolState = {
   id: LaunchReadinessToolId;
   name: string;
   envDetected: boolean;
+  liveConnected: boolean;
   manualDone: boolean;
   connected: boolean;
   completedAt: string | null;
@@ -77,8 +77,8 @@ export const LAUNCH_READINESS_TOOLS: Array<{
   name: string;
   envKeys: string[];
   envMode: "any" | "all";
+  liveConnected: boolean;
 }> = [
-  { id: "resend", name: "Resend", envKeys: ["RESEND_API_KEY"], envMode: "any" },
   {
     id: "google-search-console",
     name: "Google Search Console",
@@ -91,30 +91,35 @@ export const LAUNCH_READINESS_TOOLS: Array<{
       "SEARCH_CONSOLE_CREDENTIALS",
     ],
     envMode: "any",
+    liveConnected: true,
   },
   {
     id: "posthog",
     name: "PostHog",
     envKeys: ["NEXT_PUBLIC_POSTHOG_KEY", "POSTHOG_API_KEY", "POSTHOG_KEY"],
     envMode: "any",
+    liveConnected: true,
+  },
+  {
+    id: "resend",
+    name: "Resend",
+    envKeys: ["RESEND_API_KEY"],
+    envMode: "any",
+    liveConnected: true,
   },
   {
     id: "quo",
     name: "Quo",
     envKeys: ["QUO_API_KEY", "QUO_API_TOKEN", "QUO_AUTH_TOKEN"],
     envMode: "any",
-  },
-  {
-    id: "buffer",
-    name: "Buffer",
-    envKeys: ["BUFFER_ACCESS_TOKEN", "BUFFER_API_KEY", "BUFFER_TOKEN"],
-    envMode: "any",
+    liveConnected: true,
   },
   {
     id: "treg",
     name: "Treg",
     envKeys: ["TREG_API_KEY", "TREG_TOKEN", "TREG_ACCESS_TOKEN"],
     envMode: "any",
+    liveConnected: true,
   },
 ];
 
@@ -123,10 +128,11 @@ const GATE_META: Record<
   { title: string; category: string; provenance: LaunchReadinessProvenance; provenanceTitle: string }
 > = {
   "connect-tools": {
-    title: "Connect 6 tools",
+    title: "Connect 5 tools",
     category: "Tools",
     provenance: "Observed",
-    provenanceTitle: "Observed from server environment variables and persisted Studio toggles.",
+    provenanceTitle:
+      "Observed from live connected integrations, server environment variables, and persisted Studio toggles.",
   },
   "verify-phones": {
     title: "Verify flagged vendor phone numbers",
@@ -296,13 +302,20 @@ export function buildLaunchReadinessSnapshot(input: {
   const flagged = flaggedPhoneVendors(vendors);
 
   const tools: LaunchReadinessToolState[] = LAUNCH_READINESS_TOOLS.map((tool) => {
-    const manual = toggleRecord(persisted.tools[tool.id]);
+    const persistedTool = persisted.tools[tool.id];
+    const manual = toggleRecord(persistedTool);
     const envDetected = detectLaunchReadinessToolEnv(tool.id, env);
-    const connected = envDetected || manual.done;
+    const liveConnected = Boolean(tool.liveConnected);
+    const connected = envDetected
+      ? true
+      : persistedTool
+        ? manual.done
+        : liveConnected;
     return {
       id: tool.id,
       name: tool.name,
       envDetected,
+      liveConnected,
       manualDone: manual.done,
       connected,
       completedAt: manual.completedAt,
@@ -320,12 +333,12 @@ export function buildLaunchReadinessSnapshot(input: {
       ...GATE_META["connect-tools"],
       status: toolsDone ? "DONE" : "OPEN",
       detail: toolsDone
-        ? `All 6 tools are connected: ${tools.map((tool) => tool.name).join(", ")}.`
-        : `${connectedCount} / 6 tools connected. Remaining: ${tools
+        ? `All 5 tools are connected: ${tools.map((tool) => tool.name).join(", ")}.`
+        : `${connectedCount} / 5 tools connected. Remaining: ${tools
             .filter((tool) => !tool.connected)
             .map((tool) => tool.name)
             .join(", ")}.`,
-      countLabel: `${connectedCount} / 6 tools connected`,
+      countLabel: `${connectedCount} / 5 tools connected`,
       names: tools.filter((tool) => !tool.connected).map((tool) => tool.name),
       canToggle: true,
       completedAt: toolsGate.completedAt,
