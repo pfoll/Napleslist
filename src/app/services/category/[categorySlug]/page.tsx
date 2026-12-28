@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CategoryHomeownerGuide } from "@/components/site/CategoryHomeownerGuide";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
-import { getCategoryGuide } from "@/data/category-guides";
+import { getCategoryGuide, listCategoryGuides } from "@/data/category-guides";
 import {
   activeServiceCategories,
   categoryToSlug,
@@ -12,13 +12,13 @@ import {
   vendorsInCategory,
 } from "@/lib/category-slug";
 import {
-  absoluteUrl,
   categoryFaqJsonLd,
   categoryItemListJsonLd,
   categoryPageDescription,
   categoryPageIntro,
   categoryPageTitle,
 } from "@/lib/seo";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
 import type { Vendor } from "@/lib/types";
 
@@ -26,14 +26,18 @@ export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
   const vendors = await listPublicVendors();
-  return activeServiceCategories(vendors as Vendor[]).map((category) => ({
-    categorySlug: categoryToSlug(category),
-  }));
+  const slugs = new Set([
+    ...activeServiceCategories(vendors as Vendor[]).map((category) => categoryToSlug(category)),
+    ...listCategoryGuides().map((guide) => guide.slug),
+  ]);
+  return [...slugs].map((categorySlug) => ({ categorySlug }));
 }
 
 async function resolveCategory(categorySlug: string) {
   const vendors = (await listPublicVendors()) as Vendor[];
-  const category = slugToCategory(categorySlug, activeServiceCategories(vendors));
+  const category =
+    slugToCategory(categorySlug, activeServiceCategories(vendors)) ??
+    getCategoryGuide(categoryToSlug(categorySlug))?.category;
   if (!category) return null;
   return {
     category,
@@ -53,20 +57,11 @@ export async function generateMetadata({
   }
   const title = categoryPageTitle(resolved.category);
   const description = categoryPageDescription(resolved.category);
-  const url = absoluteUrl(`/services/category/${categoryToSlug(resolved.category)}`);
-  return {
-    title: { absolute: title },
+  return pageSocialMetadata({
+    title,
     description,
-    alternates: { canonical: url },
-    openGraph: {
-      title,
-      description,
-      url,
-      siteName: "Naples List",
-      locale: "en_US",
-      type: "website",
-    },
-  };
+    path: `/services/category/${categoryToSlug(resolved.category)}`,
+  });
 }
 
 export default async function ServiceCategoryPage({

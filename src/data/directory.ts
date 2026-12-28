@@ -8,7 +8,7 @@ export const directoryMeta: Record<
     title: "Play",
     eyebrow: "Water, gardens, and the long Gulf afternoon",
     intro:
-      "Beaches, gardens, and the outdoor institutions that make a Naples week feel unhurried. No invented event dates — just the places that hold up.",
+      "Beaches, gardens, and the outdoor institutions that make a Naples week feel unhurried. No invented event dates, just the places that hold up.",
     sponsorHint: "A yacht club, golf club, or outdoor outfitter.",
   },
   stay: {
@@ -37,7 +37,7 @@ export const directoryMeta: Record<
     eyebrow: "Season, not a fake calendar",
     intro:
       "Naples List does not invent openings or event dates. Use the Wednesday archive for sourced weekly notes, and treat the institutions below as the standing cultural rooms of town.",
-    sponsorHint: "Artis—Naples, a gala committee, or a private club season.",
+    sponsorHint: "Artis-Naples, a gala committee, or a private club season.",
   },
 };
 
@@ -85,7 +85,7 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
       name: "Tin City",
       neighborhood: "Naples Bay",
       blurb:
-        "The waterfront dock district for a boat day, a casual lunch, and a look at the working bay.",
+        "The waterfront dock district for a boat day and a look at the working bay.",
       meta: "Waterfront · Boating",
     },
   ],
@@ -102,7 +102,7 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
       name: "Inn on Fifth",
       neighborhood: "Fifth Avenue South",
       blurb:
-        "Stay in town, walk to dinner, and skip the car for the evening.",
+        "Stay in town, walk Fifth Avenue, and skip the car for the evening.",
       meta: "Inn · Fifth Avenue",
     },
     {
@@ -139,7 +139,7 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
       name: "Fifth Avenue South district living",
       neighborhood: "Downtown Naples",
       blurb:
-        "Walkable evenings, shorter drives, and the version of Naples that does not require a car for dinner.",
+        "Walkable evenings, shorter drives, and the version of Naples that does not require a car for every outing.",
       meta: "Neighborhood · Walkable",
     },
     {
@@ -169,14 +169,14 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
       name: "Fifth Avenue South",
       neighborhood: "Downtown Naples",
       blurb:
-        "The evening street. Dinner, a walk, and the shops that still make downtown feel dressed.",
+        "The evening street. A walk, and the shops that still make downtown feel dressed.",
       meta: "District · Evening",
     },
     {
       name: "Third Street South",
       neighborhood: "Old Naples",
       blurb:
-        "A calmer shopping street with galleries, lunch rooms, and the Saturday market when it is in season.",
+        "A calmer shopping street with galleries, cafes, and the Saturday market when it is in season.",
       meta: "District · Daytime",
     },
     {
@@ -191,7 +191,7 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
       name: "Mercato",
       neighborhood: "North Naples",
       blurb:
-        "Shops, dinner, and a fountain evening when North Naples does not want to drive downtown.",
+        "Shops, a fountain evening, and a short stroll when North Naples does not want to drive downtown.",
       meta: "District · Mixed use",
     },
     {
@@ -204,7 +204,7 @@ export const directoryPicks: Record<DirectoryCategory, DirectoryPick[]> = {
   ],
   events: [
     {
-      name: "Artis—Naples",
+      name: "Artis-Naples",
       neighborhood: "Goodlette-Frank Road",
       blurb:
         "The Baker Museum and Hayes Hall remain the town's formal arts address. Confirm dates on their calendar.",

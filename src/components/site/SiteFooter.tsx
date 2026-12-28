@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { listNeighborhoods } from "@/data/neighborhoods";
 
 export function SiteFooter() {
+  const neighborhoods = listNeighborhoods();
+
   return (
     <footer className="mt-8 bg-[#0b3f4a] text-[#f7f1e6]">
-      <div className="container-nl grid gap-10 py-16 md:grid-cols-3">
+      <div className="container-nl grid gap-10 py-16 md:grid-cols-4">
         <div>
           <div className="inline-flex overflow-hidden rounded-2xl bg-[#ff6b6b]">
             <BrandLogo variant="dark" href="/" className="h-20 w-20" />
@@ -20,6 +23,16 @@ export function SiteFooter() {
             <li><Link href="/directory/play">Play</Link></li>
             <li><Link href="/directory/stay">Stay</Link></li>
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="font-serif text-2xl">Neighborhoods</h2>
+          <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+            {neighborhoods.map((neighborhood) => (
+              <li key={neighborhood.slug}>
+                <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>
+              </li>
+            ))}
           </ul>
         </div>
         <div>

@@ -1,3 +1,5 @@
+import { listCategoryGuides } from "@/data/category-guides";
+import { listNeighborhoods } from "@/data/neighborhoods";
 import { newsletterIssueUrl, newsletterIssues } from "@/data/newsletter";
 import {
   activeServiceCategories,
@@ -42,6 +44,14 @@ export function categoryPageIntro(category: string): string {
   return `Naples homeowners looking for ${category} can start here. Category Anchors sit first, then Preferred Vendors, then the rest of the public list. No lead auctions.`;
 }
 
+export function neighborhoodPageTitle(name: string): string {
+  return `Trusted Home Services in ${name}, Naples FL | Naples List`;
+}
+
+export function neighborhoodPageDescription(name: string, description: string): string {
+  return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of Category Anchors, Preferred Vendors, and public listings.`;
+}
+
 export function buildSitemapEntries(
   vendors: Array<Pick<Vendor, "slug" | "category">>,
 ): SitemapEntry[] {
@@ -60,12 +70,29 @@ export function buildSitemapEntries(
     priority: 0.6,
   }));
 
-  const categoryPages = activeServiceCategories(vendors).map((category) => ({
-    url: absoluteUrl(`/services/category/${categoryToSlug(category)}`),
+  const neighborhoodPages = listNeighborhoods().map((neighborhood) => ({
+    url: absoluteUrl(`/neighborhoods/${neighborhood.slug}`),
     lastModified: now,
-    changeFrequency: "daily" as const,
+    changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
+
+  const categoryNames = [
+    ...activeServiceCategories(vendors),
+    ...listCategoryGuides().map((guide) => guide.category),
+  ];
+  const seenCategorySlugs = new Set<string>();
+  const categoryPages = categoryNames.flatMap((category) => {
+    const slug = categoryToSlug(category);
+    if (!slug || seenCategorySlugs.has(slug)) return [];
+    seenCategorySlugs.add(slug);
+    return [{
+      url: absoluteUrl(`/services/category/${slug}`),
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.8,
+    }];
+  });
 
   const vendorPages = vendors
     .filter((vendor) => vendor.slug.trim())
@@ -76,7 +103,7 @@ export function buildSitemapEntries(
       priority: 0.7,
     }));
 
-  return [...staticPages, ...issuePages, ...categoryPages, ...vendorPages];
+  return [...staticPages, ...issuePages, ...neighborhoodPages, ...categoryPages, ...vendorPages];
 }
 
 export function robotsConfig() {
@@ -162,6 +189,37 @@ export function newsletterArticleJsonLd(issue: NewsletterIssue) {
       "@type": "Organization",
       name: "Naples List",
       url: SITE_URL,
+    },
+  };
+}
+
+export function neighborhoodCollectionJsonLd(
+  neighborhood: { name: string; slug: string; description: string },
+  vendors: Array<Pick<Vendor, "slug" | "displayName">>,
+) {
+  const url = absoluteUrl(`/neighborhoods/${neighborhood.slug}`);
+  const areaServed = `${neighborhood.name}, Naples, FL`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: neighborhoodPageTitle(neighborhood.name),
+    description: neighborhood.description,
+    url,
+    about: {
+      "@type": "Place",
+      name: areaServed,
+    },
+    areaServed,
+    mainEntity: {
+      "@type": "ItemList",
+      name: `Home services in ${areaServed}`,
+      numberOfItems: vendors.length,
+      itemListElement: vendors.map((vendor, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(`/services/${vendor.slug}`),
+        name: vendor.displayName,
+      })),
     },
   };
 }

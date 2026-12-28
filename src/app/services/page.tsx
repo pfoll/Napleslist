@@ -1,11 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
+import { listNeighborhoods } from "@/data/neighborhoods";
 import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
+import { pageSocialMetadata } from "@/lib/social-metadata";
 import { listPublicVendors } from "@/lib/store";
 
-export const metadata = { title: "Home Services" };
+export const metadata: Metadata = pageSocialMetadata({
+  title: "Home Services in Naples, FL | Naples List",
+  description:
+    "Browse vetted Naples home services by trade and neighborhood. Category Anchors sit first, then Preferred Vendors, then public listings.",
+  path: "/services",
+});
 
 export default async function ServicesPage({
   searchParams,
@@ -15,6 +23,7 @@ export default async function ServicesPage({
   const { q } = await searchParams;
   const vendors = await listPublicVendors();
   const categories = activeServiceCategories(vendors);
+  const neighborhoods = listNeighborhoods();
 
   return (
     <PublicShell>
@@ -38,6 +47,20 @@ export default async function ServicesPage({
                 className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
               >
                 {category}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <div className="mb-8">
+          <p className="eyebrow">Browse by Naples Neighborhood</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {neighborhoods.map((neighborhood) => (
+              <Link
+                key={neighborhood.slug}
+                href={`/neighborhoods/${neighborhood.slug}`}
+                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+              >
+                {neighborhood.name}
               </Link>
             ))}
           </div>

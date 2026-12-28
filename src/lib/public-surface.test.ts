@@ -10,6 +10,8 @@ const PUBLIC_DINING_NEEDLES = [
   "/directory/eat",
   "dining",
   "restaurant",
+  "dinner",
+  "lunch",
 ];
 
 function assertNoDiningMentions(label: string, source: string) {
@@ -56,11 +58,23 @@ describe("home services focus", () => {
       ["newsletter-article", "../components/site/NewsletterIssueArticle.tsx"],
       ["services", "../app/services/page.tsx"],
       ["search", "./search.ts"],
+      ["directory-data", "../data/directory.ts"],
+      ["neighborhoods", "../data/neighborhoods.ts"],
+      ["neighborhood-page", "../app/neighborhoods/[slug]/page.tsx"],
     ] as const;
     for (const [label, relative] of files) {
       const source = readFileSync(new URL(relative, import.meta.url), "utf8");
       assertNoDiningMentions(label, source);
     }
+  });
+
+  it("keeps dinner, lunch, dining, and restaurant copy out of directory.ts", () => {
+    const source = readFileSync(
+      new URL("../data/directory.ts", import.meta.url),
+      "utf8",
+    );
+    assertNoDiningMentions("directory.ts", source);
+    assert.equal(source.includes("—"), false);
   });
 
   it("redirects dining directory slugs to services", () => {

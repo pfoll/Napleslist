@@ -7,6 +7,7 @@ export const NAPLES_NEIGHBORHOODS = [
   "North Naples",
   "Old Naples",
   "Briarwood",
+  "Port Royal",
   "Vanderbilt Beach",
   "Pine Ridge",
   "Golden Gate",

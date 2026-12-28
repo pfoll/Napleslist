@@ -21,10 +21,21 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/for-vendors"));
     assert.ok(urls.includes("https://napleslist.com/newsletter"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
+    for (const slug of [
+      "pelican-bay",
+      "park-shore",
+      "old-naples",
+      "north-naples",
+      "briarwood",
+      "port-royal",
+    ]) {
+      assert.ok(urls.includes(`https://napleslist.com/neighborhoods/${slug}`));
+    }
     for (const slug of ["2", "3", "4", "5", "6", "7", "8"]) {
       assert.equal(urls.includes(`https://napleslist.com/newsletter/${slug}`), false);
     }
     assert.ok(urls.includes("https://napleslist.com/services/category/hvac"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/air-duct-dryer-vent-cleaning"));
     assert.ok(urls.includes("https://napleslist.com/services/catalyst-air-conditioning"));
     for (const url of urls) {
       assert.equal(url.includes("eat-and-drink"), false);
