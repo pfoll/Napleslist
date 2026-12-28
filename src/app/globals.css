@@ -505,4 +505,44 @@ select {
     color: #1f2a2e !important;
     border-color: #d9d1c3 !important;
   }
+
+  /* Co-branded realtor closing concierge sheet */
+  body:has(.concierge-sheet) header,
+  body:has(.concierge-sheet) footer,
+  .concierge-no-print {
+    display: none !important;
+  }
+
+  body:has(.concierge-sheet) {
+    margin: 0 !important;
+  }
+
+  .concierge-sheet {
+    color: #1f2a2e !important;
+    background: #fbf9f5 !important;
+  }
+
+  .concierge-sheet a {
+    color: #1f2a2e !important;
+    text-decoration: none !important;
+  }
+
+  .concierge-sheet section,
+  .concierge-shortlist-section,
+  .concierge-sheet article,
+  .concierge-sheet aside {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-color: #d9d1c3 !important;
+    box-shadow: none !important;
+    background: #fbf9f5 !important;
+  }
+
+  .concierge-sheet .band-linen {
+    background: #f3ede2 !important;
+  }
+
+  @page {
+    margin: 0.6in;
+  }
 }

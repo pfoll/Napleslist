@@ -6,6 +6,8 @@ import {
   captureForVendorsView,
   captureNewsletterSignup,
   capturePostHogEvent,
+  captureRealtorConciergeSignup,
+  captureRealtorConciergeView,
   captureStripeCheckoutClick,
   captureVendorCallClick,
   captureVendorQuoteSubmit,
@@ -15,6 +17,7 @@ import {
   newsletterSignupProperties,
   readPostHogHost,
   readPostHogKey,
+  realtorConciergeProperties,
   resetPostHogClientForTests,
   shouldInitializePostHog,
   stripeCheckoutClickProperties,
@@ -76,6 +79,7 @@ describe("PostHog public path allowlist", () => {
       "/for-vendors",
       "/newsletter",
       "/guides",
+      "/with/demo",
     ]) {
       assert.equal(isPostHogAllowedPath(path), true, path);
     }
@@ -249,6 +253,53 @@ describe("PostHog custom event payloads", () => {
       captured.filter((item) => item.event === "stripe_checkout_click").map((item) => item.properties),
       expected.map(([, properties]) => properties),
     );
+  });
+
+  it("captures realtor_concierge_view and realtor_concierge_signup on public routes only", () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_public";
+    const captured: Array<{ event: string; properties?: Record<string, unknown> }> = [];
+    bindPostHogClientForTests({
+      capture(event, properties) {
+        captured.push({ event, properties });
+      },
+    });
+
+    const props = realtorConciergeProperties({
+      realtor_slug: "demo",
+      is_demo: true,
+    });
+    assert.deepEqual(props, { realtor_slug: "demo", is_demo: true });
+
+    assert.equal(
+      captureRealtorConciergeView(
+        { realtor_slug: "demo", is_demo: true },
+        "/with/demo",
+      ),
+      true,
+    );
+    assert.equal(
+      captureRealtorConciergeSignup(
+        { realtor_slug: "demo", is_demo: true },
+        "/with/demo",
+      ),
+      true,
+    );
+    assert.equal(
+      captureRealtorConciergeView(
+        { realtor_slug: "demo", is_demo: true },
+        "/admin",
+      ),
+      false,
+    );
+
+    assert.deepEqual(
+      captured.map((item) => item.event),
+      ["realtor_concierge_view", "realtor_concierge_signup"],
+    );
+    assert.deepEqual(captured[0]?.properties, {
+      realtor_slug: "demo",
+      is_demo: true,
+    });
   });
 });
 
