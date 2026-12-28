@@ -18,7 +18,7 @@ import {
   resetLaunchReadinessMemoryForTests,
   toggleLaunchReadiness,
 } from "./launch-readiness-store";
-import type { ExceptionItem, Vendor } from "./types";
+import type { Vendor } from "./types";
 
 function vendor(overrides: Partial<Vendor> = {}): Vendor {
   return {
@@ -169,32 +169,25 @@ describe("dynamic Launch Readiness directory checks", () => {
       phoneHref: "tel:+12392624512",
       blurb: longBlurb("Clean Phone Co"),
     });
-    const exceptions = [
-      {
-        entityId: "nbs",
-        reasonCode: "DATA_PHONE_MISMATCH",
-        status: "open",
-      },
-    ] as ExceptionItem[];
-
-    const flaggedVendors = flaggedPhoneVendors(
-      [vanity, missing, flagged, clean],
-      exceptions,
-    );
+    const flaggedVendors = flaggedPhoneVendors([
+      vanity,
+      missing,
+      flagged,
+      clean,
+    ]);
     assert.deepEqual(
       flaggedVendors.map((item) => item.displayName).sort(),
-      ["NBS Painting Services", "No Phone Co", "Vanity Air"],
+      ["No Phone Co", "Vanity Air"],
     );
 
     const openSnapshot = buildLaunchReadinessSnapshot({
       vendors: [vanity, missing, flagged, clean],
-      exceptions,
       env: {},
       today: "2026-12-28",
     });
     const phonesOpen = openSnapshot.items.find((item) => item.id === "verify-phones");
     assert.equal(phonesOpen?.status, "OPEN");
-    assert.equal(phonesOpen?.countLabel, "3 flagged phones");
+    assert.equal(phonesOpen?.countLabel, "2 flagged phones");
     assert.equal(phonesOpen?.detail.includes("Vanity Air"), true);
 
     const resolved = buildLaunchReadinessSnapshot({

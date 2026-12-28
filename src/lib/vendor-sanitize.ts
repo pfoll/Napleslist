@@ -1,3 +1,4 @@
+import { ENRICHED_VENDOR_BLURBS } from "@/lib/directory-upgrade";
 import type { Vendor } from "@/lib/types";
 import { resolvePublicPlacement } from "@/lib/vendor-placement";
 
@@ -116,7 +117,7 @@ const SLUG_OVERRIDES: Record<
       "Maid Service",
     ],
     blurb:
-      "A Naples residential cleaning company serving local homeowners, reachable at (239) 285-6103.",
+      "A Naples residential cleaning company on College Park Circle, with reviews describing house cleaning for local homes, vacation homes, and rentals between guests. Listings also tie the business to handyman services.",
     address: "6475 College Park Cir, Naples, FL 34113",
     serviceArea: "Naples, FL",
     hours: "Open 24 hours",
@@ -130,7 +131,7 @@ const SLUG_OVERRIDES: Record<
   "maritime-shine-detailing": {
     category: MOBILE_DETAILING_CATEGORY,
     blurb:
-      "Naples luxury mobile detailing and ceramic coating for homeowners who want a careful, high-end finish at the house.",
+      "A husband-and-wife mobile marine detailing company based in Naples, working dockside across Southwest Florida. Services include marine ceramic coating, oxidation removal, teak restoration, and auto detailing.",
   },
   "mejia-tree-services": {
     name: "Mejia Tree Services",
@@ -161,12 +162,12 @@ const SLUG_OVERRIDES: Record<
   },
   "nassau-pools-inc": {
     blurb:
-      "A Naples pool service, maintenance, and repair company on J and C Blvd, serving local homeowners since 1962.",
+      "A Naples pool service company on J and C Blvd handling pool service, maintenance, repair, and cleaning for local homeowners. It holds an active Florida certified pool and spa contractor license.",
     founded: "Since 1962",
   },
   "a1-services-construction-and-renovation": {
     blurb:
-      "A Naples general contractor doing residential and commercial remodeling, from kitchens and baths to additions.",
+      "A Naples general contractor serving residential and commercial clients across Southwest Florida. Work includes kitchen and bath renovations, room additions, cabinetry, countertops, flooring, tile, and office buildouts.",
     founded: "24 years of experience",
     serviceArea: "Southwest Florida",
   },
@@ -193,7 +194,7 @@ const SLUG_OVERRIDES: Record<
   "nbs-painting-services": {
     name: "NBS Painting Services",
     blurb:
-      "A residential and commercial painting company working out of Fort Myers, also offering drywall and handyman repairs.",
+      "A Fort Myers painting company serving residential and commercial clients in Naples, Bonita Springs, Estero, and Sanibel. Services include interior and exterior painting, door painting, drywall, and handyman repairs.",
     founded: "Since 2022",
   },
   "mr-handyman-naples-neighborly-franchise": {
@@ -365,6 +366,8 @@ function cleanServices(vendor: Vendor): string[] {
 }
 
 function cleanBlurb(vendor: Vendor): string {
+  const enriched = ENRICHED_VENDOR_BLURBS[vendor.slug];
+  if (enriched) return stripEmDashes(enriched);
   const override = SLUG_OVERRIDES[vendor.slug]?.blurb;
   if (override) return stripEmDashes(override);
   let blurb = vendor.blurb ?? "";

@@ -107,7 +107,7 @@ export function addDaysIso(isoDate: string, days: number): string {
 }
 
 export function oneLineNote(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, 180);
+  return value.replace(/\s+/g, " ").trim().slice(0, 240);
 }
 
 export function seedRelationshipContacts(): RelationshipContact[] {
@@ -145,6 +145,33 @@ export function seedRelationshipContacts(): RelationshipContact[] {
       email: "",
       warmth: "Warm",
       lastNote: "Trusted personal lawn/turf pro; terragardensolutions.com",
+      createdAt: SEED_STAMP,
+      updatedAt: SEED_STAMP,
+    },
+    {
+      id: "rel-aztec-plumbing-drains",
+      name: "Aztec Plumbing & Drains",
+      org: "Aztec Plumbing & Drains",
+      role: "Founder / Owner",
+      phone: "(239) 309-1373",
+      email: "",
+      warmth: "Warm",
+      lastNote: "Patrick personally used and liked Aztec Plumbing at his Briarwood home.",
+      nextFollowUpDate: "2027-01-15",
+      createdAt: SEED_STAMP,
+      updatedAt: SEED_STAMP,
+    },
+    {
+      id: "rel-cruz-drywall-stucco-corp",
+      name: "Fredy Cruz Lopez",
+      org: "Cruz Drywall Stucco Corp.",
+      role: "Founder / Owner",
+      phone: "(239) 290-1661",
+      email: "",
+      warmth: "Warm",
+      lastNote:
+        "Patrick personally hired Fredy Cruz Lopez at 1446 Vintage Lane to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
+      nextFollowUpDate: "2027-01-15",
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
     },
@@ -209,13 +236,31 @@ export function parseRelationshipsState(raw: unknown): RelationshipsState {
   };
 }
 
+export function mergeSeedRelationshipContacts(
+  contacts: RelationshipContact[],
+): RelationshipContact[] {
+  const seenIds = new Set(contacts.map((contact) => contact.id));
+  const seenKeys = new Set(
+    contacts.map((contact) =>
+      `${contact.org.trim().toLowerCase()}::${contact.name.trim().toLowerCase()}`,
+    ),
+  );
+  const missing = seedRelationshipContacts().filter((seed) => {
+    if (seenIds.has(seed.id)) return false;
+    const key = `${seed.org.trim().toLowerCase()}::${seed.name.trim().toLowerCase()}`;
+    return !seenKeys.has(key);
+  });
+  return missing.length ? [...contacts, ...missing] : contacts;
+}
+
 export function ensureSeededRelationships(
   state: RelationshipsState,
 ): RelationshipsState {
-  if (state.seeded || state.contacts.length > 0) {
-    return { contacts: state.contacts, seeded: true };
+  if (!state.seeded && state.contacts.length === 0) {
+    return seededRelationshipsState();
   }
-  return seededRelationshipsState();
+  const contacts = mergeSeedRelationshipContacts(state.contacts);
+  return { contacts, seeded: true };
 }
 
 export function isOverdueFollowUp(
@@ -378,6 +423,10 @@ async function writeBlobState(state: RelationshipsState): Promise<void> {
 function memoryState(): RelationshipsState {
   if (!globalRelationships.__naplesRelationships) {
     globalRelationships.__naplesRelationships = seededRelationshipsState();
+  } else {
+    globalRelationships.__naplesRelationships = ensureSeededRelationships(
+      globalRelationships.__naplesRelationships,
+    );
   }
   return globalRelationships.__naplesRelationships;
 }
@@ -394,7 +443,10 @@ async function ready(): Promise<RelationshipsState> {
   if (!blobEnabled()) {
     const current = memoryState();
     const seeded = ensureSeededRelationships(current);
-    if (seeded !== current) {
+    if (
+      seeded !== current ||
+      seeded.contacts.length !== current.contacts.length
+    ) {
       return persist(seeded);
     }
     return current;
@@ -404,7 +456,10 @@ async function ready(): Promise<RelationshipsState> {
     if (remote) {
       const seeded = ensureSeededRelationships(remote);
       globalRelationships.__naplesRelationships = seeded;
-      if (!remote.seeded && seeded.seeded) {
+      if (
+        !remote.seeded ||
+        seeded.contacts.length !== remote.contacts.length
+      ) {
         await writeBlobState(seeded);
       }
       return seeded;

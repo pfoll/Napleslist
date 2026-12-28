@@ -6,7 +6,9 @@ import {
   RELATIONSHIP_KPI_IDS,
   RELATIONSHIP_KPI_LABELS,
   applyRelationshipView,
+  ensureSeededRelationships,
   filterRelationshipsByKpi,
+  mergeSeedRelationshipContacts,
   relationshipHeyDraft,
   relationshipKpiCounts,
   relationshipsVisibleCopy,
@@ -44,15 +46,17 @@ function contact(
 }
 
 describe("Studio relationships CRM", () => {
-  it("seeds exactly Patrick's 3 real trusted Naples contractors", () => {
+  it("seeds Patrick's trusted Naples contractors, including Briarwood referrals", () => {
     const seed = seedRelationshipContacts();
-    assert.equal(seed.length, 3);
+    assert.equal(seed.length, 5);
     assert.deepEqual(
       seed.map((item) => item.name),
       [
         "Juan Delacruz",
         "Absolute Air Duct Cleaning",
         "Terra Garden Solutions",
+        "Aztec Plumbing & Drains",
+        "Fredy Cruz Lopez",
       ],
     );
     assert.equal(seed[0]?.org, "Grace Electric of SWFL");
@@ -76,12 +80,47 @@ describe("Studio relationships CRM", () => {
       seed[2]?.lastNote,
       "Trusted personal lawn/turf pro; terragardensolutions.com",
     );
+    assert.equal(seed[3]?.org, "Aztec Plumbing & Drains");
+    assert.equal(seed[3]?.role, "Founder / Owner");
+    assert.equal(seed[3]?.warmth, "Warm");
+    assert.equal(seed[3]?.phone, "(239) 309-1373");
+    assert.equal(seed[3]?.nextFollowUpDate, "2027-01-15");
+    assert.equal(
+      seed[3]?.lastNote,
+      "Patrick personally used and liked Aztec Plumbing at his Briarwood home.",
+    );
+    assert.equal(seed[4]?.org, "Cruz Drywall Stucco Corp.");
+    assert.equal(seed[4]?.role, "Founder / Owner");
+    assert.equal(seed[4]?.warmth, "Warm");
+    assert.equal(seed[4]?.phone, "(239) 290-1661");
+    assert.equal(seed[4]?.nextFollowUpDate, "2027-01-15");
+    assert.equal(
+      seed[4]?.lastNote,
+      "Patrick personally hired Fredy Cruz Lopez at 1446 Vintage Lane to repair flaking exterior stucco and interior trim work at a very good price; strong generalist for multiple home tasks.",
+    );
     const blob = JSON.stringify(seed).toLowerCase();
     assert.equal(blob.includes("fake"), false);
     assert.equal(blob.includes("sample contact"), false);
     assert.equal(blob.includes("acme"), false);
     assertNoEmDash("seed json", JSON.stringify(seed));
     assertNoEmDash("visible copy", relationshipsVisibleCopy());
+  });
+
+  it("idempotently merges missing seed contacts into an existing blob list", () => {
+    const existing = seedRelationshipContacts().slice(0, 3).map((contact) => ({
+      ...contact,
+      lastNote: `${contact.lastNote} edited`,
+    }));
+    const merged = mergeSeedRelationshipContacts(existing);
+    assert.equal(merged.length, 5);
+    assert.equal(merged[0]?.lastNote.includes("edited"), true);
+    assert.equal(merged.some((item) => item.id === "rel-aztec-plumbing-drains"), true);
+    assert.equal(merged.some((item) => item.id === "rel-cruz-drywall-stucco-corp"), true);
+    const again = mergeSeedRelationshipContacts(merged);
+    assert.equal(again.length, 5);
+    const hydrated = ensureSeededRelationships({ contacts: existing, seeded: true });
+    assert.equal(hydrated.contacts.length, 5);
+    assert.equal(hydrated.contacts[1]?.lastNote.includes("edited"), true);
   });
 
   it("sorts overdue follow-ups first, then soonest upcoming, then name", () => {

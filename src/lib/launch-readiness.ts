@@ -133,7 +133,7 @@ const GATE_META: Record<
     category: "Directory",
     provenance: "Calculated",
     provenanceTitle:
-      "Calculated from live vendor phone records and open phone mismatch flags.",
+      "Calculated from live vendor phone records that are missing, vanity, placeholder, or malformed.",
   },
   "add-plumbing": {
     title: "Add dedicated Naples plumbing companies",
@@ -234,7 +234,6 @@ function phoneDigits(value: string | null | undefined): string {
 
 export function isFlaggedVendorPhone(
   vendor: Pick<Vendor, "id" | "phone" | "phoneHref" | "billingStatus">,
-  exceptions: Array<Pick<ExceptionItem, "entityId" | "status"> & { reasonCode: string }> = [],
 ): boolean {
   if (!isActiveDirectoryVendor(vendor)) return false;
   const phone = String(vendor.phone ?? "").trim();
@@ -252,21 +251,11 @@ export function isFlaggedVendorPhone(
         : hrefDigits;
     if (hrefNational && hrefNational !== national) return true;
   }
-  return exceptions.some(
-    (exception) =>
-      exception.entityId === vendor.id &&
-      exception.status === "open" &&
-      (exception.reasonCode === "DATA_PHONE_MISMATCH" ||
-        exception.reasonCode === "DATA_PHONE_TYPO" ||
-        exception.reasonCode === "DATA_WRONG_CONTACT"),
-  );
+  return false;
 }
 
-export function flaggedPhoneVendors(
-  vendors: Vendor[],
-  exceptions: ExceptionItem[] = [],
-): Vendor[] {
-  return vendors.filter((vendor) => isFlaggedVendorPhone(vendor, exceptions));
+export function flaggedPhoneVendors(vendors: Vendor[]): Vendor[] {
+  return vendors.filter((vendor) => isFlaggedVendorPhone(vendor));
 }
 
 function displayStamp(iso: string | null | undefined): string | null {
@@ -298,14 +287,13 @@ export function buildLaunchReadinessSnapshot(input: {
   today?: string;
 }): LaunchReadinessSnapshot {
   const vendors = input.vendors;
-  const exceptions = input.exceptions ?? [];
   const persisted = input.persisted ?? emptyLaunchReadinessState();
   const env = input.env ?? process.env;
   const today = input.today ?? todayIso();
 
   const plumbing = dedicatedPlumbingVendors(vendors);
   const thin = thinBlurbVendors(vendors);
-  const flagged = flaggedPhoneVendors(vendors, exceptions);
+  const flagged = flaggedPhoneVendors(vendors);
 
   const tools: LaunchReadinessToolState[] = LAUNCH_READINESS_TOOLS.map((tool) => {
     const manual = toggleRecord(persisted.tools[tool.id]);

@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
+import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import { applyDetailingOutreachPark } from "@/lib/outreach-park";
 import { todayIso } from "@/lib/studio-dates";
@@ -84,7 +85,9 @@ export function storageStatus(): StorageStatus {
 
 function createStore(): StoreShape {
   const seeded: StoreShape = {
-    vendors: structuredClone(seedVendors).map(normalizeVendorRecord),
+    vendors: applyDirectoryCatalogUpgrade(structuredClone(seedVendors)).map(
+      normalizeVendorRecord,
+    ),
     applications: [],
     subscribers: [],
     exceptions: structuredClone(seedExceptions).map(normalizeException),
@@ -260,7 +263,9 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
   const seeded = createStore();
   if (!raw || !Array.isArray(raw.vendors)) return seeded;
   const hydrated: StoreShape = {
-    vendors: dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
+    vendors: applyDirectoryCatalogUpgrade(
+      dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
+    ).map(normalizeVendorRecord),
     applications: Array.isArray(raw.applications) ? raw.applications : [],
     subscribers: Array.isArray(raw.subscribers) ? raw.subscribers : [],
     exceptions: mergeSeedRecords(
@@ -356,9 +361,9 @@ function memoryStore(): StoreShape {
   if (!globalStore.__naplesListStore.vendorEvents) {
     globalStore.__naplesListStore.vendorEvents = {};
   }
-  globalStore.__naplesListStore.vendors = dedupeVendorsBySlug(
-    globalStore.__naplesListStore.vendors,
-  );
+  globalStore.__naplesListStore.vendors = applyDirectoryCatalogUpgrade(
+    dedupeVendorsBySlug(globalStore.__naplesListStore.vendors),
+  ).map(normalizeVendorRecord);
   ensureFoundingPitchExceptions(globalStore.__naplesListStore);
   applyDetailingOutreachPark(globalStore.__naplesListStore, todayIso());
   clearInactiveQueueAgentWork(
