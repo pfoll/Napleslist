@@ -92,6 +92,15 @@ const TRADE_GROUPS: string[][] = [
   ],
   ["pool", "pools", "pool service"],
   ["mold", "mould", "remediation"],
+  [
+    "water damage",
+    "water damage restoration",
+    "water mitigation",
+    "flood",
+    "extraction",
+  ],
+  ["pest", "pests", "pest control", "termite", "termites"],
+  ["roof", "roofing", "roofer", "roofers"],
   ["handyman", "home maintenance"],
   ["lighting", "landscape lighting", "outdoor lighting"],
 ];

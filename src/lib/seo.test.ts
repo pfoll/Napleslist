@@ -26,6 +26,8 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/services"));
     assert.ok(urls.includes("https://napleslist.com/for-vendors"));
     assert.ok(urls.includes("https://napleslist.com/newsletter"));
+    assert.ok(urls.includes("https://napleslist.com/guides"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/water-damage-restoration"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     for (const slug of [
       "pelican-bay",

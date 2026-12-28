@@ -11,7 +11,7 @@ import { listPublicVendors } from "@/lib/store";
 export const metadata: Metadata = pageSocialMetadata({
   title: "Home Services in Naples, FL | Naples List",
   description:
-    "Browse vetted Naples home services by trade and neighborhood. Category Anchors sit first, then Preferred Vendors, then public listings.",
+    "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
   path: "/services",
 });
 
@@ -32,7 +32,7 @@ export default async function ServicesPage({
           <p className="eyebrow">Flagship directory</p>
           <h1 className="mt-3 max-w-3xl font-serif text-5xl md:text-6xl">Home services, kept short on purpose.</h1>
           <p className="mt-4 max-w-2xl text-lg text-[var(--muted)]">
-            Preferred Vendors sit at the top. Basic listings stay public, with a quiet claim link. No lead auctions.
+            Vetted public listings stay free to browse, with a quiet claim link. Paid Founding Preferred and Exclusive Category Anchor memberships appear only after a business claims and enrolls. No lead auctions.
           </p>
         </div>
       </section>

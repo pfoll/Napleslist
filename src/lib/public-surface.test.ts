@@ -61,6 +61,10 @@ describe("home services focus", () => {
       ["directory-data", "../data/directory.ts"],
       ["neighborhoods", "../data/neighborhoods.ts"],
       ["neighborhood-page", "../app/neighborhoods/[slug]/page.tsx"],
+      ["guides-hub", "../app/guides/page.tsx"],
+      ["guides-page", "../app/guides/[slug]/page.tsx"],
+      ["guides-data", "./guides.ts"],
+      ["for-vendors", "../app/for-vendors/page.tsx"],
       ["categories-redirect", "../app/categories/page.tsx"],
     ] as const;
     for (const [label, relative] of files) {

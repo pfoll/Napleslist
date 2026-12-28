@@ -1,15 +1,18 @@
 import {
   getNeighborhood,
+  listNeighborhoods,
   type Neighborhood,
   type NeighborhoodSlug,
 } from "@/data/neighborhoods";
-import { categoryToSlug } from "@/lib/category-slug";
+import { categoryToSlug, vendorBelongsToCategory } from "@/lib/category-slug";
 import { vendorServesNaplesWide } from "@/lib/search";
+import { isPaidFeaturedVendor } from "@/lib/vendor-placement";
 import type { Vendor } from "@/lib/types";
 
 const TIER_RANK = { anchor: 0, preferred: 1, basic: 2 } as const;
 const MIN_SLICE = 8;
 const MAX_SLICE = 12;
+const MAX_PAIRWISE_OVERLAP = 4;
 
 export function vendorAreaHaystack(
   vendor: Pick<Vendor, "displayName" | "name" | "serviceArea" | "address" | "blurb">,
@@ -50,7 +53,7 @@ export function vendorsServingNeighborhood<T extends Vendor>(
     .filter((vendor) => vendorServesNeighborhood(vendor, neighborhoodName))
     .sort(
       (a, b) =>
-        TIER_RANK[a.listingTier] - TIER_RANK[b.listingTier] ||
+        publicTierRank(a) - publicTierRank(b) ||
         a.displayName.localeCompare(b.displayName),
     );
 }
@@ -77,30 +80,171 @@ function neighborhoodSalt(slug: string, vendorSlug: string): number {
   return hash >>> 0;
 }
 
-function compareNeighborhoodVendors<T extends Vendor>(
-  a: T,
-  b: T,
-  neighborhood: Neighborhood,
-): number {
-  const mentionDelta =
-    Number(vendorMentionsNeighborhood(b, neighborhood.name)) -
-    Number(vendorMentionsNeighborhood(a, neighborhood.name));
-  if (mentionDelta) return mentionDelta;
-  const tierDelta = TIER_RANK[a.listingTier] - TIER_RANK[b.listingTier];
-  if (tierDelta) return tierDelta;
-  const ratingDelta = (b.rating ?? 0) - (a.rating ?? 0);
-  if (ratingDelta) return ratingDelta;
-  const reviewDelta = (b.reviewCount ?? 0) - (a.reviewCount ?? 0);
-  if (reviewDelta) return reviewDelta;
-  const saltDelta =
-    neighborhoodSalt(neighborhood.slug, a.slug) -
-    neighborhoodSalt(neighborhood.slug, b.slug);
-  if (saltDelta) return saltDelta;
-  return a.displayName.localeCompare(b.displayName);
+function publicTierRank(vendor: Pick<Vendor, "claimed" | "listingTier" | "preferred">): number {
+  if (!isPaidFeaturedVendor(vendor)) return TIER_RANK.basic;
+  return TIER_RANK[vendor.listingTier];
 }
 
-function vendorMatchesCategory(vendor: Pick<Vendor, "category">, category: string): boolean {
-  return categoryToSlug(vendor.category) === categoryToSlug(category);
+function vendorMatchesCategory(
+  vendor: Pick<Vendor, "category" | "displayName" | "blurb"> & {
+    services?: string[];
+    name?: string;
+  },
+  category: string,
+): boolean {
+  return (
+    vendorBelongsToCategory(vendor, category) ||
+    categoryToSlug(vendor.category) === categoryToSlug(category)
+  );
+}
+
+function neighborhoodScore<T extends Vendor>(vendor: T, neighborhood: Neighborhood): number {
+  let score = 0;
+  if (vendorMentionsNeighborhood(vendor, neighborhood.name)) score += 1000;
+  const paidRank = publicTierRank(vendor);
+  if (paidRank === 0) score += 400;
+  else if (paidRank === 1) score += 220;
+  const categoryIndex = neighborhood.priorityCategories.findIndex((category) =>
+    vendorMatchesCategory(vendor, category),
+  );
+  if (categoryIndex >= 0) score += 90 - categoryIndex * 8;
+  score += (vendor.rating ?? 0) * 6;
+  score += Math.min(vendor.reviewCount ?? 0, 40) / 8;
+  score += (neighborhoodSalt(neighborhood.slug, vendor.slug) % 17) / 17;
+  return score;
+}
+
+function overlapCount(left: Set<string>, right: Set<string>): number {
+  let shared = 0;
+  for (const slug of left) {
+    if (right.has(slug)) shared += 1;
+  }
+  return shared;
+}
+
+function assignNeighborhoodSlices<T extends Vendor>(
+  vendors: T[],
+  limit: number,
+): Map<string, T[]> {
+  const hubs = listNeighborhoods();
+  const cap = clampSliceLimit(limit);
+  const selected = new Map<string, T[]>();
+  const selectedSlugs = new Map<string, Set<string>>();
+  const usage = new Map<string, number>();
+
+  for (const hub of hubs) {
+    selected.set(hub.slug, []);
+    selectedSlugs.set(hub.slug, new Set());
+  }
+
+  const pools = new Map(
+    hubs.map((hub) => [hub.slug, vendorsServingNeighborhood(vendors, hub.name)]),
+  );
+
+  const wouldExceedOverlap = (hubSlug: string, vendorSlug: string): boolean => {
+    for (const other of hubs) {
+      if (other.slug === hubSlug) continue;
+      const otherSet = selectedSlugs.get(other.slug)!;
+      if (!otherSet.has(vendorSlug)) continue;
+      const current = selectedSlugs.get(hubSlug)!;
+      if (overlapCount(current, otherSet) + 1 > MAX_PAIRWISE_OVERLAP) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let round = 0; round < cap; round += 1) {
+    for (const hub of hubs) {
+      const slice = selected.get(hub.slug)!;
+      if (slice.length >= cap) continue;
+      const taken = selectedSlugs.get(hub.slug)!;
+      const pool = pools.get(hub.slug) ?? [];
+      const ranked = pool
+        .filter((vendor) => !taken.has(vendor.slug))
+        .map((vendor) => {
+          const used = usage.get(vendor.slug) ?? 0;
+          const overlapPenalty = wouldExceedOverlap(hub.slug, vendor.slug) ? 5000 : 0;
+          return {
+            vendor,
+            score:
+              neighborhoodScore(vendor, hub) -
+              used * 140 -
+              overlapPenalty,
+          };
+        })
+        .sort(
+          (a, b) =>
+            b.score - a.score || a.vendor.displayName.localeCompare(b.vendor.displayName),
+        );
+      const next =
+        ranked.find((item) => !wouldExceedOverlap(hub.slug, item.vendor.slug)) ??
+        ranked[0];
+      if (!next) continue;
+      slice.push(next.vendor);
+      taken.add(next.vendor.slug);
+      usage.set(next.vendor.slug, (usage.get(next.vendor.slug) ?? 0) + 1);
+    }
+  }
+
+  const repair = (): boolean => {
+    for (let i = 0; i < hubs.length; i += 1) {
+      for (let j = i + 1; j < hubs.length; j += 1) {
+        const left = hubs[i]!;
+        const right = hubs[j]!;
+        const leftSet = selectedSlugs.get(left.slug)!;
+        const rightSet = selectedSlugs.get(right.slug)!;
+        if (overlapCount(leftSet, rightSet) <= MAX_PAIRWISE_OVERLAP) continue;
+        const shared = [...leftSet].filter((slug) => rightSet.has(slug));
+        for (const sharedSlug of shared) {
+          for (const hub of [left, right]) {
+            const other = hub.slug === left.slug ? right : left;
+            const slice = selected.get(hub.slug)!;
+            const taken = selectedSlugs.get(hub.slug)!;
+            const otherSet = selectedSlugs.get(other.slug)!;
+            const replacement = (pools.get(hub.slug) ?? []).find((vendor) => {
+              if (taken.has(vendor.slug) || otherSet.has(vendor.slug)) return false;
+              const nextSet = new Set(taken);
+              nextSet.delete(sharedSlug);
+              nextSet.add(vendor.slug);
+              return hubs.every((candidate) => {
+                if (candidate.slug === hub.slug) return true;
+                return (
+                  overlapCount(nextSet, selectedSlugs.get(candidate.slug)!) <=
+                  MAX_PAIRWISE_OVERLAP
+                );
+              });
+            });
+            if (!replacement) continue;
+            const index = slice.findIndex((vendor) => vendor.slug === sharedSlug);
+            if (index < 0) continue;
+            slice[index] = replacement;
+            taken.delete(sharedSlug);
+            taken.add(replacement.slug);
+            usage.set(sharedSlug, Math.max(0, (usage.get(sharedSlug) ?? 1) - 1));
+            usage.set(replacement.slug, (usage.get(replacement.slug) ?? 0) + 1);
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (!repair()) break;
+  }
+
+  for (const hub of hubs) {
+    const slice = selected.get(hub.slug)!;
+    slice.sort(
+      (a, b) =>
+        neighborhoodScore(b, hub) - neighborhoodScore(a, hub) ||
+        a.displayName.localeCompare(b.displayName),
+    );
+  }
+
+  return selected;
 }
 
 export function selectNeighborhoodVendors<T extends Vendor>(
@@ -117,37 +261,58 @@ export function selectNeighborhoodVendors<T extends Vendor>(
     return pool;
   }
 
-  const selected: T[] = [];
-  const used = new Set<string>();
-  const buckets = hub.priorityCategories.map((category) =>
-    pool
-      .filter((vendor) => vendorMatchesCategory(vendor, category))
-      .sort((a, b) => compareNeighborhoodVendors(a, b, hub)),
-  );
-
-  let progressed = true;
-  while (selected.length < cap && progressed) {
-    progressed = false;
-    for (const bucket of buckets) {
-      const next = bucket.find((vendor) => !used.has(vendor.id));
-      if (!next) continue;
-      selected.push(next);
-      used.add(next.id);
-      progressed = true;
-      if (selected.length >= cap) break;
-    }
+  const assigned = assignNeighborhoodSlices(vendors, cap);
+  const slice = assigned.get(hub.slug) ?? [];
+  if (slice.length >= Math.min(cap, pool.length) || pool.length < MIN_SLICE) {
+    return slice.slice(0, cap);
   }
 
-  if (selected.length < cap) {
-    const remainder = pool
-      .filter((vendor) => !used.has(vendor.id))
-      .sort((a, b) => compareNeighborhoodVendors(a, b, hub));
-    for (const vendor of remainder) {
-      selected.push(vendor);
-      used.add(vendor.id);
-      if (selected.length >= cap) break;
+  const used = new Set(slice.map((vendor) => vendor.id));
+  const filled = [...slice];
+  const remainder = pool
+    .filter((vendor) => !used.has(vendor.id))
+    .sort(
+      (a, b) =>
+        neighborhoodScore(b, hub) - neighborhoodScore(a, hub) ||
+        a.displayName.localeCompare(b.displayName),
+    );
+  for (const vendor of remainder) {
+    filled.push(vendor);
+    if (filled.length >= cap) break;
+  }
+  return filled.slice(0, cap);
+}
+
+export function neighborhoodPairwiseVendorOverlap(
+  vendors: Vendor[],
+  limit = 10,
+): Array<{ left: string; right: string; shared: number; leftSlugs: string[]; rightSlugs: string[] }> {
+  const hubs = listNeighborhoods();
+  const slices = hubs.map((hub) => ({
+    slug: hub.slug,
+    slugs: selectNeighborhoodVendors(vendors, hub, limit).map((vendor) => vendor.slug),
+  }));
+  const pairs: Array<{
+    left: string;
+    right: string;
+    shared: number;
+    leftSlugs: string[];
+    rightSlugs: string[];
+  }> = [];
+  for (let i = 0; i < slices.length; i += 1) {
+    for (let j = i + 1; j < slices.length; j += 1) {
+      const left = slices[i]!;
+      const right = slices[j]!;
+      const rightSet = new Set(right.slugs);
+      const shared = left.slugs.filter((slug) => rightSet.has(slug)).length;
+      pairs.push({
+        left: left.slug,
+        right: right.slug,
+        shared,
+        leftSlugs: left.slugs,
+        rightSlugs: right.slugs,
+      });
     }
   }
-
-  return selected.sort((a, b) => compareNeighborhoodVendors(a, b, hub));
+  return pairs;
 }

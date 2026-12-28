@@ -20,6 +20,7 @@ export function SiteFooter() {
           <h2 className="font-serif text-2xl">Explore</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/services">Home services</Link></li>
+            <li><Link href="/guides">Homeowner guides</Link></li>
             <li><Link href="/directory/play">Play</Link></li>
             <li><Link href="/directory/stay">Stay</Link></li>
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>

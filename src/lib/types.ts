@@ -17,9 +17,27 @@ export type TradeCategory = (typeof TRADE_CATEGORIES)[number];
 /** Original directory trades plus any Demand Radar / Studio category string. */
 export type VendorCategory = TradeCategory | (string & {});
 
+export const WATER_DAMAGE_CATEGORY = "Water Damage Restoration";
+export const PLUMBING_CATEGORY = "Plumbing";
+export const ROOFING_CATEGORY = "Roofing";
+export const PEST_CONTROL_CATEGORY = "Pest Control";
+
 export const FEATURED_VENDOR_CATEGORIES = [
   ...TRADE_CATEGORIES,
   "Lawn & Landscaping",
+  WATER_DAMAGE_CATEGORY,
+] as const;
+
+export const PUBLIC_GUIDE_CATEGORIES = [
+  "Air Duct & Dryer Vent Cleaning",
+  "Mobile Detailing & Ceramic Coating",
+  "Mold Inspection & Remediation",
+  "Hurricane Shutters",
+  "Impact Windows & Doors",
+  WATER_DAMAGE_CATEGORY,
+  PLUMBING_CATEGORY,
+  ROOFING_CATEGORY,
+  PEST_CONTROL_CATEGORY,
 ] as const;
 
 export type ListingTier = "basic" | "preferred" | "anchor";

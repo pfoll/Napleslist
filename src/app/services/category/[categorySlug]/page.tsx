@@ -12,6 +12,7 @@ import {
   vendorsInCategory,
 } from "@/lib/category-slug";
 import {
+  buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
   categoryItemListJsonLd,
   categoryPageDescription,
@@ -80,6 +81,11 @@ export default async function ServiceCategoryPage({
   const jsonLd = categoryItemListJsonLd(category, vendors);
   const guide = getCategoryGuide(categoryToSlug(category));
   const faqJsonLd = guide ? categoryFaqJsonLd(guide.faqs) : null;
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: category, path: `/services/category/${categoryToSlug(category)}` },
+  ]);
 
   return (
     <PublicShell>
@@ -93,6 +99,10 @@ export default async function ServiceCategoryPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
       ) : null}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
       <section className="band-linen border-b border-[var(--border)] py-16">
         <div className="container-nl">
           <nav aria-label="Breadcrumb" className="text-sm text-[var(--muted)]">

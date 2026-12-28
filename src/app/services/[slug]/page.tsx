@@ -8,10 +8,16 @@ import { VendorEventTracker } from "@/components/site/VendorEventTracker";
 import { VendorProfileActions } from "@/components/site/VendorProfileActions";
 import { categoryToSlug, vendorsInCategory } from "@/lib/category-slug";
 import {
+  buildBreadcrumbJsonLd,
   localBusinessJsonLd,
   vendorProfileDescription,
   vendorProfileTitle,
 } from "@/lib/seo";
+import {
+  publicPlacementLabel,
+  showsCategoryAnchorBadge,
+  showsPreferredVendorBadge,
+} from "@/lib/vendor-placement";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { getPublicVendorBySlug, listPublicVendors } from "@/lib/store";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
@@ -57,9 +63,16 @@ export default async function VendorProfilePage({
   const { slug } = await params;
   const vendor = await getPublicVendorBySlug(slug);
   if (!vendor) notFound();
-  const featured = vendor.listingTier !== "basic";
+  const featured =
+    showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
   const categorySlug = categoryToSlug(vendor.category);
   const jsonLd = localBusinessJsonLd(vendor as Vendor);
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: vendor.category, path: `/services/category/${categorySlug}` },
+    { name: vendor.displayName, path: `/services/${vendor.slug}` },
+  ]);
   const license = hasRealFlLicense(vendor) ? published(vendor.license) : null;
   const founded = published(vendor.founded);
   const serviceArea = published(vendor.serviceArea);
@@ -76,6 +89,10 @@ export default async function VendorProfilePage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
       <section className={`${featured ? "band-teal" : "band-linen"} py-16`}>
         <div className="container-nl">
@@ -117,11 +134,15 @@ export default async function VendorProfilePage({
                   variant="dark"
                   className="h-48 w-48"
                 />
-                <p className="mt-4 font-semibold">
-                  {vendor.listingTier === "anchor" ? "Category Anchor" : "Preferred Vendor"}
+                <p className="mt-4 font-semibold">{publicPlacementLabel(vendor)}</p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center text-center">
+                <p className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-4 py-2 text-sm font-semibold text-[var(--ink)]">
+                  {publicPlacementLabel(vendor)}
                 </p>
               </div>
-            ) : null}
+            )}
           </div>
         </div>
       </section>

@@ -28,12 +28,14 @@ const pills = [
   { href: "/services/category/painting", label: "Painting" },
   { href: "/services/category/hurricane-shutters", label: "Shutters" },
   { href: "/services/category/lawn-landscaping", label: "Lawn" },
+  { href: "/guides", label: "Guides" },
   { href: "/newsletter", label: "Newsletter" },
 ];
 
 export default async function HomePage() {
   const vendors = await listPublicVendors();
-  const preferred = vendors.filter((vendor) => vendor.listingTier !== "basic");
+  const featured = vendors.filter((vendor) => vendor.listingTier !== "basic");
+  const spotlight = featured.length ? featured : vendors.slice(0, 6);
   const issue = latestIssue();
 
   const organizationLd = organizationJsonLd();
@@ -100,16 +102,20 @@ export default async function HomePage() {
           <div className="grid items-center gap-10 lg:grid-cols-[280px_1fr]">
             <div className="flex flex-col items-center text-center">
               <PreferredVendorBadge variant="dark" className="h-56 w-56" />
-              <p className="mt-5 font-serif text-3xl">Preferred Vendors</p>
+              <p className="mt-5 font-serif text-3xl">
+                {featured.length ? "Preferred Vendors" : "Vetted Directory Pros"}
+              </p>
               <p className="mt-2 max-w-xs text-[#f7f1e6]/78">
-                A short list, capped by trade. The seal is earned, not bought by the click.
+                Listings are vetted for local quality and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships for claimed, vetted pros.
               </p>
             </div>
             <div>
-              <p className="eyebrow eyebrow-light">Preferred Vendors Spotlight</p>
+              <p className="eyebrow eyebrow-light">
+                {featured.length ? "Preferred Vendors Spotlight" : "Vetted Directory Spotlight"}
+              </p>
               <h2 className="mt-3 font-serif text-4xl md:text-5xl">The crews we would send a neighbor to.</h2>
               <div className="mt-8 grid gap-5">
-                {preferred.map((vendor) => (
+                {spotlight.map((vendor) => (
                   <VendorCard key={vendor.id} vendor={vendor} tone="dark" />
                 ))}
               </div>

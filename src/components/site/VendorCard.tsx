@@ -4,6 +4,11 @@ import { QuoteModal } from "@/components/site/QuoteModal";
 import { categoryToSlug } from "@/lib/category-slug";
 import type { PublicVendor } from "@/lib/vendor-sanitize";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
+import {
+  publicPlacementLabel,
+  showsCategoryAnchorBadge,
+  showsPreferredVendorBadge,
+} from "@/lib/vendor-placement";
 import type { Vendor } from "@/lib/types";
 
 export function VendorCard({
@@ -13,7 +18,8 @@ export function VendorCard({
   vendor: Vendor | PublicVendor;
   tone?: "light" | "dark";
 }) {
-  const featured = vendor.listingTier !== "basic";
+  const featured =
+    showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
   const dark = tone === "dark";
 
   return (
@@ -40,11 +46,21 @@ export function VendorCard({
             </Link>
           </h3>
         </div>
-        {vendor.listingTier === "anchor" ? (
-          <PreferredVendorBadge variant="pill" label="Category Anchor" />
-        ) : vendor.preferred ? (
+        {showsCategoryAnchorBadge(vendor) ? (
+          <PreferredVendorBadge variant="pill" label="Exclusive Category Anchor" />
+        ) : showsPreferredVendorBadge(vendor) ? (
           <PreferredVendorBadge variant="pill" />
-        ) : null}
+        ) : (
+          <span
+            className={`rounded-full border px-3 py-1 text-sm ${
+              dark
+                ? "border-white/20 bg-white/10 text-[#f7f1e6]"
+                : "border-[var(--border)] bg-[#f3ede2] text-[var(--ink)]"
+            }`}
+          >
+            {publicPlacementLabel(vendor)}
+          </span>
+        )}
       </div>
       <p className={`mt-3 ${dark && !featured ? "text-[#f7f1e6]/78" : "text-[var(--muted)]"}`}>{vendor.blurb}</p>
       <div className="mt-4 flex flex-wrap gap-2">
