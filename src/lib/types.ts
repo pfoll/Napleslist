@@ -81,6 +81,13 @@ export type Vendor = {
   verifiedLicense: boolean;
   /** Studio-only override when Patrick marks a license checked without a parseable FL number. */
   studioLicenseChecked?: boolean;
+  /** ISO date (YYYY-MM-DD) when Studio last verified the FL license. */
+  licenseVerifiedAt?: string | null;
+  /**
+   * Hard Do-Not-Call / SMS / email suppression. When true, Studio must not
+   * open call, SMS, or email channel actions or drafts for this vendor.
+   */
+  doNotContact?: boolean;
   /**
    * Recorded decision-maker fields only (Florida DBPR qualifier, owner, GM).
    * Never fabricate these in Studio UI.

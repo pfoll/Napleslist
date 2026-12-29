@@ -149,6 +149,13 @@ export function normalizeOutreachChannel(
   return "email";
 }
 
+/** Hard suppression: blocks Studio call / SMS / email channel actions. */
+export function vendorOutreachSuppressed(
+  vendor: Pick<Vendor, "doNotContact"> | null | undefined,
+): boolean {
+  return vendor?.doNotContact === true;
+}
+
 export function channelSupportsSubject(channel: OutreachChannel): boolean {
   return channel === "email";
 }

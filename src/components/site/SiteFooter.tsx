@@ -51,7 +51,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-nl flex flex-col gap-2 py-5 text-sm text-[#f7f1e6]/70 md:flex-row md:justify-between">
-          <span>© 2026 Naples List. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Naples List. All rights reserved.</span>
           <span>Made on the Gulf Coast.</span>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { trackVendorEvent } from "@/components/site/VendorEventTracker";
 import { categoryToSlug } from "@/lib/category-slug";
+import { formatLicenseVerifiedLabel } from "@/lib/license-verified";
 import type { PublicVendor } from "@/lib/vendor-sanitize";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
@@ -72,6 +73,9 @@ export function VendorCard({
         {hasRealFlLicense(vendor) && vendor.license?.trim() ? (
           <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
             FL License {vendor.license.trim()}
+            {formatLicenseVerifiedLabel(vendor.licenseVerifiedAt)
+              ? ` · ${formatLicenseVerifiedLabel(vendor.licenseVerifiedAt)}`
+              : ""}
           </span>
         ) : null}
         {vendor.founded ? (

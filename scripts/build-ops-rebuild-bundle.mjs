@@ -251,15 +251,27 @@ if (drafts.length < 22) {
 
 // --- Exceptions: reconstruct open founding-pitch / other queue from decisions + ledger kinds ---
 const ledger = readQaJson("ledger.json");
+const vendorById = new Map(
+  (Array.isArray(vendors) ? vendors : []).map((vendor) => [vendor.id, vendor]),
+);
+function entityLabelFor(entityId) {
+  if (!entityId) return "Unknown";
+  const vendor = vendorById.get(entityId);
+  if (!vendor) return "Unknown";
+  const label = String(vendor.displayName || vendor.name || "").trim();
+  return label || "Unknown";
+}
 const exceptions = [];
 for (const decision of decisions) {
   if (!decision.exceptionId) continue;
+  const entityId = decision.entityId ?? null;
   exceptions.push({
     id: decision.exceptionId,
     type: decision.exceptionType ?? "founding-pitch",
     status: decision.patrickDecision === "approve" ? "approved" : "rejected",
-    entityId: decision.entityId ?? null,
-    title: `${decision.exceptionType ?? "exception"} ${decision.entityId ?? ""}`.trim(),
+    entityId,
+    entityLabel: entityLabelFor(entityId),
+    title: `${decision.exceptionType ?? "exception"} ${entityId ?? ""}`.trim(),
     recommendation: decision.aiRecommendation ?? null,
     reasonCode: null,
     why: decision.reason ?? null,

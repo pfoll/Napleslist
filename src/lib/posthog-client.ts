@@ -328,6 +328,7 @@ export async function initPostHogIfAllowed(
       capture_pageview: false,
       capture_pageleave: true,
       person_profiles: "identified_only",
+      disable_session_recording: true,
     });
     runtime.client = posthog;
     runtime.initialized = true;
