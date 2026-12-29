@@ -1,3 +1,4 @@
+import { StudioHydrationMismatchProbe } from "@/components/admin/StudioHydrationMismatchProbe";
 import { StudioLockScreen } from "@/components/admin/StudioLockScreen";
 import { StudioShell } from "@/components/admin/StudioShell";
 import { adminKeyConfigured, isStudioAuthorized } from "@/lib/admin-auth";
@@ -17,6 +18,9 @@ export default async function AdminLayout({
     return <StudioLockScreen />;
   }
   return (
-    <StudioShell preview={!adminKeyConfigured()}>{children}</StudioShell>
+    <StudioShell preview={!adminKeyConfigured()}>
+      <StudioHydrationMismatchProbe />
+      {children}
+    </StudioShell>
   );
 }
