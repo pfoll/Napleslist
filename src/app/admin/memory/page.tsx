@@ -145,25 +145,27 @@ export default async function MemoryPage() {
           <p className="mt-4 text-[#8aa0a8]">The ledger is empty until the first triage action.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full border-separate border-spacing-0 text-left text-sm">
               <thead className="text-[#8aa0a8]">
                 <tr>
-                  <th className="py-2">Time</th>
-                  <th>Type</th>
-                  <th>Entity</th>
-                  <th>Decision</th>
-                  <th>Agent</th>
-                  <th>Rule</th>
+                  <th className="py-2 pr-4 font-medium">Time</th>
+                  <th className="py-2 pr-4 font-medium">Type</th>
+                  <th className="py-2 pr-4 font-medium">Entity</th>
+                  <th className="min-w-[7rem] py-2 pr-4 font-medium">Decision</th>
+                  <th className="min-w-[8rem] py-2 pr-4 font-medium">Agent</th>
+                  <th className="min-w-[8rem] py-2 font-medium">Rule</th>
                 </tr>
               </thead>
               <tbody>
                 {decisions.map((decision) => (
-                  <tr key={decision.id} className="border-t border-white/10">
-                    <td className="studio-mono py-2">
+                  <tr key={decision.id} className="border-t border-white/10 align-top">
+                    <td className="studio-mono whitespace-nowrap py-2 pr-4">
                       {formatStudioLedgerDateTime(decision.timestamp)}
                     </td>
-                    <td>{exceptionTypeLabel(decision.exceptionType)}</td>
-                    <td>
+                    <td className="max-w-[9rem] py-2 pr-4 break-words">
+                      {exceptionTypeLabel(decision.exceptionType)}
+                    </td>
+                    <td className="max-w-[12rem] py-2 pr-4 break-words">
                       {resolveStudioEntityLabel(
                         decision.entityId,
                         vendors,
@@ -171,9 +173,17 @@ export default async function MemoryPage() {
                         decision.exceptionId,
                       )}
                     </td>
-                    <td>{decision.patrickDecision}</td>
-                    <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "-"}</td>
-                    <td>{decision.promotedToRule ? decision.ruleText : "-"}</td>
+                    <td className="min-w-[7rem] py-2 pr-4 break-words capitalize">
+                      {decision.patrickDecision}
+                    </td>
+                    <td className="min-w-[8rem] py-2 pr-4 break-words">
+                      {decision.agentStatus && decision.agentStatus !== "idle"
+                        ? decision.agentSummary ?? decision.agentStatus
+                        : "-"}
+                    </td>
+                    <td className="min-w-[8rem] py-2 break-words">
+                      {decision.promotedToRule ? decision.ruleText : "-"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

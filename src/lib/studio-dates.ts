@@ -101,21 +101,21 @@ export function formatStudioDateTime(iso: string | null | undefined): string {
 }
 
 /**
- * Fixed America/New_York ledger timestamps so SSR and the client never diverge
- * (React hydration #418 from bare `toLocaleString()`).
+ * Format a real UTC instant in America/New_York via Intl only.
+ * Do not apply manual offset math: Intl converts the instant correctly for EST/EDT.
+ * Example: 2026-12-29T03:00:00Z -> "Dec 28, 10:00 PM ET".
  */
 export function formatStudioLedgerDateTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
+  const formatted = new Intl.DateTimeFormat("en-US", {
     timeZone: STUDIO_TIME_ZONE,
-    month: "numeric",
+    month: "short",
     day: "numeric",
-    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    second: "2-digit",
     hour12: true,
   }).format(date);
+  return `${formatted} ET`;
 }

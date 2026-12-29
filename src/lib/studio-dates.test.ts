@@ -10,6 +10,7 @@ import {
   daysUntilFoundingClass,
   followUpRelativeLabel,
   formatCalendarDate,
+  formatStudioLedgerDateTime,
   formatStudioNumber,
   formatStudioUsd,
   reportingMonthLabel,
@@ -92,6 +93,17 @@ describe("Studio calendar dates", () => {
     assert.equal(daysUntilFoundingClass("2027-01-15"), 0);
     assert.equal(daysUntilFoundingClass("2027-01-16"), 0);
     assert.equal(daysUntilFoundingClass("2026-01-15"), 365);
+  });
+
+  it("formats ledger timestamps from the real UTC instant in America/New_York", () => {
+    assert.equal(
+      formatStudioLedgerDateTime("2026-12-29T03:00:00Z"),
+      "Dec 28, 10:00 PM ET",
+    );
+    assert.equal(
+      formatStudioLedgerDateTime("2026-12-28T17:03:00.000Z"),
+      "Dec 28, 12:03 PM ET",
+    );
   });
 
   it("keeps Studio date helpers free of em dashes and restricted copy", () => {

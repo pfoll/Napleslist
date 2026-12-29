@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
@@ -31,9 +31,6 @@ import {
   buildVendorFilterHref,
   filterVendorsByQuery,
   isPaidVendor,
-  parsePaidParam,
-  parseSingleParam,
-  parseVendorStageParam,
   vendorStageLabel,
   type VendorFilterQuery,
 } from "@/lib/vendor-stage-filter";
@@ -193,16 +190,12 @@ export function VendorStudio({
   initialVendor?: string | null;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const urlStage = parseVendorStageParam(searchParams.get("stage"));
-  const urlPaid = parsePaidParam(searchParams.get("paid"));
-  const urlCategory = parseSingleParam(searchParams.get("category"));
-  const urlVendor = parseSingleParam(searchParams.get("vendor"));
-
-  const stageFilter = searchParams.has("stage") ? urlStage : initialStage;
-  const paidFilter = searchParams.has("paid") ? urlPaid : initialPaid;
-  const categoryFilter = searchParams.has("category") ? urlCategory : initialCategory;
-  const vendorParam = searchParams.has("vendor") ? urlVendor : initialVendor;
+  // Filters come from the server page's searchParams props. Avoid useSearchParams
+  // so this tree never sits behind a Suspense fallback that mismatches hydration.
+  const [stageFilter, setStageFilter] = useState(initialStage);
+  const [paidFilter, setPaidFilter] = useState(initialPaid);
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
+  const [vendorParam, setVendorParam] = useState(initialVendor);
 
   const [localVendors, setLocalVendors] = useState(vendors);
   const [query, setQuery] = useState("");
@@ -219,6 +212,13 @@ export function VendorStudio({
   useEffect(() => {
     setLocalVendors(vendors);
   }, [vendors]);
+
+  useEffect(() => {
+    setStageFilter(initialStage);
+    setPaidFilter(initialPaid);
+    setCategoryFilter(initialCategory);
+    setVendorParam(initialVendor);
+  }, [initialStage, initialPaid, initialCategory, initialVendor]);
 
   const filterQuery: VendorFilterQuery = useMemo(
     () => ({
@@ -315,6 +315,10 @@ export function VendorStudio({
   }, [toast]);
 
   function replaceQuery(next: VendorFilterQuery) {
+    setStageFilter(next.stage ?? null);
+    setPaidFilter(Boolean(next.paid));
+    setCategoryFilter(next.category ?? null);
+    setVendorParam(next.vendor ?? null);
     router.replace(buildVendorFilterHref(next), { scroll: false });
   }
 
