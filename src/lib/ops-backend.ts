@@ -18,9 +18,19 @@ import {
 } from "@/lib/ops-backend-upstash";
 
 export type OpsStoreGetResult =
-  | { kind: "ok"; text: string; size: number }
+  | { kind: "ok"; text: string; size: number; revision: string }
   | { kind: "missing" }
   | { kind: "unavailable"; errorClass: string; message: string };
+
+export type OpsStoreCompareAndSetResult =
+  | { kind: "ok"; revision: string }
+  | { kind: "conflict" }
+  | { kind: "unavailable"; errorClass: string; message: string };
+
+export type OpsStoreMgetItem = {
+  key: string;
+  result: OpsStoreGetResult;
+};
 
 export type OpsStoreListItem = {
   pathname: string;
@@ -42,7 +52,18 @@ export type OpsStore = {
   isConfigured(): boolean;
   availability(): OpsStoreAvailability;
   get(key: string): Promise<OpsStoreGetResult>;
+  /** Batched cold reads; one Redis MGET when supported. */
+  mget(keys: string[]): Promise<OpsStoreMgetItem[]>;
   put(key: string, text: string): Promise<void>;
+  /**
+   * Atomic write when `expectedRevision` matches the stored etag (empty string
+   * when the key is missing). Returns conflict when another writer landed first.
+   */
+  compareAndSet(
+    key: string,
+    expectedRevision: string,
+    text: string,
+  ): Promise<OpsStoreCompareAndSetResult>;
   listPrefix(prefix: string): Promise<OpsStoreListItem[]>;
   head(key: string): Promise<OpsStoreHeadResult | null>;
 };
@@ -66,8 +87,25 @@ export function createUnavailableOpsStore(
         message: "Forced storage unavailable",
       };
     },
+    async mget(keys) {
+      return keys.map((key) => ({
+        key,
+        result: {
+          kind: "unavailable" as const,
+          errorClass,
+          message: "Forced storage unavailable",
+        },
+      }));
+    },
     async put() {
       throw new Error(errorClass);
+    },
+    async compareAndSet() {
+      return {
+        kind: "unavailable" as const,
+        errorClass,
+        message: "Forced storage unavailable",
+      };
     },
     async listPrefix() {
       return [];

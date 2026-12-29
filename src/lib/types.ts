@@ -473,6 +473,19 @@ export type Interaction = {
   lessonLearned: string;
   nextStepDate: string | null;
   createdAt: string;
+  /** Snooze hides the follow-up until this calendar date (YYYY-MM-DD). */
+  followUpSnoozedUntil?: string | null;
+  followUpCompletedAt?: string | null;
+};
+
+/** Studio-wide ops flags stored in napleslist-state (not public). */
+export type StudioOpsSettings = {
+  /** When true, default phone-only channel may be Quo SMS. Until then, use call. */
+  quoA2pSmsApproved?: boolean;
+  outreachPark?: {
+    detailingUntil?: string | null;
+    detailingSlugs?: string[];
+  };
 };
 
 export type IdeaStatus = "captured" | "exploring" | "active" | "parked";

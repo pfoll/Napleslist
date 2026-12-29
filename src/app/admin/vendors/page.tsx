@@ -7,7 +7,7 @@ import {
   listExceptions,
   listMetrics,
   listVendorEvents,
-  listVendors,
+  ready,
 } from "@/lib/store";
 import {
   parsePaidParam,
@@ -23,6 +23,8 @@ export default async function AdminVendorsPage({
     paid?: string | string[];
     category?: string | string[];
     vendor?: string | string[];
+    tab?: string | string[];
+    action?: string | string[];
   }>;
 }) {
   if (!(await requireStudioPage())) {
@@ -31,41 +33,33 @@ export default async function AdminVendorsPage({
 
   const params = await searchParams;
   const radar = await loadDemandRadar();
-  // No Suspense/useSearchParams: the old "Loading vendors." fallback raced the
-  // streamed VendorStudio tree and caused intermittent React hydration #418 on
-  // mobile (server HTML was <p>Loading vendors.</p>, client expected the table/cards).
-  const vendors = await listVendors();
-  const expiring = vendors.filter((vendor) => {
-    if (!vendor.licenseExpiresAt) return false;
-    return vendor.licenseExpiresAt <= "2027-02-28";
-  });
+  const [state, metrics, events, exceptions] = await Promise.all([
+    ready(),
+    listMetrics(),
+    listVendorEvents(),
+    listExceptions(),
+  ]);
 
   return (
-    <>
-    {expiring.length ? (
-      <section className="mb-6 card p-5">
-        <h2 className="font-serif text-2xl">License expiry flags</h2>
-        <ul className="mt-3 space-y-1 text-sm">
-          {expiring.map((vendor) => (
-            <li key={vendor.id}>
-              {vendor.displayName}: {vendor.license} expires {vendor.licenseExpiresAt}
-            </li>
-          ))}
-        </ul>
-      </section>
-    ) : null}
     <VendorStudio
-      vendors={await listVendors()}
-      metrics={await listMetrics()}
-      events={await listVendorEvents()}
-      exceptions={await listExceptions()}
+      vendors={state.vendors}
+      metrics={metrics}
+      events={events}
+      exceptions={exceptions}
+      interactions={state.interactions}
+      decisions={state.decisions}
+      applications={state.applications}
+      stripePayments={state.stripePayments}
+      stripeSubscriptions={state.stripeSubscriptions}
+      quoA2pSmsApproved={state.studioSettings?.quoA2pSmsApproved === true}
       categoryCpc={resolveCategoryCpcRows(radar)}
       reportingMonth={reportingMonthLabel()}
       initialStage={parseVendorStageParam(params.stage)}
       initialPaid={parsePaidParam(params.paid)}
       initialCategory={parseSingleParam(params.category)}
       initialVendor={parseSingleParam(params.vendor)}
+      initialTab={parseSingleParam(params.tab) as "overview" | "drafts" | "embed" | "timeline" | null}
+      initialAction={parseSingleParam(params.action)}
     />
-    </>
   );
 }

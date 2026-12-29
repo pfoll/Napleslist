@@ -17,9 +17,20 @@ import {
 } from "@/lib/roi-receipt";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
+import {
+  buildVendorTimeline,
+  formatTimelineStamp,
+  lastTwoTouches,
+  type VendorTimelineEntry,
+} from "@/lib/vendor-timeline";
 import type {
+  Application,
+  DecisionRecord,
   ExceptionItem,
+  Interaction,
   PipelineStage,
+  StripePaymentRecord,
+  StripeSubscriptionRecord,
   Vendor,
   VendorEventCounters,
   VendorMetrics,
@@ -38,7 +49,7 @@ import {
 const STAGES = PIPELINE_STAGES;
 const VENDOR_PAGE_SIZE = 15;
 
-type DrawerTab = "overview" | "drafts" | "embed";
+type DrawerTab = "overview" | "drafts" | "embed" | "timeline";
 
 type ConfirmKind = "preferred" | "anchor" | "license";
 
@@ -175,23 +186,39 @@ export function VendorStudio({
   vendors,
   events,
   exceptions = [],
+  interactions = [],
+  decisions = [],
+  applications = [],
+  stripePayments = [],
+  stripeSubscriptions = [],
+  quoA2pSmsApproved = false,
   categoryCpc,
   reportingMonth,
   initialStage = null,
   initialPaid = false,
   initialCategory = null,
   initialVendor = null,
+  initialTab = null,
+  initialAction = null,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
   events: VendorEventCounters[];
   exceptions?: ExceptionItem[];
+  interactions?: Interaction[];
+  decisions?: DecisionRecord[];
+  applications?: Application[];
+  stripePayments?: StripePaymentRecord[];
+  stripeSubscriptions?: StripeSubscriptionRecord[];
+  quoA2pSmsApproved?: boolean;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   initialStage?: PipelineStage | null;
   initialPaid?: boolean;
   initialCategory?: string | null;
   initialVendor?: string | null;
+  initialTab?: DrawerTab | null;
+  initialAction?: string | null;
 }) {
   const router = useRouter();
   // Filters come from the server page's searchParams props. Avoid useSearchParams
@@ -273,8 +300,9 @@ export function VendorStudio({
     if (!match) return;
     setSelectedId(match.id);
     setDrawerOpen(true);
-    setDrawerTab("overview");
-  }, [vendorParam, localVendors]);
+    setDrawerTab(initialTab ?? "overview");
+    if (initialAction === "log-touch") setDrawerTab("drafts");
+  }, [vendorParam, localVendors, initialTab, initialAction]);
 
   useEffect(() => {
     if (selectedId && filtered.some((vendor) => vendor.id === selectedId)) return;
@@ -311,6 +339,70 @@ export function VendorStudio({
     window.addEventListener("studio:close-drawers", onCloseDrawers);
     return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
   }, []);
+
+  const timelineByVendor = useMemo(() => {
+    const map = new Map<string, VendorTimelineEntry[]>();
+    for (const vendor of localVendors) {
+      map.set(
+        vendor.id,
+        buildVendorTimeline({
+          vendor,
+          interactions,
+          decisions,
+          exceptions,
+          applications,
+          stripePayments,
+          stripeSubscriptions,
+        }),
+      );
+    }
+    return map;
+  }, [
+    localVendors,
+    interactions,
+    decisions,
+    exceptions,
+    applications,
+    stripePayments,
+    stripeSubscriptions,
+  ]);
+
+  useEffect(() => {
+    function typingTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (typingTarget(event.target)) return;
+      if (!filtered.length) return;
+      const index = filtered.findIndex((vendor) => vendor.id === selectedId);
+      if (event.key === "j" || event.key === "J") {
+        event.preventDefault();
+        const next = filtered[Math.min(index + 1, filtered.length - 1)] ?? filtered[0];
+        if (next) openDrawer(next.id);
+        return;
+      }
+      if (event.key === "k" || event.key === "K") {
+        event.preventDefault();
+        const prev = filtered[Math.max(index - 1, 0)] ?? filtered[0];
+        if (prev) openDrawer(prev.id);
+        return;
+      }
+      if (event.key === "Enter" && selected) {
+        event.preventDefault();
+        openDrawer(selected.id);
+        return;
+      }
+      if (selected) {
+        if (event.key === "e" || event.key === "E") setDrawerTab("drafts");
+        if (event.key === "s" || event.key === "S") setDrawerTab("timeline");
+        if (event.key === "c" || event.key === "C") setDrawerTab("embed");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtered, selected, selectedId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -776,6 +868,7 @@ export function VendorStudio({
               {(
                 [
                   ["overview", "Overview", "vendor-drawer-tab-overview"],
+                  ["timeline", "Timeline", "vendor-drawer-tab-timeline"],
                   ["drafts", "Drafts & Scripts", "vendor-drawer-tab-drafts"],
                   ["embed", "Embed & Billing", "vendor-drawer-tab-embed"],
                 ] as const
@@ -803,10 +896,14 @@ export function VendorStudio({
                   vendor={selected}
                   exceptions={exceptions}
                   counters={roiFor(selected.id, events)}
+                  recentTouches={lastTwoTouches(timelineByVendor.get(selected.id) ?? [])}
                   onPatch={(patch) => void patchVendor(selected.id, patch)}
                   onConfirm={(kind) => requestConfirm(selected.id, kind)}
                   onOpenReceipt={() => setReceiptVendorId(selected.id)}
                 />
+              ) : null}
+              {drawerTab === "timeline" ? (
+                <TimelineTab entries={timelineByVendor.get(selected.id) ?? []} />
               ) : null}
               {drawerTab === "drafts" ? (
                 <DraftsTab
@@ -815,6 +912,7 @@ export function VendorStudio({
                   counters={roiFor(selected.id, events)}
                   categoryCpc={categoryCpc}
                   reportingMonth={reportingMonth}
+                  quoA2pSmsApproved={quoA2pSmsApproved}
                 />
               ) : null}
               {drawerTab === "embed" ? <EmbedTab vendor={selected} /> : null}
@@ -886,10 +984,35 @@ export function VendorStudio({
   );
 }
 
+function TimelineTab({ entries }: { entries: VendorTimelineEntry[] }) {
+  if (!entries.length) {
+    return (
+      <p className="text-sm text-[var(--studio-muted)]">No timeline events yet.</p>
+    );
+  }
+  return (
+    <ol className="space-y-4" data-testid="vendor-timeline-list">
+      {entries.map((entry) => (
+        <li
+          key={entry.id}
+          className="rounded-[12px] border border-[var(--studio-line)] bg-white px-4 py-3"
+        >
+          <p className="text-xs text-[var(--studio-muted)]">
+            {formatTimelineStamp(entry.at)}
+          </p>
+          <p className="mt-1 font-semibold text-[var(--studio-ink)]">{entry.label}</p>
+          <p className="mt-1 text-sm text-[var(--studio-muted)]">{entry.detail}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function OverviewTab({
   vendor,
   exceptions,
   counters,
+  recentTouches,
   onPatch,
   onConfirm,
   onOpenReceipt,
@@ -897,6 +1020,7 @@ function OverviewTab({
   vendor: Vendor;
   exceptions: ExceptionItem[];
   counters: VendorEventCounters;
+  recentTouches: VendorTimelineEntry[];
   onPatch: (patch: Partial<Vendor>) => void;
   onConfirm: (kind: ConfirmKind) => void;
   onOpenReceipt: () => void;
@@ -910,6 +1034,21 @@ function OverviewTab({
         model={outreach.card}
         testId="vendor-decision-maker-card"
       />
+      {recentTouches.length ? (
+        <div
+          className="rounded-[12px] border border-[var(--studio-line)] bg-[var(--nl-surface-subtle)] px-4 py-3"
+          data-testid="vendor-last-touches"
+        >
+          <p className="studio-kicker">Last touches</p>
+          <ul className="mt-2 space-y-1 text-sm text-[var(--studio-muted)]">
+            {recentTouches.map((touch) => (
+              <li key={touch.id}>
+                {formatTimelineStamp(touch.at)} · {touch.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
       {vendor.billingStatus ? (
         <p className="studio-mono text-xs text-[var(--studio-gold)]">
@@ -1018,16 +1157,20 @@ function DraftsTab({
   counters,
   categoryCpc,
   reportingMonth,
+  quoA2pSmsApproved,
 }: {
   vendor: Vendor;
   exceptions: ExceptionItem[];
   counters: VendorEventCounters;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
+  quoA2pSmsApproved: boolean;
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
-  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions);
+  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions, {
+    smsApproved: quoA2pSmsApproved,
+  });
   return (
     <div className="space-y-5">
       <DecisionMakerCard
