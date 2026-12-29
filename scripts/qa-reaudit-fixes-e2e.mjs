@@ -454,7 +454,15 @@ async function openFocusDrawer(page, vendorName) {
     (await item.count()) > 0,
     `Focus queue item missing for ${vendorName} at ${page.url()}`,
   );
-  await item.first().click({ force: true });
+  // Mobile cards expose a visible Open →; desktop rows are the whole item button.
+  // Prefer the visible control so dual-tree markup (sm:hidden / hidden sm:block) does not
+  // click a display:none Open on desktop.
+  const visibleOpen = item.locator('[data-testid="ready-for-review-open"]:visible');
+  if ((await visibleOpen.count()) > 0) {
+    await visibleOpen.first().click();
+  } else {
+    await item.locator(":visible").first().click();
+  }
   await page.waitForTimeout(500);
 
   const composer = page.getByTestId("focus-outreach-channel-switcher");

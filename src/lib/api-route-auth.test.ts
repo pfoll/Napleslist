@@ -18,6 +18,7 @@ const ROUTE_CLASSIFICATION: Record<
   Partial<Record<HttpMethod, Classification>>
 > = {
   "src/app/api/actions/hey-draft/route.ts": { POST: "admin" },
+  "src/app/api/admin/client-errors/route.ts": { POST: "admin" },
   "src/app/api/admin/launch-readiness/route.ts": {
     GET: "admin",
     POST: "admin",

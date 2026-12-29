@@ -13,6 +13,7 @@ import {
   LaunchReadinessTrigger,
 } from "@/components/admin/LaunchReadinessDrawer";
 import { DecisionMakersProvider } from "@/components/admin/DecisionMakersProvider";
+import { StudioClientErrorReporter } from "@/components/admin/StudioClientErrorReporter";
 import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
 import type { CommandPaletteInput } from "@/lib/studio-command-palette";
 
@@ -75,6 +76,7 @@ export function StudioShell({
 
   return (
     <DecisionMakersProvider>
+    <StudioClientErrorReporter />
     <div className="studio-shell">
       {/* Desktop 60px sticky nav */}
       <header className="sticky top-0 z-40 hidden h-[60px] border-b border-[var(--nl-border)] bg-[rgba(253,251,247,0.9)] backdrop-blur md:block">
