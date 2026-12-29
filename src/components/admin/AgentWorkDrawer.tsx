@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import {
   OutreachComposer,
   type OutreachComposerValue,
@@ -12,6 +13,10 @@ import {
   normalizeOutreachDeliverable,
 } from "@/lib/outreach-channel";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
+import {
+  contactFieldsFromDecisionMaker,
+  decisionMakerCardFromRecord,
+} from "@/lib/vendor-decision-makers";
 import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
 
 const STEPS = [
@@ -46,46 +51,65 @@ export function DraftReviewCard({
   onExceptionUpdate: (exception: ExceptionItem) => void;
   showDecisionMaker?: boolean;
 }) {
+  const { forVendor } = useDecisionMakers();
+  const enrichment = vendor ? forVendor(vendor) : null;
+  const contactFields = contactFieldsFromDecisionMaker(enrichment, vendor);
   const normalized = useMemo(
     () =>
       normalizeOutreachDeliverable(exception.deliverable, {
-        email: vendor?.email,
-        phone: vendor?.phone,
+        email: contactFields.email ?? vendor?.email,
+        phone: contactFields.phone ?? vendor?.phone,
         phoneHref: vendor?.phoneHref,
+        decisionMakerName: contactFields.decisionMakerName,
+        decisionMakerTitle: contactFields.decisionMakerTitle,
+        decisionMakerEmail: contactFields.decisionMakerEmail,
+        decisionMakerPhone: contactFields.decisionMakerPhone,
       }),
-    [exception.deliverable, vendor?.email, vendor?.phone, vendor?.phoneHref],
+    [
+      exception.deliverable,
+      contactFields.email,
+      contactFields.phone,
+      contactFields.decisionMakerName,
+      contactFields.decisionMakerTitle,
+      contactFields.decisionMakerEmail,
+      contactFields.decisionMakerPhone,
+      vendor?.email,
+      vendor?.phone,
+      vendor?.phoneHref,
+    ],
   );
 
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
   const deliverable = exception.deliverable;
-  const decisionMaker = vendor
-    ? decisionMakerFromVendor(vendor)
-    : decisionMakerFromVendor({
-        id: exception.entityId,
-        slug: exception.entityId,
-        name: exception.entityLabel,
-        displayName: exception.entityLabel,
-        category: "Uncategorized",
-        services: [],
-        website: null,
-        phone: isPhoneFallback(normalized.to) ? normalized.to : null,
-        phoneHref: null,
-        email: normalized.to.includes("@") ? normalized.to : null,
-        address: null,
-        serviceArea: null,
-        hours: null,
-        founded: null,
-        license: null,
-        blurb: "",
-        listingTier: "basic",
-        preferred: false,
-        claimed: false,
-        pipelineStage: "researched",
-        mrr: 0,
-        verifiedLicense: false,
-      });
+  const fallbackVendor: Vendor = {
+    id: exception.entityId,
+    slug: exception.entityId,
+    name: exception.entityLabel,
+    displayName: exception.entityLabel,
+    category: "Uncategorized",
+    services: [],
+    website: null,
+    phone: isPhoneFallback(normalized.to) ? normalized.to : null,
+    phoneHref: null,
+    email: normalized.to.includes("@") ? normalized.to : null,
+    address: null,
+    serviceArea: null,
+    hours: null,
+    founded: null,
+    license: null,
+    blurb: "",
+    listingTier: "basic",
+    preferred: false,
+    claimed: false,
+    pipelineStage: "researched",
+    mrr: 0,
+    verifiedLicense: false,
+  };
+  const decisionMaker = enrichment
+    ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor)
+    : decisionMakerFromVendor(vendor ?? fallbackVendor);
 
   const initialDraft = useMemo<OutreachComposerValue>(
     () => ({
@@ -217,6 +241,7 @@ export function DraftReviewCard({
         <div className="mt-6 space-y-4">
           <OutreachComposer
             vendor={vendor}
+            enrichment={enrichment}
             initial={initialDraft}
             busy={busy}
             message={message}

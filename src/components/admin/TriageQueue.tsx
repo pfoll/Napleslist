@@ -6,6 +6,7 @@ import {
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import {
   flattenGroupedQueue,
   groupPriorityQueue,
@@ -14,6 +15,7 @@ import { decisionMakerFromVendor } from "@/lib/outreach-channel";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
+import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
 import { vendorStageLabel } from "@/lib/vendor-stage-filter";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
@@ -89,6 +91,7 @@ export function TriageQueue({
     onQueueViewChange?.(next);
     if (queueView === undefined) setInternalView(next);
   }
+  const { forVendor } = useDecisionMakers();
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [toast, setToast] = useState("");
@@ -560,7 +563,14 @@ export function TriageQueue({
                 {selectedVendor ? (
                   <div className="mt-5">
                     <DecisionMakerCard
-                      model={decisionMakerFromVendor(selectedVendor)}
+                      model={
+                        (() => {
+                          const enrichment = forVendor(selectedVendor);
+                          return enrichment
+                            ? decisionMakerCardFromRecord(enrichment, selectedVendor)
+                            : decisionMakerFromVendor(selectedVendor);
+                        })()
+                      }
                       testId="focus-decision-maker-card"
                     />
                   </div>
