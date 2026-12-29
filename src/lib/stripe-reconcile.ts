@@ -2,6 +2,12 @@ import {
   getBillingDedupeStore,
   type BillingEventRecord,
 } from "@/lib/stripe-billing-store";
+import {
+  hasRealRefundForCharge,
+  isSynthesizedChargeRefundId,
+  synthesizedRefundIdsForCharge,
+} from "@/lib/stripe-refund-dedupe";
+import { listStripeRefunds, removeStripeRefundsByIds } from "@/lib/store";
 import { processStripeEvent } from "@/lib/stripe-sync";
 
 const STRIPE_API = "https://api.stripe.com/v1";
@@ -19,6 +25,7 @@ export type StripeReconcileReport = {
   };
   backfilled: number;
   skippedDuplicate: number;
+  cleanedSynthesizedRefunds: number;
   errors: string[];
   checkedAt: string;
 };
@@ -122,6 +129,7 @@ export async function runStripeReconcile(
       listed: { charges: 0, refunds: 0, disputes: 0, subscriptions: 0 },
       backfilled: 0,
       skippedDuplicate: 0,
+      cleanedSynthesizedRefunds: 0,
       errors: [],
       checkedAt,
     };
@@ -136,6 +144,7 @@ export async function runStripeReconcile(
       listed: { charges: 0, refunds: 0, disputes: 0, subscriptions: 0 },
       backfilled: 0,
       skippedDuplicate: 0,
+      cleanedSynthesizedRefunds: 0,
       errors: ["Billing dedupe store unavailable"],
       checkedAt,
     };
@@ -169,9 +178,26 @@ export async function runStripeReconcile(
       },
       backfilled: 0,
       skippedDuplicate: 0,
+      cleanedSynthesizedRefunds: 0,
       errors,
       checkedAt,
     };
+  }
+
+  const chargesWithRealRefund = new Set<string>();
+  if (refunds.ok) {
+    for (const object of refunds.items) {
+      const chargeRef = object.charge;
+      const chargeId =
+        typeof chargeRef === "string"
+          ? chargeRef
+          : chargeRef &&
+              typeof chargeRef === "object" &&
+              typeof (chargeRef as { id?: unknown }).id === "string"
+            ? String((chargeRef as { id: string }).id)
+            : null;
+      if (chargeId) chargesWithRealRefund.add(chargeId);
+    }
   }
 
   const jobs: Array<{ type: string; object: Record<string, unknown> }> = [];
@@ -180,18 +206,22 @@ export async function runStripeReconcile(
       jobs.push({ type: "customer.subscription.updated", object });
     }
   }
-  if (charges.ok) {
-    for (const object of charges.items) {
-      // Replay paid charges that may have missed webhook storage as synthetic
-      // refunds/disputes attach points; subscription MRR comes from subs above.
-      if (object.refunded === true) {
-        jobs.push({ type: "charge.refunded", object });
-      }
-    }
-  }
+  // Process real refunds before any charge.refunded synthesis so the sync
+  // path can skip synthesizing when a re_ row already exists.
   if (refunds.ok) {
     for (const object of refunds.items) {
       jobs.push({ type: "refund.updated", object });
+    }
+  }
+  if (charges.ok) {
+    for (const object of charges.items) {
+      // Replay fully refunded charges only when Stripe has no real refund row
+      // for that charge (otherwise charge-refunded:* would double-count).
+      if (object.refunded === true) {
+        const chargeId = typeof object.id === "string" ? object.id : null;
+        if (chargeId && chargesWithRealRefund.has(chargeId)) continue;
+        jobs.push({ type: "charge.refunded", object });
+      }
     }
   }
   if (disputes.ok) {
@@ -215,6 +245,20 @@ export async function runStripeReconcile(
     }
     if (result.duplicate) skippedDuplicate += 1;
     else backfilled += 1;
+  }
+
+  // One-time (and ongoing) cleanup: drop synthesized charge-refunded rows that
+  // a real re_ refund for the same charge supersedes. Covers ledger rows left
+  // by earlier reconcile runs before this dedupe existed.
+  let cleanedSynthesizedRefunds = 0;
+  try {
+    cleanedSynthesizedRefunds = await cleanupSupersededSynthesizedRefunds();
+  } catch (error) {
+    errors.push(
+      `synthesized refund cleanup failed: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
   }
 
   // Persist a small reconcile checkpoint record (counts only, no PII).
@@ -241,7 +285,24 @@ export async function runStripeReconcile(
     },
     backfilled,
     skippedDuplicate,
+    cleanedSynthesizedRefunds,
     errors,
     checkedAt,
   };
+}
+
+/** Drop charge-refunded:* rows when a real re_ refund exists for that charge. */
+export async function cleanupSupersededSynthesizedRefunds(): Promise<number> {
+  const refunds = await listStripeRefunds();
+  const toRemove = new Set<string>();
+  for (const row of refunds) {
+    if (!isSynthesizedChargeRefundId(row.id)) continue;
+    if (!hasRealRefundForCharge(refunds, row.chargeId, row.paymentIntentId)) {
+      continue;
+    }
+    for (const id of synthesizedRefundIdsForCharge(refunds, row.chargeId)) {
+      toRemove.add(id);
+    }
+  }
+  return removeStripeRefundsByIds(Array.from(toRemove));
 }

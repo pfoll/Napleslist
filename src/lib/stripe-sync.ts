@@ -10,6 +10,12 @@ import {
   resolvePricePlan,
 } from "@/lib/stripe-price-map";
 import {
+  hasRealRefundForCharge,
+  isSynthesizedChargeRefundId,
+  synthesizedChargeRefundId,
+  synthesizedRefundIdsForCharge,
+} from "@/lib/stripe-refund-dedupe";
+import {
   commitStripeProcessing,
   listExceptions,
   listStripePayments,
@@ -29,6 +35,13 @@ import type {
   StripeSubscriptionRecord,
   Vendor,
 } from "@/lib/types";
+
+export {
+  hasRealRefundForCharge,
+  isSynthesizedChargeRefundId,
+  sumRefundCentsDedupeByCharge,
+  synthesizedChargeRefundId,
+} from "@/lib/stripe-refund-dedupe";
 
 /** Events this codebase can handle. Live Stripe endpoint subscriptions are separate. */
 const HANDLED_EVENTS = new Set([
@@ -516,10 +529,6 @@ export async function processStripeEvent(
       eventType === "refund.failed" ||
       eventType === "charge.refunded"
     ) {
-      const refundId =
-        eventType === "charge.refunded"
-          ? `charge-refunded:${asString(object.id)}`
-          : asString(object.id);
       const chargeId =
         eventType === "charge.refunded"
           ? asString(object.id)
@@ -534,22 +543,42 @@ export async function processStripeEvent(
           ? "failed"
           : asString(object.status) ?? "succeeded";
       const payment = findPaymentForRefund(payments, chargeId, paymentIntentId);
-      const refund: StripeRefundRecord = {
-        id: refundId ?? eventId,
-        paymentId: payment?.id ?? null,
-        chargeId,
-        paymentIntentId,
-        amountCents,
-        status,
-        updatedAt: new Date().toISOString(),
-      };
+      const priorRefunds = await listStripeRefunds();
+      const isChargeRefunded = eventType === "charge.refunded";
+      // Only synthesize a charge-refunded row when no real re_ row exists yet.
+      const shouldSynthesize =
+        isChargeRefunded &&
+        Boolean(chargeId) &&
+        !hasRealRefundForCharge(priorRefunds, chargeId, paymentIntentId);
+      const refundId = isChargeRefunded
+        ? shouldSynthesize && chargeId
+          ? synthesizedChargeRefundId(chargeId)
+          : null
+        : asString(object.id);
+      const refund: StripeRefundRecord | null =
+        refundId == null
+          ? null
+          : {
+              id: refundId,
+              paymentId: payment?.id ?? null,
+              chargeId,
+              paymentIntentId,
+              amountCents,
+              status,
+              updatedAt: new Date().toISOString(),
+            };
+      // Real refunds supersede any synthesized companion for the same charge.
+      const removeRefundIds =
+        !isChargeRefunded && chargeId
+          ? synthesizedRefundIdsForCharge(priorRefunds, chargeId)
+          : [];
       let paymentPatch: StripePaymentRecord | null = null;
       let vendorPatch: Partial<Vendor> | undefined;
       let vendorId: string | undefined;
       if (payment) {
-        const priorRefunds = await listStripeRefunds();
         const byId = new Map<string, StripeRefundRecord>();
         for (const row of priorRefunds) {
+          if (removeRefundIds.includes(row.id)) continue;
           if (
             row.paymentId === payment.id ||
             (chargeId && row.chargeId === chargeId) ||
@@ -558,14 +587,14 @@ export async function processStripeEvent(
             byId.set(row.id, row);
           }
         }
-        byId.set(refund.id, refund);
+        if (refund) byId.set(refund.id, refund);
         let refundedCents = 0;
-        if (eventType === "charge.refunded") {
+        if (isChargeRefunded) {
           // Stripe's amount_refunded is cumulative — never add it as an extra row.
           refundedCents = Math.min(payment.amountCents, amountCents);
         } else {
           for (const row of byId.values()) {
-            if (row.id.startsWith("charge-refunded:")) continue;
+            if (isSynthesizedChargeRefundId(row.id)) continue;
             if (row.status === "failed" || row.status === "canceled") continue;
             refundedCents += row.amountCents;
           }
@@ -573,6 +602,7 @@ export async function processStripeEvent(
         }
         paymentPatch = {
           ...payment,
+          chargeId: payment.chargeId ?? chargeId,
           amountRefundedCents: refundedCents,
           status:
             refundedCents <= 0
@@ -586,9 +616,10 @@ export async function processStripeEvent(
           vendorId = payment.vendorId;
           const vendor = vendors.find((item) => item.id === payment.vendorId);
           if (vendor) {
+            const flagId = refund?.id ?? `refund:${chargeId ?? eventId}`;
             vendorPatch = {
               billingReviewFlags: Array.from(
-                new Set([...(vendor.billingReviewFlags ?? []), `refund:${refund.id}`]),
+                new Set([...(vendor.billingReviewFlags ?? []), `refund:${flagId}`]),
               ),
             };
           }
@@ -597,6 +628,7 @@ export async function processStripeEvent(
       const committed = await commitStripeProcessing({
         eventId,
         refund,
+        removeRefundIds,
         payment: paymentPatch,
         vendorId,
         vendorPatch,
@@ -608,7 +640,7 @@ export async function processStripeEvent(
           vendorName: null,
           category: null,
           actionTaken: eventType,
-          note: `Refund ${refund.id} status=${status} amount_cents=${amountCents}`,
+          note: `Refund ${refund?.id ?? chargeId ?? eventId} status=${status} amount_cents=${amountCents}`,
           recommendedAction: "Review refund impact; MRR changes only with subscription state.",
         });
       }
@@ -873,7 +905,7 @@ export async function processStripeEvent(
       const pendingRefundCents = priorRefunds
         .filter(
           (row) =>
-            !row.id.startsWith("charge-refunded:") &&
+            !isSynthesizedChargeRefundId(row.id) &&
             row.status !== "failed" &&
             row.status !== "canceled" &&
             ((paymentIntentId && row.paymentIntentId === paymentIntentId) ||
