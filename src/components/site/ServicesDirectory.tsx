@@ -48,6 +48,15 @@ export function ServicesDirectory({
   const anchors = filtered.filter((vendor) => vendor.listingTier === "anchor");
   const preferred = filtered.filter((vendor) => vendor.listingTier === "preferred");
   const basic = filtered.filter((vendor) => vendor.listingTier === "basic");
+  const hasFeatured = anchors.length > 0 || preferred.length > 0;
+  const filtersActive = Boolean(query.trim()) || category !== "All" || preferredOnly;
+
+  function clearFilters() {
+    setQuery("");
+    setCategory("All");
+    setPreferredOnly(false);
+    setSort("preferred");
+  }
 
   return (
     <div>
@@ -124,11 +133,32 @@ export function ServicesDirectory({
             <div className="mt-4 grid gap-5">{preferred.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}
-        {basic.length ? (
+        {basic.length && hasFeatured ? (
           <section>
             <p className="eyebrow">Public listings</p>
             <h2 className="mt-2 font-serif text-3xl">The rest of the list</h2>
             <div className="mt-4 grid gap-5">{basic.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>
+        ) : null}
+        {basic.length && !hasFeatured ? (
+          <section>
+            <p className="eyebrow">Public listings</p>
+            <div className="mt-4 grid gap-5">{basic.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>
+        ) : null}
+        {filtered.length === 0 ? (
+          <section className="rounded-[1.35rem] border border-[var(--border)] bg-[#fbf9f5] p-8 text-center">
+            <h2 className="font-serif text-3xl text-[var(--ink)]">No vendors matched</h2>
+            <p className="mx-auto mt-3 max-w-md text-[var(--muted)]">
+              {preferredOnly
+                ? "No featured memberships are live for this filter yet. Clear filters to browse the public list."
+                : "Try a different trade, neighborhood, or clear your search to see the full Naples directory."}
+            </p>
+            {filtersActive ? (
+              <button type="button" className="btn btn-teal mt-6" onClick={clearFilters}>
+                Clear filters
+              </button>
+            ) : null}
           </section>
         ) : null}
       </div>

@@ -13,6 +13,14 @@ export async function isStudioAuthorized(): Promise<boolean> {
   return jar.get(ADMIN_COOKIE)?.value === key;
 }
 
+/**
+ * Defense-in-depth for Studio pages: call before any data fetch.
+ * Returns false when the request must render the lock screen only.
+ */
+export async function requireStudioPage(): Promise<boolean> {
+  return isStudioAuthorized();
+}
+
 export function requestHasAdminKey(request: Request): boolean {
   const key = process.env.ADMIN_ACCESS_KEY;
   if (!key) return true;

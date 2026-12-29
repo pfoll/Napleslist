@@ -1,5 +1,6 @@
 import { StandingRuleForm } from "@/components/admin/StandingRuleForm";
 import { WeightsTuner } from "@/components/admin/WeightsTuner";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
 import type { ExceptionType } from "@/lib/types";
 
@@ -28,6 +29,9 @@ const CHANNEL_LABELS: Record<string, string> = {
 };
 
 export default async function MemoryPage() {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
   const decisions = await listDecisions();
   const rules = await listRules();
   const weights = await getWeights();
@@ -153,8 +157,8 @@ export default async function MemoryPage() {
                     <td>{decision.exceptionType}</td>
                     <td>{decision.entityId}</td>
                     <td>{decision.patrickDecision}</td>
-                    <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "—"}</td>
-                    <td>{decision.promotedToRule ? decision.ruleText : "—"}</td>
+                    <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "-"}</td>
+                    <td>{decision.promotedToRule ? decision.ruleText : "-"}</td>
                   </tr>
                 ))}
               </tbody>

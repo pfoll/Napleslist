@@ -1,4 +1,5 @@
 import { ENRICHED_VENDOR_BLURBS } from "@/lib/directory-upgrade";
+import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 import { resolvePublicPlacement } from "@/lib/vendor-placement";
 
@@ -140,6 +141,8 @@ const SLUG_OVERRIDES: Record<
     license: null,
   },
   "hansen-painting-hansen-painting-inc": {
+    name: "Hansen Painting Inc.",
+    displayName: "Hansen Painting Inc.",
     license: null,
   },
   stoneexpress: {
@@ -489,7 +492,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
         : service,
     ),
     website: normalized.website,
-    phone: normalized.phone,
+    phone: formatPublicPhone(normalized.phone) || normalized.phone,
     phoneHref: normalized.phoneHref,
     email: normalized.email,
     address: normalized.address,

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { seedVendors } from "../data/vendors";
 import {
+  HOME_SEARCH_PLACEHOLDER,
   NAPLES_NEIGHBORHOODS,
   SEARCH_PLACEHOLDER_QUERIES,
+  SERVICES_SEARCH_PLACEHOLDER,
   searchVendors,
 } from "./search";
 import { normalizeVendorRecord } from "./vendor-sanitize";
@@ -176,23 +178,43 @@ describe("homeowner vendor search", () => {
     }
   });
 
-  it("returns the same plumbing-capable vendors for plumbers and plumbing", () => {
-    const plumbing = slugsFor("plumbing");
-    const plumbers = slugsFor("plumbers");
-    assert.equal(plumbing.length >= 6, true);
-    assert.deepEqual(plumbers, plumbing);
-    for (const slug of [
-      "catalyst-air-conditioning",
-      "conditioned-air",
-      "jackrabbit-air-conditioning",
-      "coastal-plumbing-mechanical-corporation",
-      "charlies-angels-plumbing",
-      "bob-hill-plumbing",
-      "r-acres-plumbing-co-llc",
-      "hancock-plumbing",
-      "aztec-plumbing-drains",
-    ]) {
-      assert.equal(plumbing.includes(slug), true, slug);
+  it("ranks plumbing category vendors for plumb/plumbing and excludes HVAC blurb matches", () => {
+    for (const query of ["plumb", "plumbing", "plumbers", "plumber"]) {
+      const hits = searchVendors(catalog, query);
+      assert.ok(hits.length >= 5, `${query} should return plumbing vendors`);
+      const slugs = hits.map((vendor) => vendor.slug);
+      for (const slug of [
+        "coastal-plumbing-mechanical-corporation",
+        "charlies-angels-plumbing",
+        "bob-hill-plumbing",
+        "r-acres-plumbing-co-llc",
+        "hancock-plumbing",
+        "aztec-plumbing-drains",
+      ]) {
+        assert.equal(slugs.includes(slug), true, `${query} missing ${slug}`);
+      }
+      for (const hvac of [
+        "catalyst-air-conditioning",
+        "conditioned-air",
+        "jackrabbit-air-conditioning",
+      ]) {
+        assert.equal(
+          slugs.includes(hvac),
+          false,
+          `${query} should not return HVAC ${hvac}`,
+        );
+      }
+      assert.equal(
+        hits.every((vendor) => /plumb/i.test(vendor.category) || /plumb/i.test(vendor.displayName)),
+        true,
+        `${query} results must be plumbing-primary`,
+      );
     }
+  });
+
+  it("keeps mobile search placeholders short enough for 390px viewports", () => {
+    assert.ok(HOME_SEARCH_PLACEHOLDER.length <= 24);
+    assert.ok(SERVICES_SEARCH_PLACEHOLDER.length <= 24);
+    assert.equal(HOME_SEARCH_PLACEHOLDER.includes("Pelican"), false);
   });
 });

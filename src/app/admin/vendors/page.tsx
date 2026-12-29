@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { VendorStudio } from "@/components/admin/VendorStudio";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
@@ -20,6 +21,10 @@ export default async function AdminVendorsPage({
     vendor?: string | string[];
   }>;
 }) {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
+
   const params = await searchParams;
   const radar = await loadDemandRadar();
   return (

@@ -136,10 +136,10 @@ describe("verified directory upgrade bundle", () => {
       assert.equal(text.includes(vendor!.displayName), true, slug);
       assert.equal(text.includes(`https://napleslist.com/services/${slug}`), true, slug);
     }
-    assert.equal(text.includes("Phone: 239-643-2445"), true);
+    assert.equal(text.includes("Phone: (239) 643-2445"), true);
     assert.equal(text.includes("Phone: (239) 970-9554"), true);
     assert.equal(text.includes("Phone: (239) 467-4331"), true);
-    assert.equal(text.includes("Phone: 844-843-7222"), true);
+    assert.equal(text.includes("Phone: (844) 843-7222"), true);
     assert.equal(text.includes("Phone: (239) 688-3700"), true);
     assert.equal(text.includes("505 Soleado Way, Fort Myers, FL 33966") || text.includes("Absolute Air Duct Cleaning"), true);
     assert.equal(text.includes(ENRICHED_VENDOR_BLURBS["absolute-air-duct-cleaning"]!), true);
