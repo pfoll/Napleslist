@@ -330,7 +330,7 @@ export async function commitOpsImport(bundle: OpsBundle, plan: OpsImportPlan): P
   for (const item of plan.keys) {
     const value = bundle.keys[item.key];
     const next =
-      plan.mergeMode && plan.mergeMode !== false
+      plan.mergeMode === "append" || plan.mergeMode === "upsert"
         ? await mergeOpsValue(item.key, value, plan.mergeMode)
         : value;
     await writePrivateBlobText(item.path, JSON.stringify(next));

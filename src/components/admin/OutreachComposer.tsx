@@ -55,6 +55,7 @@ export function OutreachComposer({
   heyDraftUrl = null,
   showProgressActions = true,
   testIdPrefix = "outreach",
+  vendorDraftSave = false,
 }: {
   vendor: Vendor | null | undefined;
   /** Output of the shared drawer resolver; the same object drives the card. */
@@ -71,6 +72,8 @@ export function OutreachComposer({
   heyDraftUrl?: string | null;
   showProgressActions?: boolean;
   testIdPrefix?: string;
+  /** When true, Save edits writes the draft onto the vendor record. */
+  vendorDraftSave?: boolean;
 }) {
   const draftOptions = resolved?.draftOptions;
 
@@ -108,6 +111,7 @@ export function OutreachComposer({
   const [callMessage, setCallMessage] = useState("");
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [vendorSaveMessage, setVendorSaveMessage] = useState("");
 
   // Re-seed only when the resolved draft's content changes, so polling and
   // unrelated re-renders keep in-progress edits.
@@ -116,6 +120,17 @@ export function OutreachComposer({
       ? [vendor?.id, initialSeed.channel, initialSeed.to, initialSeed.subject, initialSeed.body, initialSeed.keptSavedDraft]
       : [initial?.channel, initial?.to, initial?.subject, initial?.body],
   );
+  useEffect(() => {
+    function onChannel(event: Event) {
+      const next = (event as CustomEvent<OutreachChannel>).detail;
+      if (next === "email" || next === "sms" || next === "call") switchChannel(next);
+    }
+    window.addEventListener("nl-outreach-channel", onChannel);
+    return () => window.removeEventListener("nl-outreach-channel", onChannel);
+    // switchChannel is recreated each render; the listener only needs the latest channel seed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel, vendor?.id]);
+
   useEffect(() => {
     seededRef.current = initialSeed;
     const next = initialSeed ?? initial;
@@ -451,6 +466,38 @@ export function OutreachComposer({
         <button className="btn btn-ghost" type="button" onClick={() => void copyBody()}>
           {copied ? "Copied ✓" : "Copy Text"}
         </button>
+
+        {vendorDraftSave && vendor ? (
+          <button
+            className="btn btn-ghost"
+            type="button"
+            data-testid={`${testIdPrefix}-save-vendor-draft`}
+            onClick={() => {
+              void fetch("/api/admin/vendor-drafts", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  vendorId: vendor.id,
+                  channel,
+                  to,
+                  subject,
+                  body,
+                }),
+              }).then((response) => {
+                setVendorSaveMessage(
+                  response.ok ? "Draft saved on this vendor." : "Could not save that draft.",
+                );
+              });
+            }}
+          >
+            Save draft
+          </button>
+        ) : null}
+        {vendorSaveMessage ? (
+          <p className="text-sm text-[var(--studio-muted)]" role="status">
+            {vendorSaveMessage}
+          </p>
+        ) : null}
 
         {showProgressActions ? (
           <>

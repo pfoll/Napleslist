@@ -22,8 +22,6 @@ import {
   guidePageTitle,
   localBusinessJsonLd,
   metaCharCount,
-  neighborhoodPageDescription,
-  neighborhoodPageTitle,
   organizationJsonLd,
   vendorProfileDescription,
   vendorProfileTitle,

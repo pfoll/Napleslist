@@ -9,6 +9,7 @@ import { mergeOpsValue } from "./ops-sync";
 import { referralAdminVendorRows } from "./referral-snapshot";
 import {
   listVendors,
+  ready,
   resetNaplesListStoreMemoryForTests,
 } from "./store";
 import { publishedSeedPublicVendors } from "./public-vendors";
@@ -196,6 +197,37 @@ describe("release 2 studio and listing QA", () => {
       vendors: [{ id: "v1", slug: "changed" }],
     })) as { vendors: Array<{ slug: string }> };
     assert.equal(appendOnly.vendors[0]?.slug, "vicky-cleaning");
+  });
+
+  it("keeps studio settings and vendor drafts when state is hydrated", async () => {
+    const memory = createMemoryOpsStore();
+    setOpsStoreForTests({
+      ...memory,
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+    });
+    await getOpsStore().put(
+      "ops/napleslist-state.json",
+      JSON.stringify({
+        vendors: seedVendors.slice(0, 1),
+        studioSettings: { quoA2pSmsApproved: true },
+        vendorDrafts: {
+          [seedVendors[0]!.id]: {
+            channel: "email",
+            to: "owner@example.com",
+            subject: "Founding spot",
+            body: "Operator draft",
+            updatedAt: "2026-12-29T12:00:00.000Z",
+          },
+        },
+        processedFollowUpSubmissions: ["sub-1"],
+      }),
+    );
+    resetNaplesListStoreMemoryForTests();
+    const state = await ready();
+    assert.equal(state.studioSettings?.quoA2pSmsApproved, true);
+    assert.equal(state.vendorDrafts?.[seedVendors[0]!.id]?.body, "Operator draft");
+    assert.deepEqual(state.processedFollowUpSubmissions, ["sub-1"]);
   });
 
   it("dates privacy and terms December 29, 2026", () => {

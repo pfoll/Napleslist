@@ -128,7 +128,8 @@ export default async function AdminHomePage({
     );
   }
 
-  const [batch, state] = await Promise.all([loadStudioTodayBatch(), ready()]);
+  const batch = await loadStudioTodayBatch();
+  const state = await ready();
   const agenda = buildTodayAgenda({
     batch: {
       vendors: state.vendors,

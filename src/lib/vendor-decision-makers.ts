@@ -590,7 +590,7 @@ export type ResolveOutreachChannelOptions = {
  * Owner rule: prefer email whenever any email exists.
  * Priority: verified direct email, then office/generic email (DM officeEmail,
  * typed office email, vendor listing email, or saved-draft email), then Quo
- * SMS when phone-only. Never default phone-only to Call.
+ * phone-only vendors default to Quo Call until A2P SMS is approved, then SMS.
  */
 export function resolveOutreachChannel(
   vendor: (Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> &

@@ -20,6 +20,10 @@ const ROUTE_CLASSIFICATION: Record<
 > = {
   "src/app/api/actions/hey-draft/route.ts": { POST: "admin" },
   "src/app/api/admin/client-errors/route.ts": { POST: "admin" },
+  "src/app/api/admin/follow-ups/route.ts": { POST: "admin" },
+  "src/app/api/admin/interactions/route.ts": { DELETE: "admin" },
+  "src/app/api/admin/studio-settings/route.ts": { POST: "admin" },
+  "src/app/api/admin/vendor-drafts/route.ts": { POST: "admin" },
   "src/app/api/admin/launch-readiness/route.ts": {
     GET: "admin",
     POST: "admin",

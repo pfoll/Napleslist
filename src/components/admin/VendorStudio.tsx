@@ -28,6 +28,7 @@ import type {
   DecisionRecord,
   ExceptionItem,
   Interaction,
+  InteractionOutcome,
   PipelineStage,
   StripePaymentRecord,
   StripeSubscriptionRecord,
@@ -62,6 +63,7 @@ type UndoToast = {
   vendorId: string;
   message: string;
   revert: Partial<Vendor>;
+  interactionId?: string;
 };
 
 const QUICK_ADD_JSON = `{
@@ -192,6 +194,7 @@ export function VendorStudio({
   stripePayments = [],
   stripeSubscriptions = [],
   quoA2pSmsApproved = false,
+  vendorDrafts = {},
   categoryCpc,
   reportingMonth,
   initialStage = null,
@@ -211,6 +214,7 @@ export function VendorStudio({
   stripePayments?: StripePaymentRecord[];
   stripeSubscriptions?: StripeSubscriptionRecord[];
   quoA2pSmsApproved?: boolean;
+  vendorDrafts?: Record<string, { channel: string; to: string; subject: string; body: string; updatedAt: string }>;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   initialStage?: PipelineStage | null;
@@ -239,6 +243,8 @@ export function VendorStudio({
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [toast, setToast] = useState<UndoToast | null>(null);
   const [busy, setBusy] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [a2pApproved, setA2pApproved] = useState(quoA2pSmsApproved);
 
   useEffect(() => {
     setLocalVendors(vendors);
@@ -367,6 +373,38 @@ export function VendorStudio({
     stripeSubscriptions,
   ]);
 
+  async function logKeyboardOutcome(
+    vendor: Vendor,
+    outcome: InteractionOutcome,
+    voicemail: boolean,
+  ) {
+    const response = await fetch("/api/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vendorId: vendor.id,
+        vendorName: vendor.displayName,
+        category: vendor.category,
+        channel: voicemail ? "voicemail" : "phone_call",
+        direction: "outbound",
+        outcome,
+        summary: voicemail
+          ? "Voicemail logged from the Pipeline shortcut."
+          : `Outcome logged from the Pipeline shortcut: ${outcome}.`,
+        nextStepDate: null,
+      }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { interaction?: { id?: string } };
+    setToast({
+      vendorId: vendor.id,
+      message: `${vendor.displayName}: ${voicemail ? "voicemail" : outcome.replaceAll("_", " ")}`,
+      revert: {},
+      interactionId: data.interaction?.id,
+    });
+    router.refresh();
+  }
+
   useEffect(() => {
     function typingTarget(target: EventTarget | null): boolean {
       if (!(target instanceof HTMLElement)) return false;
@@ -375,6 +413,15 @@ export function VendorStudio({
     }
     function onKey(event: KeyboardEvent) {
       if (typingTarget(event.target)) return;
+      if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
+        event.preventDefault();
+        setHelpOpen((open) => !open);
+        return;
+      }
+      if (event.key === "Escape") {
+        setHelpOpen(false);
+        return;
+      }
       if (!filtered.length) return;
       const index = filtered.findIndex((vendor) => vendor.id === selectedId);
       if (event.key === "j" || event.key === "J") {
@@ -395,14 +442,35 @@ export function VendorStudio({
         return;
       }
       if (selected) {
-        if (event.key === "e" || event.key === "E") setDrawerTab("drafts");
-        if (event.key === "s" || event.key === "S") setDrawerTab("timeline");
-        if (event.key === "c" || event.key === "C") setDrawerTab("embed");
+        const channelKey = event.key.toLowerCase();
+        if (channelKey === "e" || channelKey === "s" || channelKey === "c") {
+          event.preventDefault();
+          openDrawer(selected.id);
+          setDrawerTab("drafts");
+          const channel = channelKey === "e" ? "email" : channelKey === "s" ? "sms" : "call";
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("nl-outreach-channel", { detail: channel }));
+          }, 0);
+          return;
+        }
+        const outcomes = [
+          "interested",
+          "booked_followup",
+          "no_answer",
+          "no_answer",
+          "price_objection",
+          "not_interested",
+        ] as const;
+        const outcomeIndex = Number(event.key) - 1;
+        if (outcomeIndex >= 0 && outcomeIndex < outcomes.length) {
+          event.preventDefault();
+          void logKeyboardOutcome(selected, outcomes[outcomeIndex], event.key === "4");
+        }
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [filtered, selected, selectedId]);
+  }, [filtered, selected, selectedId, logKeyboardOutcome]);
 
   useEffect(() => {
     if (!toast) return;
@@ -501,8 +569,17 @@ export function VendorStudio({
 
   async function undoLastAction() {
     if (!toast) return;
-    const { vendorId, revert } = toast;
+    const { vendorId, revert, interactionId } = toast;
     setToast(null);
+    if (interactionId) {
+      await fetch("/api/admin/interactions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interactionId }),
+      });
+      router.refresh();
+      return;
+    }
     applyLocalPatch(vendorId, revert);
     try {
       await persistPatch(vendorId, revert);
@@ -552,7 +629,32 @@ export function VendorStudio({
         })}
       </section>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-[var(--studio-muted)]">
+          <input
+            type="checkbox"
+            data-testid="vendor-a2p-toggle"
+            checked={a2pApproved}
+            onChange={(event) => {
+              const next = event.target.checked;
+              setA2pApproved(next);
+              void fetch("/api/admin/studio-settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ quoA2pSmsApproved: next }),
+              });
+            }}
+          />
+          Quo A2P SMS approved
+        </label>
+        <button
+          type="button"
+          className="text-sm text-[var(--studio-teal)] underline"
+          data-testid="vendor-shortcut-help"
+          onClick={() => setHelpOpen((open) => !open)}
+        >
+          Shortcuts
+        </button>
         {stageFilter ? (
           <div
             className="flex flex-wrap items-center gap-2"
@@ -912,7 +1014,8 @@ export function VendorStudio({
                   counters={roiFor(selected.id, events)}
                   categoryCpc={categoryCpc}
                   reportingMonth={reportingMonth}
-                  quoA2pSmsApproved={quoA2pSmsApproved}
+                  quoA2pSmsApproved={a2pApproved}
+                  vendorDraft={vendorDrafts[selected.id] ?? null}
                 />
               ) : null}
               {drawerTab === "embed" ? <EmbedTab vendor={selected} /> : null}
@@ -955,6 +1058,18 @@ export function VendorStudio({
               </button>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {helpOpen ? (
+        <div className="studio-panel p-4" data-testid="vendor-shortcut-help-panel">
+          <p className="font-semibold">Pipeline shortcuts</p>
+          <ul className="mt-2 space-y-1 text-sm text-[var(--studio-muted)]">
+            <li>J and K move through vendors. Enter opens the drawer.</li>
+            <li>E, S, and C switch Email, SMS, and Call on the draft.</li>
+            <li>1 interested, 2 booked follow-up, 3 no answer, 4 voicemail, 5 price objection, 6 not interested.</li>
+            <li>Cmd-K opens the command palette. Question mark toggles this help.</li>
+          </ul>
         </div>
       ) : null}
 
@@ -1158,6 +1273,7 @@ function DraftsTab({
   categoryCpc,
   reportingMonth,
   quoA2pSmsApproved,
+  vendorDraft,
 }: {
   vendor: Vendor;
   exceptions: ExceptionItem[];
@@ -1165,11 +1281,15 @@ function DraftsTab({
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   quoA2pSmsApproved: boolean;
+  vendorDraft: { channel: string; to: string; subject: string; body: string; updatedAt: string } | null;
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
   const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions, {
     smsApproved: quoA2pSmsApproved,
+    vendorDraft: vendorDraft
+      ? { ...vendorDraft, operatorSaved: true }
+      : null,
   });
   return (
     <div className="space-y-5">
@@ -1188,6 +1308,7 @@ function DraftsTab({
             resolved={outreach}
             heyDraftUrl={outreach.heyDraftUrl}
             showProgressActions={false}
+            vendorDraftSave
             testIdPrefix="vendor-outreach"
           />
         </div>

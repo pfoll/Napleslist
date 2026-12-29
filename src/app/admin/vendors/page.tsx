@@ -3,6 +3,7 @@ import { requireStudioPage } from "@/lib/admin-auth";
 import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
+import { loadStudioTodayBatch } from "@/lib/studio-ops-batch";
 import {
   listExceptions,
   listMetrics,
@@ -32,6 +33,7 @@ export default async function AdminVendorsPage({
   }
 
   const params = await searchParams;
+  await loadStudioTodayBatch();
   const radar = await loadDemandRadar();
   const [state, metrics, events, exceptions] = await Promise.all([
     ready(),
@@ -52,6 +54,7 @@ export default async function AdminVendorsPage({
       stripePayments={state.stripePayments}
       stripeSubscriptions={state.stripeSubscriptions}
       quoA2pSmsApproved={state.studioSettings?.quoA2pSmsApproved === true}
+      vendorDrafts={state.vendorDrafts ?? {}}
       categoryCpc={resolveCategoryCpcRows(radar)}
       reportingMonth={reportingMonthLabel()}
       initialStage={parseVendorStageParam(params.stage)}

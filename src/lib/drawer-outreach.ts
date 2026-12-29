@@ -268,12 +268,20 @@ export function resolveVendorDrawerOutreach(
   vendor: Vendor,
   decisionMaker: VendorDecisionMakerRecord | null | undefined,
   exceptions: OutreachDraftSource[],
-  options?: { smsApproved?: boolean },
+  options?: { smsApproved?: boolean; vendorDraft?: SavedOutreachDraft | null },
 ): ResolvedDrawerOutreach {
+  const exceptionDraft = pickVendorOutreachDraft(vendor, exceptions);
+  const vendorDraft = options?.vendorDraft ?? null;
+  const savedDraft =
+    vendorDraft &&
+    (!exceptionDraft ||
+      draftUpdatedAtMs(vendorDraft) >= draftUpdatedAtMs(exceptionDraft))
+      ? vendorDraft
+      : exceptionDraft;
   return resolveDrawerOutreach({
     vendor,
     decisionMaker,
-    savedDraft: pickVendorOutreachDraft(vendor, exceptions),
+    savedDraft,
     smsApproved: options?.smsApproved,
   });
 }

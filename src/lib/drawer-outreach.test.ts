@@ -626,7 +626,7 @@ describe("production-shaped drawer agreement fixture (fake data only)", () => {
       dm: VendorDecisionMakerRecord | null;
       draft: (Omit<AgentDeliverable, "subject"> & { subject?: string }) | null;
       agentStatus?: ExceptionItem["agentStatus"];
-      expectChannel: "email" | "sms";
+      expectChannel: "email" | "sms" | "call";
       expectLabel: string;
       expectKept: boolean;
     }> = [

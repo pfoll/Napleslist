@@ -52,7 +52,7 @@ function Section({
                       Pipeline
                     </Link>
                   ) : null}
-                  {item.interactionId && onSnooze ? (
+                  {(item.interactionId || item.relationshipId || item.exceptionId) && onSnooze ? (
                     <>
                       {(["1d", "3d", "1w", "custom"] as const).map((option) => (
                         <button
@@ -112,13 +112,15 @@ export function TodayStudio({
     option: SnoozeOption,
     date?: string,
   ) {
-    if (!item.interactionId) return;
+    if (!item.interactionId && !item.relationshipId && !item.exceptionId) return;
     setMessage("");
-  const body: Record<string, string> = {
-      interactionId: item.interactionId,
+    const body: Record<string, string> = {
       action: option === "complete" ? "complete" : "snooze",
       submissionId: `${item.id}-${option}-${date ?? ""}-${Date.now()}`,
     };
+    if (item.interactionId) body.interactionId = item.interactionId;
+    else if (item.relationshipId) body.relationshipId = item.relationshipId;
+    else if (item.exceptionId) body.exceptionId = item.exceptionId;
     if (option !== "complete") body.snooze = option;
     if (option === "custom" && date) body.customDate = date;
 
@@ -174,6 +176,7 @@ export function TodayStudio({
         items={agenda.callsDue}
         empty="No scheduled call follow-ups today."
         today={today}
+        onSnooze={onSnooze}
       />
       <Section
         title="Follow-ups"
@@ -193,6 +196,7 @@ export function TodayStudio({
         items={agenda.openReviews}
         empty="No open applications, billing flags, or exceptions."
         today={today}
+        onSnooze={onSnooze}
       />
 
       {customFor ? (
@@ -201,7 +205,11 @@ export function TodayStudio({
           setCustomDate={setCustomDate}
           onCancel={() => setCustomFor(null)}
           onSave={() => {
-            const item = agenda.followUps.find((row) => row.id === customFor);
+            const item = [
+              ...agenda.callsDue,
+              ...agenda.followUps,
+              ...agenda.openReviews,
+            ].find((row) => row.id === customFor);
             if (!item) return;
             void snoozeItem(item, "custom", customDate).then(() => setCustomFor(null));
           }}

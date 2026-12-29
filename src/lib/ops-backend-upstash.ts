@@ -122,7 +122,7 @@ export function createUpstashOpsStore(
         const values = await redis.mget<(string | null)[]>(...redisKeys);
         return mapped.map((row, index) => {
           const payloadRaw = values?.[index * 2] ?? null;
-          let etag = values?.[index * 2 + 1] ?? null;
+          const etag = values?.[index * 2 + 1] ?? null;
           if (payloadRaw == null) {
             return { key: row.key, result: { kind: "missing" as const } };
           }
