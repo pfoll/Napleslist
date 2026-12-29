@@ -88,9 +88,11 @@ type LlmsQuickAnswer = {
   slug: string;
 };
 
+const RELEASE_DATE = "2026-12-29";
+
 function llmsQuickAnswers(): LlmsQuickAnswer[] {
   const bySlug = new Map(listHomeownerGuides().map((guide) => [guide.slug, guide]));
-  const entries: Array<{ heading: string; slug: string; fallback: string }> = [
+  const entries: Array<{ heading: string; slug: string; fallback: string; answer?: string }> = [
     {
       heading: "How much does home watch cost in Naples?",
       slug: "home-watch-cost",
@@ -145,11 +147,26 @@ function llmsQuickAnswers(): LlmsQuickAnswer[] {
       fallback:
         "A typical single-story interior repaint in Naples often lands around $5,500 to $9,500, or about $3 to $7 per square foot of painted surface. An exterior repaint commonly runs about $6,500 to $15,000, and cabinet painting or refinishing $3,000 to $8,000. Chalky stucco, mildew, and irrigation overspray must come off before coating.",
     },
+    {
+      heading: "How much does mold remediation cost in Naples?",
+      slug: "mold-inspection-remediation-cost",
+      fallback:
+        "Mold remediation in Naples is listed at $1,500 to $3,500 for a limited area and $3,500 to $6,000 or more for larger work with containment. A residential mold inspection often runs about $250 to $700, plus about $250 to $500 if lab samples are recommended. Fix the moisture source first, and use a Florida-licensed mold remediator.",
+      answer:
+        "Mold remediation in Naples is listed at $1,500 to $3,500 for a limited area and $3,500 to $6,000 or more for larger work with containment. A residential mold inspection often runs about $250 to $700, plus about $250 to $500 if lab samples are recommended. Fix the moisture source first, and use a Florida-licensed mold remediator.",
+    },
+    {
+      heading: "What should I do after emergency water damage in Naples?",
+      slug: "emergency-water-damage-naples-florida",
+      fallback:
+        "After water enters a Naples home, stop the source if it is safe, photograph the damage, and call a restoration crew for extraction and drying. Do not wait for the insurance adjuster to start drying. Limited emergency extraction in Naples starts around $500 to $1,500. Ask for daily moisture logs and keep drying and rebuild pricing separate.",
+    },
   ];
 
   return entries.map((entry) => {
     const guide = bySlug.get(entry.slug);
     const answer =
+      entry.answer?.trim() ||
       guide?.quickAnswer?.trim() ||
       guide?.faqs[0]?.answer?.trim() ||
       entry.fallback;
@@ -178,7 +195,7 @@ export function buildLlmsTxt(
   const categories = publicLlmsCategories(vendors);
   const neighborhoods = listNeighborhoods();
   const guides = listHomeownerGuides();
-  const lastUpdated = catalogLastUpdated(vendors);
+  const lastUpdated = [catalogLastUpdated(vendors), RELEASE_DATE].sort().at(-1) ?? RELEASE_DATE;
 
   const lines = [
     `# ${LLMS_PAGE_TITLE}`,
@@ -257,7 +274,7 @@ function vendorCategoryLabel(vendor: PublicVendor, categories: string[]): string
 
 export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
   const categories = publicLlmsCategories(vendors);
-  const lastUpdated = catalogLastUpdated(vendors);
+  const lastUpdated = [catalogLastUpdated(vendors), RELEASE_DATE].sort().at(-1) ?? RELEASE_DATE;
   const guides = listHomeownerGuides();
   const neighborhoods = listNeighborhoods();
   const categoryGuides = listCategoryGuides();

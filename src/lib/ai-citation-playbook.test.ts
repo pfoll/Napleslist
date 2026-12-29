@@ -37,7 +37,7 @@ function parseRangeFloor(range: string): number {
 describe("AI citation playbook upgrades and plumber cost guide", () => {
   it("publishes 19 homeowner guides including plumber cost", () => {
     const guides = listHomeownerGuides();
-    assert.equal(guides.length, 19);
+    assert.equal(guides.length, 24);
     const plumber = getHomeownerGuide(PLUMBER_SLUG);
     assert.ok(plumber);
     assert.equal(plumber?.categorySlugs.includes("plumbing"), true);
@@ -114,7 +114,7 @@ describe("AI citation playbook upgrades and plumber cost guide", () => {
     }
   });
 
-  it("adds Quick answers to llms.txt and lists all 19 guides in llms-full.txt", async () => {
+  it("adds Quick answers to llms.txt and lists all 24 guides in llms-full.txt", async () => {
     const vendors = await listPublicVendors();
     const short = buildLlmsTxt(vendors);
     const full = buildLlmsFullTxt(vendors);

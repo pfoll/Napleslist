@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryHomeownerGuide } from "@/components/site/CategoryHomeownerGuide";
+import { GuideRichText } from "@/components/site/GuideRichText";
 import { HomeWatchCategoryHub } from "@/components/site/HomeWatchCategoryHub";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
@@ -205,6 +206,24 @@ export default async function ServiceCategoryPage({
         ) : null}
         {category === HOME_WATCH_CATEGORY ? (
           <HomeWatchCategoryHub vendorCount={vendors.length} />
+        ) : null}
+        {upgrade?.compareSection ? (
+          <article className="card p-8">
+            <h2 className="font-serif text-3xl">{upgrade.compareSection.heading}</h2>
+            <p className="mt-4 text-[var(--muted)]">
+              <GuideRichText text={upgrade.compareSection.intro} />
+            </p>
+            <ol className="mt-5 list-decimal space-y-3 pl-5">
+              {upgrade.compareSection.steps.map((step) => (
+                <li key={step} className="rounded-2xl border border-[var(--border)] bg-[#f3ede2] px-4 py-3">
+                  <GuideRichText text={step} />
+                </li>
+              ))}
+            </ol>
+            <p className="mt-5 text-[var(--muted)]">
+              <GuideRichText text={upgrade.compareSection.closing} />
+            </p>
+          </article>
         ) : null}
         {guideForPage ? <CategoryHomeownerGuide guide={guideForPage} /> : null}
         {upgrade?.relatedGuides?.length ? (

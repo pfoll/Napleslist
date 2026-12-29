@@ -808,6 +808,12 @@ export function neighborhoodCollectionJsonLd(
   };
 }
 
+function visibleSchemaText(value: string): string {
+  return value
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1");
+}
+
 export function categoryFaqJsonLd(
   faqs: Array<{ question: string; answer: string }>,
 ) {
@@ -819,7 +825,7 @@ export function categoryFaqJsonLd(
       name: faq.question,
       acceptedAnswer: {
         "@type": "Answer",
-        text: faq.answer,
+        text: visibleSchemaText(faq.answer),
       },
     })),
   };
@@ -873,6 +879,7 @@ export function guideArticleJsonLd(guide: {
   description: string;
   datePublished: string;
   dateModified: string;
+  aboutPlace?: string;
 }) {
   const url = absoluteUrl(`/guides/${guide.slug}`);
   return {
@@ -888,6 +895,9 @@ export function guideArticleJsonLd(guide: {
     },
     mainEntityOfPage: url,
     url,
+    ...(guide.aboutPlace
+      ? { about: { "@type": "Place", name: guide.aboutPlace } }
+      : {}),
     author: {
       "@type": "Organization",
       name: "Naples List",
@@ -898,6 +908,25 @@ export function guideArticleJsonLd(guide: {
       name: "Naples List",
       url: HOME_PAGE_URL,
     },
+  };
+}
+
+export function guideHowToJsonLd(guide: {
+  slug: string;
+  title: string;
+  howToSteps: Array<{ name: string; text: string }>;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: guide.title,
+    url: absoluteUrl(`/guides/${guide.slug}`),
+    step: guide.howToSteps.map((step, index) => ({
+      "@type": "HowToStep",
+      position: index + 1,
+      name: step.name,
+      text: visibleSchemaText(step.text),
+    })),
   };
 }
 

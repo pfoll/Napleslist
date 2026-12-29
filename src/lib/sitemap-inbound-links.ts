@@ -1,5 +1,8 @@
 import { listNeighborhoods } from "@/data/neighborhoods";
-import { getCategoryPageUpgrade } from "@/data/category-page-upgrades";
+import {
+  CATEGORY_PAGE_UPGRADES,
+  getCategoryPageUpgrade,
+} from "@/data/category-page-upgrades";
 import { listCategoryGuides } from "@/data/category-guides";
 import { listHomeownerGuides } from "@/lib/guides";
 import { publishedNewsletterIssues } from "@/lib/newsletter";
@@ -195,6 +198,49 @@ export function buildSitemapInboundGraph(vendors: Vendor[]): Map<string, Set<str
       const count = counts.get(slug) ?? 0;
       if (categoryPageShouldNoindex(category, count)) continue;
       addEdge(graph, from, `/services/category/${slug}`);
+    }
+    for (const guideSlug of hub.relatedGuideSlugs) {
+      addEdge(graph, from, `/guides/${guideSlug}`);
+    }
+  }
+
+  addEdge(graph, "/", "/guides");
+  for (const guide of listHomeownerGuides()) {
+    const from = `/guides/${guide.slug}`;
+    addEdge(graph, "/guides", from);
+    for (const related of guide.relatedGuideSlugs ?? []) {
+      addEdge(graph, from, `/guides/${related}`);
+    }
+    for (const categorySlug of guide.categorySlugs) {
+      addEdge(graph, from, `/services/category/${categorySlug}`);
+    }
+    for (const neighborhoodSlug of guide.neighborhoodSlugs) {
+      addEdge(graph, from, `/neighborhoods/${neighborhoodSlug}`);
+    }
+    const blob = [
+      guide.intro,
+      guide.quickAnswer ?? "",
+      ...guide.faqs.map((faq) => faq.answer),
+      ...guide.sections.flatMap((section) => [
+        ...section.paragraphs,
+        ...(section.bullets ?? []),
+        ...(section.blocks ?? []).flatMap((block) =>
+          block.type === "p" ? [block.text] : block.items,
+        ),
+      ]),
+    ].join("\n");
+    for (const match of blob.matchAll(/\]\((\/[^)]+)\)/g)) {
+      addEdge(graph, from, match[1]!);
+    }
+  }
+
+  for (const upgrade of Object.values(CATEGORY_PAGE_UPGRADES)) {
+    const section = upgrade.compareSection;
+    if (!section) continue;
+    const from = `/services/category/${upgrade.slug}`;
+    const blob = [section.intro, section.closing, ...section.steps].join("\n");
+    for (const match of blob.matchAll(/\]\((\/[^)]+)\)/g)) {
+      addEdge(graph, from, match[1]!);
     }
   }
 

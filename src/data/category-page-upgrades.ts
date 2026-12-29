@@ -7,6 +7,12 @@ export type CategoryPageUpgrade = {
   faqs: Array<{ question: string; answer: string }>;
   relatedGuides: Array<{ label: string; href: string }>;
   neighborhoods: Array<{ label: string; href: string }>;
+  compareSection?: {
+    heading: string;
+    intro: string;
+    steps: string[];
+    closing: string;
+  };
 };
 
 export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
@@ -93,8 +99,12 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
     ],
     "relatedGuides": [
       {
-        "label": "Painting cost guide for Naples homes",
+        "label": "exterior painting cost in Naples",
         "href": "/guides/painting-cost"
+      },
+      {
+        "label": "Exterior painting in North Naples",
+        "href": "/guides/exterior-painting-north-naples"
       },
       {
         "label": "Roof repair and hurricane inspection cost guide",
@@ -183,6 +193,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "question": "Will my HOA have to approve shutters?",
         "answer": "Many Naples associations review shutter color, housings, and tracks through the ARC. Get that approval in writing before fabrication."
+      },
+      {
+        "question": "How do I choose a hurricane shutter installer in Naples?",
+        "answer": "Compare installers by asking for Florida Product Approval or Miami-Dade NOA numbers, confirming in writing that the installer pulls the Collier County permit, and requesting an opening-by-opening quote rather than a per-square-foot teaser. Get written HOA or ARC approval before fabrication, ask who handles post-sale track and motor service, and verify any displayed Florida license number on myfloridalicense.com."
       }
     ],
     "relatedGuides": [
@@ -197,8 +211,25 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Naples hurricane-season prep checklist",
         "href": "/guides/naples-hurricane-season-prep-checklist"
+      },
+      {
+        "label": "Hurricane shutters on Marco Island",
+        "href": "/guides/hurricane-shutters-marco-island"
       }
     ],
+    "compareSection": {
+      "heading": "How to compare hurricane shutter installers in Naples",
+      "intro": "Comparing hurricane shutter quotes in Collier County works better when every installer prices the same hardware, permitting, and service details. Use these six checks before signing a deposit:",
+      "steps": [
+        "**Compare by shutter type offered:** Confirm whether the company fabricates, installs, and services the specific system you want, whether that is removable storm panels ($10 to $20 per sq ft typical), hand-closed accordion shutters ($15 to $35 per sq ft), or manual and motorized roll-down shutters ($25 to $65 per sq ft). If you are weighing permanent shutters against impact glass, compare both on our [Impact Windows and Doors directory](/services/category/impact-windows-doors).",
+        "**Ask for Florida Product Approval numbers and the permit plan:** Collier County sits in Florida's Wind-Borne Debris Region under the Florida Building Code (distinct from the High-Velocity Hurricane Zone of Miami-Dade and Broward). Collier County's Windows, Doors, and Shutters (PRSD) permit checklist requires an index sheet listing Florida Product Approval or Miami-Dade NOA numbers for every opening. Confirm in writing that the installer pulls the permit and schedules the final inspection.",
+        "**Require an opening-by-opening quote:** Skip single per-square-foot teaser pricing. A solid quote lists each window, door, and lanai span by dimensions, shutter style, housing color, lock type, motor or manual override, and two-story access fees.",
+        "**Secure HOA or ARC approval before fabrication:** Many Naples HOAs and condo associations review shutter style, housing box color, and track placement through the Architectural Review Committee. Never authorize custom fabrication until you hold written HOA approval.",
+        "**Check salt-air hardware and motor service after the sale:** Coastal sand and salt pack into accordion and roll-down tracks and wear out tubular motors. Ask what fasteners and finishes are used, who services motors if one jams before a storm, and how to maintain tracks between seasons (clear grit, rinse, dry, and use dry silicone or dry PTFE spray rather than WD-40, oil, grease, or a pressure washer).",
+        "**Verify any license shown on myfloridalicense.com:** When a shutter company displays a Florida contractor license (such as a CGC or specialty license), look up the exact license number on myfloridalicense.com and request current proof of general liability and workers compensation insurance."
+      ],
+      "closing": "For full cost breakdowns and deployment planning for seasonal owners, read our [Naples Hurricane Shutter Cost Guide](/guides/hurricane-shutters-cost) or our [Marco Island Hurricane Shutters Guide](/guides/hurricane-shutters-marco-island)."
+    },
     "neighborhoods": [
       {
         "label": "Park Shore",
@@ -338,8 +369,12 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
     ],
     "relatedGuides": [
       {
-        "label": "Mold inspection and remediation cost guide",
+        "label": "mold remediation cost in Naples",
         "href": "/guides/mold-inspection-remediation-cost"
+      },
+      {
+        "label": "Mold remediation on Marco Island",
+        "href": "/guides/mold-remediation-marco-island"
       },
       {
         "label": "Water damage restoration cost guide",
@@ -387,8 +422,12 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
     ],
     "relatedGuides": [
       {
-        "label": "Water damage restoration cost guide",
+        "label": "water damage restoration cost in Naples",
         "href": "/guides/water-damage-restoration-cost"
+      },
+      {
+        "label": "Emergency water damage in Naples",
+        "href": "/guides/emergency-water-damage-naples-florida"
       },
       {
         "label": "Mold inspection and remediation cost guide",
@@ -440,7 +479,7 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
     ],
     "relatedGuides": [
       {
-        "label": "Impact windows and doors cost guide",
+        "label": "impact windows cost in Naples",
         "href": "/guides/impact-windows-doors-cost"
       },
       {
@@ -507,6 +546,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Mold inspection and remediation cost guide",
         "href": "/guides/mold-inspection-remediation-cost"
+      },
+      {
+        "label": "AC repair in Golden Gate Estates",
+        "href": "/guides/ac-repair-golden-gate-estates"
       }
     ],
     "neighborhoods": [

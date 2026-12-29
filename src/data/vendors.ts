@@ -144,7 +144,7 @@ const rawSeedVendors: Vendor[] = [
     "email": null,
     "address": "8359 Beacon Blvd Suite 104, Fort Myers, FL 33907",
     "serviceArea": "Fort Myers / SWFL",
-    "hours": "Daily 6 AM–7 PM",
+    "hours": "Daily 6 AM to 7 PM",
     "founded": "Since 2022",
     "license": null,
     "blurb": "A residential and commercial painting company working out of Fort Myers, also offering drywall and handyman repairs.",
