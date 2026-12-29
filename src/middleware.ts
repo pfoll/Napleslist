@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const ADMIN_COOKIE = "nl_studio";
+import {
+  ADMIN_COOKIE,
+  adminKeysMatch,
+  configuredAdminAccessKey,
+  missingAdminKeyAllowsAccess,
+} from "@/lib/admin-key";
 
 /**
  * Gate /admin* before any Studio page RSC runs.
@@ -8,18 +12,26 @@ const ADMIN_COOKIE = "nl_studio";
  * CRM, demand radar, and relationship data are never serialized into HTML.
  */
 export function middleware(request: NextRequest) {
-  const key = process.env.ADMIN_ACCESS_KEY;
+  const key = configuredAdminAccessKey();
+  const { pathname } = request.nextUrl;
+  const onLock = pathname === "/admin/lock" || pathname.startsWith("/admin/lock/");
+
   if (!key) {
-    return NextResponse.next();
+    if (missingAdminKeyAllowsAccess() || onLock) {
+      return NextResponse.next();
+    }
+    const lockUrl = request.nextUrl.clone();
+    lockUrl.pathname = "/admin/lock";
+    lockUrl.search = "";
+    return NextResponse.rewrite(lockUrl);
   }
 
-  const { pathname } = request.nextUrl;
-  if (pathname === "/admin/lock" || pathname.startsWith("/admin/lock/")) {
+  if (onLock) {
     return NextResponse.next();
   }
 
   const cookie = request.cookies.get(ADMIN_COOKIE)?.value;
-  if (cookie === key) {
+  if (adminKeysMatch(cookie, key)) {
     return NextResponse.next();
   }
 
@@ -31,4 +43,5 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: ["/admin", "/admin/:path*"],
+  runtime: "nodejs",
 };

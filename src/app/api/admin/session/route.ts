@@ -1,13 +1,37 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE, adminKeyConfigured } from "@/lib/admin-auth";
+import {
+  ADMIN_COOKIE,
+  adminCookieSecure,
+  adminKeyConfigured,
+  adminKeysMatch,
+  configuredAdminAccessKey,
+  missingAdminKeyAllowsAccess,
+} from "@/lib/admin-key";
+import { consumeAdminLoginAttempt } from "@/lib/login-throttle";
+import { recordOpsCommand } from "@/lib/ops-usage";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { key?: string } | null;
-  const key = process.env.ADMIN_ACCESS_KEY;
-  if (!adminKeyConfigured()) {
-    return NextResponse.json({ ok: true, preview: true });
+  const throttle = await consumeAdminLoginAttempt(request);
+  recordOpsCommand("admin-login");
+  if (throttle.limited) {
+    return NextResponse.json(
+      { error: "Too many unlock attempts" },
+      { status: 429 },
+    );
   }
-  if (!body?.key || body.key !== key) {
+
+  const body = (await request.json().catch(() => null)) as { key?: string } | null;
+  const key = configuredAdminAccessKey();
+  if (!adminKeyConfigured() || !key) {
+    if (missingAdminKeyAllowsAccess()) {
+      return NextResponse.json({ ok: true, preview: true });
+    }
+    return NextResponse.json(
+      { error: "Admin access is not configured" },
+      { status: 503 },
+    );
+  }
+  if (!body?.key || !adminKeysMatch(body.key, key)) {
     return NextResponse.json({ error: "Invalid key" }, { status: 401 });
   }
   const response = NextResponse.json({ ok: true });
@@ -15,6 +39,7 @@ export async function POST(request: Request) {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure: adminCookieSecure(),
   });
   return response;
 }
