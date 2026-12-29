@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { GET } from "../app/api/vendors/route";
+import { resetBlobAccessForTests } from "./blob-access";
+import { setOpsStoreForTests } from "./ops-backend";
+import { createMemoryOpsStore } from "./ops-backend-memory";
 import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from "./public-contact";
-import { listPublicVendors } from "./store";
+import { listPublicVendors, resetNaplesListStoreMemoryForTests } from "./store";
 
 const PUBLIC_DINING_NEEDLES = [
   "eat & drink",
@@ -220,6 +223,19 @@ afterEach(() => {
 });
 
 describe("public vendors API", () => {
+  beforeEach(() => {
+    // Explicit memory backend — never inherit Production KV/Blob selection.
+    // resetBlobAccessForTests clears the OpsStore seam, so install memory after.
+    resetBlobAccessForTests();
+    setOpsStoreForTests(createMemoryOpsStore());
+    resetNaplesListStoreMemoryForTests();
+  });
+
+  afterEach(() => {
+    resetNaplesListStoreMemoryForTests();
+    resetBlobAccessForTests();
+  });
+
   it("returns 401 for unauthenticated GET /api/vendors (no public client callers)", async () => {
     process.env.ADMIN_ACCESS_KEY = "studio-test-key-public-vendors";
     const response = await GET(new Request("http://localhost/api/vendors"));

@@ -387,7 +387,7 @@ function memoryStore(): StoreShape {
   return globalStore.__naplesListStore;
 }
 
-async function hydrateFromBlob(): Promise<StoreShape> {
+async function hydrateFromOpsStore(): Promise<StoreShape> {
   const remote = await readBlobState();
   if (remote) {
     globalStore.__naplesListStore = remote;
@@ -425,7 +425,7 @@ async function ready(): Promise<StoreShape> {
     ? memoryStore()
     : await (() => {
         if (!globalStore.__naplesListHydrate) {
-          globalStore.__naplesListHydrate = hydrateFromBlob()
+          globalStore.__naplesListHydrate = hydrateFromOpsStore()
             .catch((error) => {
               globalStore.__naplesListStore = undefined;
               throw error;
