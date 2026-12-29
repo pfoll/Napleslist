@@ -173,7 +173,7 @@ describe("Resend newsletter sync and welcome email", () => {
     assert.equal(email.html.includes("https://napleslist.com/guides/home-watch-cost"), true);
     assert.equal(email.html.includes("https://napleslist.com/guides"), true);
     assert.equal(email.html.includes("01. The Neighbor's Note"), true);
-    assert.equal(email.html.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.html.includes("02. Listed 239 Pro Spotlight"), true);
     assert.equal(email.html.includes("Hit reply"), true);
     assert.equal(email.html.includes("Patrick"), true);
     assert.equal(email.html.includes("{{unsubscribe_url}}"), false);
@@ -189,7 +189,7 @@ describe("Resend newsletter sync and welcome email", () => {
     assert.equal(email.text.includes("https://napleslist.com/guides/home-watch-cost"), true);
     assert.equal(email.text.includes("https://napleslist.com/guides"), true);
     assert.equal(email.text.includes("01. The Neighbor's Note"), true);
-    assert.equal(email.text.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.text.includes("02. Listed 239 Pro Spotlight"), true);
     assert.equal(email.text.includes("03. Collier County Cost and Storm Playbook"), true);
     assert.equal(email.text.includes("Hit reply"), true);
     assert.equal(email.text.includes("Patrick"), true);

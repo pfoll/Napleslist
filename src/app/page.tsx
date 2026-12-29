@@ -87,7 +87,7 @@ export default async function HomePage() {
             Trusted home services for <em>Naples.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg text-[#f7f1e6]/90">
-            Vetted local pros and the Wednesday homeowner letter, written for the people who keep a house here.
+            Listed local pros and the Wednesday homeowner letter, written for the people who keep a house here.
           </p>
           <form action="/services" className="mt-8 flex max-w-2xl flex-col gap-3 rounded-[1.6rem] border border-white/25 bg-white/16 p-2 shadow-[0_20px_60px_rgba(11,63,74,0.28)] backdrop-blur-xl sm:flex-row">
             <label className="sr-only" htmlFor="home-search">

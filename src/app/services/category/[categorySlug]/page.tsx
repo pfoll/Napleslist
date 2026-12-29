@@ -19,16 +19,12 @@ import {
   categoryItemListJsonLd,
   categoryPageDescription,
   categoryPageIntro,
+  categoryPageShouldNoindex,
   categoryPageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { getCachedPublicVendors } from "@/lib/public-vendors";
-import {
-  HOME_WATCH_CATEGORY,
-  PEST_CONTROL_CATEGORY,
-  ROOFING_CATEGORY,
-  type Vendor,
-} from "@/lib/types";
+import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -65,15 +61,13 @@ export async function generateMetadata({
   }
   const title = categoryPageTitle(resolved.category);
   const description = categoryPageDescription(resolved.category);
-  const emptyLicensedTrade =
-    resolved.vendors.length === 0 &&
-    (resolved.category === PEST_CONTROL_CATEGORY ||
-      resolved.category === ROOFING_CATEGORY);
   return pageSocialMetadata({
     title,
     description,
     path: `/services/category/${categoryToSlug(resolved.category)}`,
-    robots: emptyLicensedTrade ? { index: false, follow: true } : undefined,
+    robots: categoryPageShouldNoindex(resolved.category, resolved.vendors.length)
+      ? { index: false, follow: true }
+      : undefined,
   });
 }
 

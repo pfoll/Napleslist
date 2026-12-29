@@ -27,6 +27,20 @@ export const SITE_URL = "https://napleslist.com";
 export const CONTENT_BASELINE_DATE = "2026-12-28";
 export const HOME_PAGE_TITLE =
   "Naples List | Vetted Naples Home Services & Newsletter";
+/**
+ * Empty licensed-trade category hubs stay noindex until they have public
+ * listings. Sitemap entries must use the same rule so crawlers never see a
+ * sitemap URL that the page itself marks noindex.
+ */
+export function categoryPageShouldNoindex(
+  category: string,
+  memberCount: number,
+): boolean {
+  return (
+    memberCount === 0 &&
+    (category === PEST_CONTROL_CATEGORY || category === ROOFING_CATEGORY)
+  );
+}
 export const HOME_PAGE_DESCRIPTION =
   "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
 export const FOR_VENDORS_DESCRIPTION =
@@ -311,10 +325,7 @@ export function buildSitemapEntries(
       })),
       category,
     );
-    const emptyNoindex =
-      members.length === 0 &&
-      (category === PEST_CONTROL_CATEGORY || category === ROOFING_CATEGORY);
-    if (emptyNoindex) return [];
+    if (categoryPageShouldNoindex(category, members.length)) return [];
     const categoryGuide = listCategoryGuides().find((guide) => guide.slug === slug);
     const matchingGuideDates = [
       categoryGuide?.guideSlug,

@@ -8,6 +8,7 @@ import {
   HOME_PAGE_TITLE,
   buildSitemapEntries,
   categoryItemListJsonLd,
+  categoryPageShouldNoindex,
   localBusinessJsonLd,
   newsletterArchiveJsonLd,
   organizationJsonLd,
@@ -80,6 +81,28 @@ describe("sitemap and robots", () => {
     for (const url of urls) {
       assert.equal(/eat-and-drink|eat-drink|dining|restaurant/i.test(url), false);
     }
+  });
+
+  it("keeps empty noindex category pages out of the sitemap", () => {
+    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
+    assert.equal(categoryPageShouldNoindex("Roofing", 0), true);
+    assert.equal(categoryPageShouldNoindex("Pest Control", 0), true);
+    assert.equal(
+      categoryPageShouldNoindex(
+        "Pest Control",
+        seedVendors.filter((vendor) => vendor.category === "Pest Control").length,
+      ),
+      false,
+    );
+    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
+    assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
+
+    // Sitemap URLs and category robots must stay consistent: every empty
+    // licensed-trade hub that renders noindex is absent from the sitemap, and
+    // every category that stays in the sitemap would not render noindex.
+    const roofingInSitemap = urls.some((url) => url.endsWith("/services/category/roofing"));
+    assert.equal(roofingInSitemap, false);
+    assert.equal(robotsConfig().sitemap, "https://napleslist.com/sitemap.xml");
   });
 
   it("allows public crawling and points at the production sitemap", async () => {
