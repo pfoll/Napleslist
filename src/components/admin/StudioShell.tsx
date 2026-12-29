@@ -213,7 +213,10 @@ export function StudioShell({
             className="grid h-11 w-11 place-items-center rounded-[10px] text-[var(--nl-ink-2)] hover:bg-[var(--nl-surface-subtle)]"
             aria-label="Search (Cmd+K)"
             data-testid="command-palette-trigger"
-            onClick={() => setPaletteOpen(true)}
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent("studio:close-drawers"));
+              setPaletteOpen(true);
+            }}
           >
             ⌕
           </button>

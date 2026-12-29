@@ -10,7 +10,9 @@ import {
   groupPriorityQueue,
 } from "@/lib/queue-groups";
 import { isReadyForReviewItem } from "@/lib/queue-review";
+import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
+import { vendorStageLabel } from "@/lib/vendor-stage-filter";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
   AutonomyReadiness,
@@ -19,6 +21,7 @@ import type {
   PriorityBreakdown,
   ScoringWeights,
   TriageDecision,
+  Vendor,
 } from "@/lib/types";
 
 type Telemetry = {
@@ -59,6 +62,7 @@ export function TriageQueue({
   initialWeights,
   autonomyByType,
   market,
+  vendors = [],
   queueView,
   onQueueViewChange,
   openDraftId = null,
@@ -70,6 +74,7 @@ export function TriageQueue({
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
   market: MarketSignalContext;
+  vendors?: Vendor[];
   queueView?: QueueView;
   onQueueViewChange?: (view: QueueView) => void;
   openDraftId?: string | null;
@@ -176,6 +181,14 @@ export function TriageQueue({
   }, [drawerOpen]);
 
   useEffect(() => {
+    function onCloseDrawers() {
+      closeDrawer();
+    }
+    window.addEventListener("studio:close-drawers", onCloseDrawers);
+    return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(""), 3200);
     return () => window.clearTimeout(timer);
@@ -220,6 +233,7 @@ export function TriageQueue({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "Escape" && drawerOpen) {
         closeDrawer();
         return;
@@ -277,8 +291,8 @@ export function TriageQueue({
   }, [query, visiblePriority, rankedReview]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <p className="studio-mono text-center text-sm text-[var(--studio-muted)]">
+    <div className="w-full space-y-6" data-testid="focus-queue-section">
+      <p className="studio-mono text-sm text-[var(--studio-muted)]">
         ${telemetry.mrr.toLocaleString("en-US")} / ${telemetry.goalBiweekly.toLocaleString("en-US")} biweekly
         <span className="mx-2 text-[var(--studio-line)]">·</span>
         {open.length} open action{open.length === 1 ? "" : "s"}
@@ -294,9 +308,9 @@ export function TriageQueue({
         id="priority-queue"
         data-testid="priority-queue"
         tabIndex={-1}
-        className="space-y-5 outline-none"
+        className="w-full space-y-5 outline-none"
       >
-      <div className="flex justify-center">
+      <div className="flex">
         <div className="inline-flex rounded-full border border-[var(--studio-line)] bg-white p-1">
           <button
             type="button"
@@ -412,36 +426,45 @@ export function TriageQueue({
             ))
           : (
               <div className="divide-y divide-[#EFECE4]">
-                <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
+                <div className="grid grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
                   <span className="studio-kicker">Vendor</span>
                   <span className="studio-kicker hidden sm:block">Trade</span>
                   <span className="studio-kicker">Stage</span>
                   <span className="studio-kicker text-right">Draft</span>
                 </div>
-                {rankedReview.map((exception) => (
+                {rankedReview.map((exception) => {
+                  const trade = resolveReadyForReviewTrade(exception, vendors);
+                  const vendor = vendors.find((item) => item.id === exception.entityId);
+                  const stageLabel = vendor
+                    ? vendorStageLabel(vendor.pipelineStage)
+                    : exception.type === "founding-pitch"
+                      ? vendorStageLabel("founding-pitch")
+                      : "In review";
+                  return (
                   <button
                     key={exception.id}
                     type="button"
                     data-testid="ready-for-review-item"
+                    data-trade={trade}
                     onClick={() => openItem(exception.id)}
-                    className="grid w-full grid-cols-[minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
+                    className="grid w-full grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-[var(--nl-ink)]">
                         {exception.entityLabel}
                       </span>
                       <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
-                        {oneLine(exception.deliverable?.subject || exception.title)}
+                        {trade}
                       </span>
                     </span>
                     <span className="hidden min-w-0 sm:block">
                       <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
-                        {exception.type}
+                        {trade}
                       </span>
                     </span>
                     <span className="min-w-0">
                       <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
-                        Founding pitch
+                        {stageLabel}
                       </span>
                     </span>
                     <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
@@ -456,7 +479,8 @@ export function TriageQueue({
                               : "Drafting"}
                     </span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
         {view === "priority" && ranked.length === 0 ? (

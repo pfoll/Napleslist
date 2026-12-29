@@ -83,8 +83,15 @@ export function LaunchReadinessDrawer({
     function onOpenEvent() {
       setOpen(true);
     }
+    function onCloseDrawers() {
+      setOpen(false);
+    }
     window.addEventListener("studio:open-launch-readiness", onOpenEvent);
-    return () => window.removeEventListener("studio:open-launch-readiness", onOpenEvent);
+    window.addEventListener("studio:close-drawers", onCloseDrawers);
+    return () => {
+      window.removeEventListener("studio:open-launch-readiness", onOpenEvent);
+      window.removeEventListener("studio:close-drawers", onCloseDrawers);
+    };
   }, [setOpen]);
 
   useEffect(() => {

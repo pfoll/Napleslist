@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Vendor } from "./types";
 import {
+  PIPELINE_STAGES,
   filterVendorsByStage,
   mrrRunRateVendorHref,
   parseVendorStageParam,
   vendorStageHref,
+  vendorStageLabel,
 } from "./vendor-stage-filter";
 
 function vendor(id: string, pipelineStage: Vendor["pipelineStage"]): Vendor {
@@ -66,5 +68,19 @@ describe("vendor stage URL filter", () => {
     assert.equal(mrrRunRateVendorHref(0).includes("founding-pitch"), false);
     assert.equal(vendorStageHref(null), "/admin/vendors");
     assert.equal(vendorStageHref("renewal-due"), "/admin/vendors?stage=renewal-due");
+  });
+
+  it("formats human-readable stage labels for all 6 stages", () => {
+    assert.equal(vendorStageLabel("spotted"), "Spotted");
+    assert.equal(vendorStageLabel("researched"), "Researched");
+    assert.equal(vendorStageLabel("outreach-sent"), "Outreach Sent");
+    assert.equal(vendorStageLabel("founding-pitch"), "Founding Pitch");
+    assert.equal(vendorStageLabel("active-preferred"), "Active Paid");
+    assert.equal(vendorStageLabel("renewal-due"), "Renewal Due");
+    for (const stage of PIPELINE_STAGES) {
+      const label = vendorStageLabel(stage);
+      assert.equal(/OUTREACH-SENT|FOUNDING-PITCH|ACTIVE-PREFERRED/i.test(label), false);
+      assert.equal(label.includes("-"), false);
+    }
   });
 });

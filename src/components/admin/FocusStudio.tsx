@@ -17,6 +17,11 @@ import { daysUntilFoundingClass } from "@/lib/studio-dates";
 import { buildLearningLoopInsights } from "@/lib/studio-learning-loop";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 import { buildStudioToolSuite } from "@/lib/studio-tool-suite";
+import {
+  buildConversionFunnel,
+  buildPipelineDistribution,
+  type FunnelAnalyticsInput,
+} from "@/lib/studio-visual-summaries";
 import { activePaidProsHref, vendorStageHref } from "@/lib/vendor-stage-filter";
 import type { Vendor } from "@/lib/types";
 import type {
@@ -53,6 +58,7 @@ export function FocusStudio({
   todayIso = "2026-12-28",
   greeting = "Good afternoon",
   decisions = [],
+  funnelAnalytics = null,
 }: {
   metric: MrrRunRateMetric;
   exceptions: ExceptionItem[];
@@ -72,6 +78,8 @@ export function FocusStudio({
   todayIso?: string;
   greeting?: string;
   decisions?: DecisionRecord[];
+  /** Live analytics counts when synced into Studio. Null/undefined = awaiting traffic. */
+  funnelAnalytics?: Omit<FunnelAnalyticsInput, "paidCustomers"> | null;
 }) {
   const [view, setView] = useState<QueueView>("review");
   const [selectedTile, setSelectedTile] = useState<FocusTile>("review");
@@ -120,6 +128,20 @@ export function FocusStudio({
       }),
     [exceptions, vendors, parkedCount, demandCategories, metric.paidVendors, reviewCount, decisions],
   );
+
+  const funnel = useMemo(
+    () =>
+      buildConversionFunnel({
+        publicVisitors: funnelAnalytics?.publicVisitors ?? null,
+        forVendorsViews: funnelAnalytics?.forVendorsViews ?? null,
+        checkoutClicks: funnelAnalytics?.checkoutClicks ?? null,
+        paidCustomers: metric.paidVendors,
+      }),
+    [funnelAnalytics, metric.paidVendors],
+  );
+
+  const pipeline = useMemo(() => buildPipelineDistribution(vendors), [vendors]);
+  const funnelMax = Math.max(1, ...funnel.steps.map((step) => step.count));
 
   function openQueue(next: QueueView, tile: FocusTile) {
     setSelectedTile(tile);
@@ -339,6 +361,109 @@ export function FocusStudio({
         </div>
       </section>
 
+      <section
+        className="grid gap-3 md:grid-cols-2"
+        data-testid="executive-visual-summaries"
+        aria-label="Conversion funnel and pipeline distribution"
+      >
+        <article
+          className="studio-panel p-4"
+          data-testid="conversion-funnel-card"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="studio-kicker">Conversion Funnel</h2>
+            <ProvenancePill tag={STUDIO_PROVENANCE.conversionFunnel} />
+          </div>
+          <div className="mt-4 space-y-3">
+            {funnel.steps.map((step) => {
+              const widthPct = step.count > 0 ? Math.max(8, (step.count / funnelMax) * 100) : 0;
+              return (
+                <div key={step.id} data-testid={`funnel-step-${step.id}`}>
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <span className="text-[12.5px] font-medium text-[var(--nl-ink)]">
+                      {step.label}
+                    </span>
+                    <span className="studio-mono text-[12px] text-[var(--nl-ink-2)]">
+                      {step.awaitingLiveTraffic && step.count === 0
+                        ? step.emptyLabel
+                        : step.count.toLocaleString("en-US")}
+                      <span className="ml-1.5 text-[10px] uppercase tracking-[0.06em] text-[var(--nl-ink-3)]">
+                        {step.provenance}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--nl-surface-subtle)]">
+                    <div
+                      className={`h-2 rounded-full ${
+                        step.count > 0 ? "bg-[var(--nl-teal)]" : "bg-[rgba(14,86,100,0.12)]"
+                      }`}
+                      style={{ width: step.count > 0 ? `${widthPct}%` : "4%" }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {!funnel.hasLiveTraffic ? (
+            <p className="mt-3 text-[12px] text-[var(--nl-ink-3)]" data-testid="funnel-empty-state">
+              Awaiting live traffic. Funnel steps stay at 0 until public analytics sync into Studio.
+            </p>
+          ) : null}
+        </article>
+
+        <article
+          className="studio-panel p-4"
+          data-testid="pipeline-distribution-card"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="studio-kicker">Pipeline Distribution</h2>
+            <ProvenancePill tag={STUDIO_PROVENANCE.pipelineDistribution} />
+          </div>
+          <div
+            className="mt-4 flex h-3 overflow-hidden rounded-full bg-[var(--nl-surface-subtle)]"
+            data-testid="pipeline-distribution-bar"
+            role="img"
+            aria-label={`Pipeline across ${pipeline.total} vendors`}
+          >
+            {pipeline.segments.map((segment, index) => {
+              if (segment.count <= 0) return null;
+              const palette = [
+                "bg-[rgba(14,86,100,0.25)]",
+                "bg-[rgba(14,86,100,0.4)]",
+                "bg-[rgba(14,86,100,0.55)]",
+                "bg-[var(--nl-teal)]",
+                "bg-[var(--nl-coral)]",
+                "bg-[var(--nl-gold)]",
+              ];
+              return (
+                <Link
+                  key={segment.stage}
+                  href={segment.href}
+                  title={`${segment.label}: ${segment.count}`}
+                  className={`h-full min-w-[4px] ${palette[index % palette.length]}`}
+                  style={{ flexGrow: segment.count, flexBasis: 0 }}
+                  data-testid={`pipeline-bar-${segment.stage}`}
+                />
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5" data-testid="pipeline-distribution-legend">
+            {pipeline.segments.map((segment) => (
+              <Link
+                key={segment.stage}
+                href={segment.href}
+                className="inline-flex items-center gap-1.5 text-[12px] text-[var(--nl-ink-2)] no-underline hover:text-[var(--nl-teal)]"
+                data-testid={`pipeline-legend-${segment.stage}`}
+              >
+                <span className="font-medium text-[var(--nl-ink)]">{segment.label}</span>
+                <span className="studio-mono tabular-nums">{segment.count}</span>
+              </Link>
+            ))}
+          </div>
+        </article>
+      </section>
+
       <div className="grid gap-3 sm:grid-cols-3">
         <button
           type="button"
@@ -399,6 +524,7 @@ export function FocusStudio({
         initialWeights={initialWeights}
         autonomyByType={autonomyByType}
         market={market}
+        vendors={vendors}
         telemetry={telemetry}
         queueView={view}
         onQueueViewChange={(next) => {

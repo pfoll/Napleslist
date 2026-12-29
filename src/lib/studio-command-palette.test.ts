@@ -50,12 +50,37 @@ describe("studio command palette indexing", () => {
 
     const stripeHits = searchCommandPalette(items, "stripe");
     assert.equal(stripeHits.some((item) => item.id.includes("stripe")), true);
+    assert.equal(stripeHits.some((item) => item.label === "Stripe"), true);
+    assert.equal(stripeHits.some((item) => item.label === "stripe"), false);
 
     const draftHits = searchCommandPalette(items, "grace");
     assert.equal(draftHits.length >= 1, true);
 
     const radarHits = searchCommandPalette(items, "hvac");
     assert.equal(radarHits.some((item) => item.group === "Categories"), true);
+  });
+
+  it("uses proper tool display names even without a live tool snapshot", () => {
+    const items = buildCommandPaletteItems();
+    const tools = items.filter((item) => item.group === "Tools");
+    assert.equal(tools.length >= 7, true);
+    for (const expected of [
+      "Stripe",
+      "Resend",
+      "PostHog",
+      "GSC",
+      "Quo",
+      "Treg",
+      "Realtor Concierge",
+    ]) {
+      assert.equal(
+        tools.some((item) => item.label === expected),
+        true,
+        `missing display name ${expected}`,
+      );
+    }
+    assert.equal(tools.some((item) => item.label === "stripe"), false);
+    assert.equal(tools.some((item) => item.label === "posthog"), false);
   });
 
   it("moves ArrowDown / ArrowUp with wrap and selects Enter target", () => {

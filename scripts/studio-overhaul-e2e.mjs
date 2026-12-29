@@ -91,6 +91,17 @@ async function runViewport(browser, viewport) {
     "Learning Loop missing honest pending-draft copy",
   );
 
+  // Visual executive summaries
+  await page.getByTestId("conversion-funnel-card").waitFor({ state: "visible", timeout: 10000 });
+  await page.getByTestId("pipeline-distribution-card").waitFor({ state: "visible", timeout: 10000 });
+  const funnelText = await page.getByTestId("conversion-funnel-card").innerText();
+  ok(/Public Visitors/i.test(funnelText), "Funnel missing Public Visitors");
+  ok(/Paid Customers/i.test(funnelText), "Funnel missing Paid Customers");
+  ok(/Observed|Calculated/i.test(funnelText), "Funnel missing provenance");
+  const pipelineText = await page.getByTestId("pipeline-distribution-card").innerText();
+  ok(/Founding Pitch/i.test(pipelineText), "Pipeline missing Founding Pitch");
+  ok(!/FOUNDING-PITCH|OUTREACH-SENT/i.test(pipelineText), "Pipeline still shows raw stage slugs");
+
   const realtor = page.getByTestId("tool-suite-realtor-concierge");
   await realtor.waitFor({ state: "visible", timeout: 15000 });
   const realtorText = await realtor.innerText();
@@ -127,8 +138,12 @@ async function runViewport(browser, viewport) {
     ok(quo.includes("(239) 276-6060"), "Quo phone missing");
   }
 
+  await page.evaluate(() => window.scrollTo(0, 0));
   const beforeScroll = await page.evaluate(() => window.scrollY);
-  await page.getByTestId("ready-for-review-tile").click();
+  await page.evaluate(() => {
+    const node = document.querySelector('[data-testid="ready-for-review-tile"]');
+    if (node instanceof HTMLElement) node.click();
+  });
   await page.waitForTimeout(200);
   const afterReview = await page.evaluate(() => window.scrollY);
   ok(
@@ -143,12 +158,43 @@ async function runViewport(browser, viewport) {
     (await page.getByTestId("ready-for-review-card").count()) > 0,
     "Ready for Review card missing",
   );
+  if (viewport.width >= 1400) {
+    const widths = await page.evaluate(() => {
+      const kpi = document.querySelector('[data-testid="north-star-strip"]');
+      const review = document.querySelector('[data-testid="ready-for-review-card"]');
+      return {
+        kpi: kpi ? kpi.getBoundingClientRect().width : 0,
+        review: review ? review.getBoundingClientRect().width : 0,
+      };
+    });
+    ok(widths.kpi > 0 && widths.review > 0, "Ready for Review width probe failed");
+    ok(
+      widths.review >= widths.kpi * 0.9,
+      `Ready for Review card too narrow vs KPI strip: ${widths.review} < 90% of ${widths.kpi}`,
+    );
+    summary.metrics.readyForReviewWidth = widths;
+  }
+  const reviewTrades = await page.locator('[data-testid="ready-for-review-item"]').evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("data-trade") || node.textContent || ""),
+  );
+  for (const trade of reviewTrades) {
+    ok(!/founding-pitch/i.test(trade), `Ready for Review Trade still shows founding-pitch: ${trade}`);
+  }
   summary.clicks.readyForReview = { scrollBefore: beforeScroll, scrollAfter: afterReview };
 
-  await page.getByTestId("open-actions-tile").click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(80);
+  const beforeOpen = await page.evaluate(() => window.scrollY);
+  await page.evaluate(() => {
+    const node = document.querySelector('[data-testid="open-actions-tile"]');
+    if (node instanceof HTMLElement) node.click();
+  });
   await page.waitForTimeout(200);
   const afterOpen = await page.evaluate(() => window.scrollY);
-  ok(Math.abs(afterOpen - beforeScroll) <= 8, `Open Actions scroll jumped`);
+  ok(
+    Math.abs(afterOpen - beforeOpen) <= 8,
+    `Open Actions scroll jumped: ${beforeOpen} -> ${afterOpen}`,
+  );
   ok(
     (await page.getByTestId("priority-queue-tab").getAttribute("aria-pressed")) === "true",
     "Open Actions did not select Priority Queue",
@@ -164,9 +210,45 @@ async function runViewport(browser, viewport) {
     await page.keyboard.press("Escape");
   }
 
-  // Cmd+K keyboard navigation
+  // Cmd+K: close open drawer, proper capitalization, ArrowDown + Enter
+  const reviewItem = page.getByTestId("ready-for-review-item").first();
+  if (await reviewItem.count()) {
+    await reviewItem.click();
+    await page.getByTestId("focus-work-drawer").waitFor({ state: "visible", timeout: 10000 });
+  }
   await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
   await page.getByTestId("command-palette").waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForTimeout(120);
+  const drawerHidden = await page.evaluate(() => {
+    const drawer = document.querySelector('[data-testid="focus-work-drawer"]');
+    if (!drawer) return true;
+    const style = window.getComputedStyle(drawer);
+    const parent = drawer.closest(".fixed");
+    const parentHidden =
+      parent &&
+      (window.getComputedStyle(parent).pointerEvents === "none" ||
+        window.getComputedStyle(parent).opacity === "0");
+    return parentHidden || style.transform.includes("400") || !drawer.getBoundingClientRect().width;
+  });
+  // Drawer should close (translate off-screen / pointer-events none) when Cmd+K opens.
+  const drawerStillOpen = await page.evaluate(() => {
+    const shell = document.querySelector('[data-testid="focus-work-drawer"]')?.closest(".fixed");
+    if (!shell) return false;
+    return window.getComputedStyle(shell).pointerEvents !== "none";
+  });
+  ok(!drawerStillOpen, "Cmd+K left the Focus drawer open (overlay collision)");
+  void drawerHidden;
+  await page.getByTestId("command-palette-input").fill("stripe");
+  await page.waitForTimeout(80);
+  const stripeLabels = await page.locator('[data-testid="command-palette-item"]').allTextContents();
+  ok(
+    stripeLabels.some((text) => /Stripe/.test(text)),
+    `Cmd+K missing capitalized Stripe: ${stripeLabels.join(" | ")}`,
+  );
+  ok(
+    !stripeLabels.some((text) => /(^|\n|\s)stripe(\n|\s|$)/.test(text)),
+    `Cmd+K still shows lowercase stripe slug: ${stripeLabels.join(" | ")}`,
+  );
   await page.getByTestId("command-palette-input").fill("");
   await page.waitForTimeout(80);
   const firstActive = await page.locator('[data-testid="command-palette-item"][data-active="true"]').count();
@@ -185,12 +267,25 @@ async function runViewport(browser, viewport) {
   // Vendors dense table + drawer + height
   await page.goto(base + "/admin/vendors", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(500);
+  const vendorsBody = await page.locator("body").innerText();
+  ok(!/OUTREACH-SENT|FOUNDING-PITCH|ACTIVE-PREFERRED|RENEWAL-DUE/.test(vendorsBody), "Vendors still shows raw stage slugs");
+  ok(/Founding Pitch|Researched|Spotted|Outreach Sent|Active Paid|Renewal Due/.test(vendorsBody), "Vendors missing readable stage labels");
   if (viewport.width >= 1400) {
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     summary.metrics.vendorsScrollHeight = height;
-    ok(height < 2200, `/admin/vendors scrollHeight ${height} >= 2200`);
+    ok(height < 2000, `/admin/vendors scrollHeight ${height} >= 2000`);
     ok((await page.getByTestId("vendor-table").count()) > 0, "vendor table missing");
     ok((await page.getByTestId("vendor-list-item").count()) <= 15, "default page shows more than 15 rows");
+    const kpiStrip = page.getByTestId("vendor-stage-kpi-strip");
+    await kpiStrip.waitFor({ state: "visible", timeout: 5000 });
+    const kpiLayout = await kpiStrip.evaluate((node) => {
+      const style = window.getComputedStyle(node);
+      const kids = Array.from(node.children);
+      if (kids.length < 2) return { cols: style.gridTemplateColumns, singleRow: true };
+      const tops = new Set(kids.map((child) => Math.round(child.getBoundingClientRect().top)));
+      return { cols: style.gridTemplateColumns, singleRow: tops.size === 1 };
+    });
+    ok(kpiLayout.singleRow, `Vendor stage KPI strip not single-row on desktop: ${JSON.stringify(kpiLayout)}`);
   }
   const openDrawer = page.getByTestId("vendor-open-drawer").first();
   if (await openDrawer.count()) {

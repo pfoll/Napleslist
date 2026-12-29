@@ -113,7 +113,7 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
     insights.push({
       id: "closest-paid-seat",
       title: "Closest path to Customer #1",
-      detail: `${foundingPitch} founding-pitch vendor${foundingPitch === 1 ? "" : "s"} sit ready for outreach. ${researched} still in researched.`,
+      detail: `${foundingPitch} Founding Pitch vendor${foundingPitch === 1 ? "" : "s"} sit ready for outreach. ${researched} still in Researched.`,
       provenance: "Calculated",
       actionLabel: "Open founding pitch vendors",
       actionHref: "/admin/vendors?stage=founding-pitch",
@@ -122,7 +122,7 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
     insights.push({
       id: "paid-pipeline",
       title: "Paid seats on the board",
-      detail: `${input.paidVendors} paid pro${input.paidVendors === 1 ? "" : "s"} live. ${activePreferred} marked active-preferred.`,
+      detail: `${input.paidVendors} paid pro${input.paidVendors === 1 ? "" : "s"} live. ${activePreferred} marked Active Paid.`,
       provenance: "Observed",
       actionLabel: "Open paid vendors",
       actionHref: "/admin/vendors?paid=true",

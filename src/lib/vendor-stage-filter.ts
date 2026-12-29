@@ -111,6 +111,16 @@ export function activePaidProsHref(): string {
   return vendorPaidHref();
 }
 
+const STAGE_LABELS: Record<PipelineStage, string> = {
+  spotted: "Spotted",
+  researched: "Researched",
+  "outreach-sent": "Outreach Sent",
+  "founding-pitch": "Founding Pitch",
+  "active-preferred": "Active Paid",
+  "renewal-due": "Renewal Due",
+};
+
+/** Human-readable pipeline stage label. Never returns kebab-case or ALL-CAPS slugs. */
 export function vendorStageLabel(stage: PipelineStage): string {
-  return stage.replace(/-/g, " ").toUpperCase();
+  return STAGE_LABELS[stage] ?? stage;
 }

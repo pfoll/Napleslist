@@ -1,7 +1,12 @@
 import type { EnrichedDemandRadarCategory } from "@/lib/demand-radar";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import type { ExceptionItem, Vendor } from "@/lib/types";
-import { STUDIO_TOOL_SUITE_IDS, type StudioToolCard } from "@/lib/studio-tool-suite";
+import {
+  STUDIO_TOOL_SUITE_IDS,
+  STUDIO_TOOL_DISPLAY_NAMES,
+  type StudioToolCard,
+  type StudioToolId,
+} from "@/lib/studio-tool-suite";
 
 export type CommandPaletteItem = {
   id: string;
@@ -130,12 +135,13 @@ export function buildCommandPaletteItems(input: CommandPaletteInput = {}): Comma
   // Guarantee the seven Tool Suite actions exist even without a live snapshot.
   if (tools.length === 0) {
     for (const id of STUDIO_TOOL_SUITE_IDS) {
+      const label = STUDIO_TOOL_DISPLAY_NAMES[id as StudioToolId] ?? id;
       items.push({
         id: `tool-${id}`,
-        label: id,
+        label,
         group: "Tools",
         href: id === "realtor-concierge" ? "/with/demo" : "/admin",
-        keywords: [id, "tool"],
+        keywords: [label, id, "tool"],
       });
     }
   }
