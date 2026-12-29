@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import {
+  captureProfileView,
+  captureSmsClick,
   captureVendorCallClick,
   captureVendorWebsiteClick,
 } from "@/lib/posthog-client";
@@ -10,57 +12,41 @@ import type { VendorEventType } from "@/lib/types";
 export function trackVendorEvent(input: {
   vendorId: string;
   vendorSlug: string;
-  eventType: VendorEventType;
+  eventType: VendorEventType | "sms_clicks";
   category?: string;
 }) {
-  const payload = JSON.stringify({
-    vendorId: input.vendorId,
-    vendorSlug: input.vendorSlug,
-    eventType: input.eventType,
-  });
+  const properties = {
+    vendor_id: input.vendorId,
+    vendor_slug: input.vendorSlug,
+    category: input.category ?? "",
+  };
   if (input.eventType === "call_clicks") {
-    captureVendorCallClick({
-      vendor_slug: input.vendorSlug,
-      category: input.category ?? "",
-    });
+    captureVendorCallClick(properties);
   }
   if (input.eventType === "website_clicks") {
-    captureVendorWebsiteClick({
-      vendor_slug: input.vendorSlug,
-      category: input.category ?? "",
-    });
+    captureVendorWebsiteClick(properties);
   }
-  if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-    const blob = new Blob([payload], { type: "application/json" });
-    if (navigator.sendBeacon("/api/vendor-events", blob)) return;
+  if (input.eventType === "sms_clicks") {
+    captureSmsClick(properties);
   }
-  void fetch("/api/vendor-events", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload,
-    keepalive: true,
-  });
 }
 
 export function VendorEventTracker({
   vendorId,
   vendorSlug,
+  category = "",
 }: {
   vendorId: string;
   vendorSlug: string;
+  category?: string;
 }) {
   useEffect(() => {
-    void fetch("/api/vendor-events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        vendorId,
-        vendorSlug,
-        eventType: "profile_views",
-      }),
-      keepalive: true,
+    captureProfileView({
+      vendor_id: vendorId,
+      vendor_slug: vendorSlug,
+      category,
     });
-  }, [vendorId, vendorSlug]);
+  }, [vendorId, vendorSlug, category]);
 
   return null;
 }

@@ -1,13 +1,15 @@
 import { listCategoryGuides } from "@/data/category-guides";
+import { getCategoryPageUpgrade } from "@/data/category-page-upgrades";
 import { listNeighborhoods } from "@/data/neighborhoods";
-import { newsletterIssueUrl, newsletterIssues } from "@/data/newsletter";
+import { newsletterIssueUrl } from "@/data/newsletter";
+import { publishedNewsletterIssues } from "@/lib/newsletter";
 import { pricing } from "@/config/pricing";
 import {
   activeServiceCategories,
   categoryToSlug,
   vendorsInCategory,
 } from "@/lib/category-slug";
-import { HOME_WATCH_CATEGORY } from "@/lib/types";
+import { HOME_WATCH_CATEGORY, PEST_CONTROL_CATEGORY, ROOFING_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
 import {
   areaServedFromServiceArea,
@@ -226,6 +228,8 @@ export function vendorProfileDescription(
 }
 
 export function categoryPageTitle(category: string): string {
+  const upgrade = getCategoryPageUpgrade(categoryToSlug(category));
+  if (upgrade) return upgrade.title;
   if (category === HOME_WATCH_CATEGORY) {
     return "Naples Home Watch Services | Naples List";
   }
@@ -236,6 +240,8 @@ export function categoryPageTitle(category: string): string {
 
 export function categoryPageDescription(category: string): string {
   const slug = categoryToSlug(category);
+  const upgrade = getCategoryPageUpgrade(slug);
+  if (upgrade) return upgrade.description;
   return (
     CATEGORY_META_DESCRIPTIONS[slug] ??
     fitMetaDescription(
@@ -252,6 +258,8 @@ export function guidePageTitle(guide: { title: string; seoTitle?: string }): str
 }
 
 export function categoryPageIntro(category: string): string {
+  const upgrade = getCategoryPageUpgrade(categoryToSlug(category));
+  if (upgrade) return upgrade.intro;
   if (category === HOME_WATCH_CATEGORY) {
     return "Seasonal Naples homeowners can start here for Home Watch while the house sits empty. Naples List lists vetted Collier County pros after review. No invented companies and no lead auctions.";
   }
@@ -281,7 +289,7 @@ export function buildSitemapEntries(
   const guides = listHomeownerGuides();
   const neighborhoods = listNeighborhoods();
   const guideDates = guides.map((guide) => isoDateOnly(guide.dateModified));
-  const issueDates = newsletterIssues.map((issue) => isoDateOnly(issue.isoDate));
+  const issueDates = publishedNewsletterIssues().map((issue) => isoDateOnly(issue.isoDate));
   const neighborhoodDates = neighborhoods.map(() => CONTENT_BASELINE_DATE);
   const vendorDates = vendors.map((vendor) => vendorContentDate(vendor));
 
@@ -303,6 +311,10 @@ export function buildSitemapEntries(
       })),
       category,
     );
+    const emptyNoindex =
+      members.length === 0 &&
+      (category === PEST_CONTROL_CATEGORY || category === ROOFING_CATEGORY);
+    if (emptyNoindex) return [];
     const categoryGuide = listCategoryGuides().find((guide) => guide.slug === slug);
     const matchingGuideDates = [
       categoryGuide?.guideSlug,
@@ -352,6 +364,13 @@ export function buildSitemapEntries(
     { url: absoluteUrl("/for-vendors"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/newsletter"), lastModified: newsletterDate, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/guides"), lastModified: guidesDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: absoluteUrl("/cheat-sheet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/privacy"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
+    { url: absoluteUrl("/terms"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
+    { url: absoluteUrl("/how-we-vet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteUrl("/about"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteUrl("/contact"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteUrl("/faq"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },
   ];
 
   const guidePages = guides.map((guide) => ({
@@ -361,7 +380,7 @@ export function buildSitemapEntries(
     priority: 0.7,
   }));
 
-  const issuePages = newsletterIssues.map((issue) => ({
+  const issuePages = publishedNewsletterIssues().map((issue) => ({
     url: absoluteUrl(`/newsletter/${issue.slug}`),
     lastModified: isoDateOnly(issue.isoDate),
     changeFrequency: "monthly" as const,
@@ -400,7 +419,7 @@ export function catalogLastUpdated(
   return latestIsoDate([
     CONTENT_BASELINE_DATE,
     ...listHomeownerGuides().map((guide) => guide.dateModified),
-    ...newsletterIssues.map((issue) => issue.isoDate),
+    ...publishedNewsletterIssues().map((issue) => issue.isoDate),
     ...vendors.map((vendor) => vendor.updatedAt),
   ]);
 }
@@ -628,6 +647,16 @@ export function newsletterArticleJsonLd(issue: NewsletterIssue) {
     dateModified: issue.isoDate,
     mainEntityOfPage: url,
     url,
+    isPartOf: {
+      "@type": "PublicationIssue",
+      issueNumber: issue.number,
+      datePublished: issue.isoDate,
+      isPartOf: {
+        "@type": "Periodical",
+        name: "Naples List Wednesday Newsletter",
+        url: absoluteUrl("/newsletter"),
+      },
+    },
     author: {
       "@type": "Organization",
       name: "Naples List",
@@ -675,47 +704,37 @@ export function websiteJsonLd() {
 }
 
 export function newsletterArchiveJsonLd(
-  issues: NewsletterIssue[] = newsletterIssues,
+  issues: NewsletterIssue[] = publishedNewsletterIssues(),
 ) {
   const publisher = {
     "@type": "Organization",
     name: "Naples List",
     url: HOME_PAGE_URL,
   };
-  const issueParts = issues.map((issue) => ({
-    "@type": "PublicationIssue",
-    issueNumber: issue.number,
-    name: issue.title,
-    headline: issue.title,
-    url: newsletterIssueUrl(issue.slug),
-    datePublished: issue.isoDate,
-  }));
-
   return {
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "CollectionPage",
-        name: "Wednesday Newsletter | Naples List",
-        description:
-          "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
-        url: absoluteUrl("/newsletter"),
-        publisher,
-        mainEntity: {
-          "@type": "Periodical",
-          name: "Naples List Wednesday Newsletter",
-          publisher,
-          hasPart: issueParts,
-        },
-      },
-      {
-        "@type": "Periodical",
-        name: "Naples List Wednesday Newsletter",
-        url: absoluteUrl("/newsletter"),
-        publisher,
-        hasPart: issueParts,
-      },
-    ],
+    "@type": "CollectionPage",
+    name: "Wednesday Letter Archive | Naples List",
+    url: absoluteUrl("/newsletter"),
+    description:
+      "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
+    publisher,
+    mainEntity: {
+      "@type": "ItemList",
+      itemListOrder: "https://schema.org/ItemListOrderDescending",
+      numberOfItems: issues.length,
+      itemListElement: [...issues].reverse().map((issue, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: newsletterIssueUrl(issue.slug),
+        name: issue.title,
+      })),
+    },
+    about: {
+      "@type": "Periodical",
+      name: "Naples List Wednesday Newsletter",
+      url: absoluteUrl("/newsletter"),
+    },
   };
 }
 
@@ -858,7 +877,7 @@ export const FOR_VENDORS_FAQS = [
   {
     question: "What is the difference between a free listing and Preferred Vendor?",
     answer:
-      "A free vetted directory listing can appear on Naples List after editorial review. Preferred Vendor, Founding Preferred, and Exclusive Category Anchor are paid featured memberships for claimed businesses. The 2027 Preferred and Founding Vendor seals are not shown on unclaimed listings.",
+      "A free directory listing can appear on Naples List after editorial review. Preferred Vendor, Founding Preferred, and Exclusive Category Anchor are paid featured memberships for claimed businesses. The gold medallion is not shown on unclaimed listings.",
   },
   {
     question: "How much does Founding Preferred cost?",
@@ -878,7 +897,7 @@ export const FOR_VENDORS_FAQS = [
   {
     question: "What 2027 credibility assets come with a paid membership?",
     answer:
-      "Claimed Founding and Preferred members receive transparent 2027 Founding Vendor or Preferred Vendor seals for their website, email signatures, proposals, and social profiles, plus a Wednesday Naples homeowner newsletter spotlight.",
+      "After the Founding Partner seal check, claimed members can use the gold medallion for their website, email signatures, proposals, and social profiles, plus a Wednesday Naples homeowner newsletter spotlight.",
   },
 ] as const;
 
@@ -896,7 +915,7 @@ export function forVendorsServiceJsonLd() {
     areaServed: ["Naples, FL", "Collier County, FL"],
     url: absoluteUrl("/for-vendors"),
     description:
-      "Flat-rate featured memberships for vetted Naples home-service businesses. Founding Preferred is $99 per month, which is less than 2 verified Collier County Google Ads clicks in mold remediation at $79.04, water damage restoration at $68.42, or exterior painting at $54.52, and right around 2 clicks in HVAC at $49.37. Category visibility is capped, with direct homeowner calls and quote requests, a Wednesday newsletter spotlight, and 2027 Founding Vendor and Preferred Vendor seals.",
+      "Flat-rate featured memberships for vetted Naples home-service businesses. Founding Preferred is $99 per month, which is less than 2 verified Collier County Google Ads clicks in mold remediation at $79.04, water damage restoration at $68.42, or exterior painting at $54.52, and right around 2 clicks in HVAC at $49.37. Category visibility is capped, with direct homeowner calls and quote requests, a Wednesday newsletter spotlight, and the Founding Partner gold medallion after the seal check.",
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "Naples List vendor tiers",

@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const url = new URL(request.url);
     const commit = url.searchParams.get("commit") === "1";
     const force = url.searchParams.get("force") === "1";
+    const merge = url.searchParams.get("merge") === "1";
 
     let body: unknown;
     try {
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const plan = await planOpsImport(parsed.bundle, { commit, force });
+    const plan = await planOpsImport(parsed.bundle, { commit, force, merge });
     logOpsSync("import_plan", {
       dryRun: plan.dryRun,
       force: plan.force,

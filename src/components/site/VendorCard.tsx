@@ -9,10 +9,13 @@ import { formatLicenseVerifiedLabel } from "@/lib/license-verified";
 import type { PublicVendor } from "@/lib/vendor-sanitize";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
+  isPaidFeaturedVendor,
   publicPlacementLabel,
   showsCategoryAnchorBadge,
+  showsFoundingPartnerSeal,
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
+import { withReferralUtm } from "@/lib/referral-tracking";
 import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 
@@ -52,10 +55,12 @@ export function VendorCard({
             </Link>
           </h3>
         </div>
-        {showsCategoryAnchorBadge(vendor) ? (
-          <PreferredVendorBadge variant="pill" label="Exclusive Category Anchor" />
-        ) : showsPreferredVendorBadge(vendor) ? (
-          <PreferredVendorBadge variant="pill" />
+        {showsFoundingPartnerSeal(vendor) ? (
+          <PreferredVendorBadge variant="light" className="h-40 w-40" />
+        ) : featured ? (
+          <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
+            {publicPlacementLabel(vendor)}
+          </span>
         ) : (
           <span
             className={`rounded-full border px-3 py-1 text-sm ${
@@ -111,9 +116,9 @@ export function VendorCard({
             className={
               dark && !featured ? "btn btn-ghost-on-dark" : "btn btn-ghost"
             }
-            href={vendor.website}
+            href={withReferralUtm(vendor.website, vendor.slug)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel={isPaidFeaturedVendor(vendor) ? "sponsored noopener" : "noopener noreferrer"}
             onClick={() =>
               trackVendorEvent({
                 vendorId: vendor.id,
@@ -128,6 +133,7 @@ export function VendorCard({
         ) : null}
         <QuoteModal
           vendorSlug={vendor.slug}
+          vendorId={vendor.id}
           vendorName={vendor.displayName}
           category={vendor.category}
           buttonLabel="Request Quote"

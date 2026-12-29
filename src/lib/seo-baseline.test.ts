@@ -75,9 +75,9 @@ function collectIndexableMeta() {
     },
     {
       url: "https://napleslist.com/newsletter",
-      title: "Wednesday Newsletter | Naples List",
+      title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
       description:
-        "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+        "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
     },
     {
       url: "https://napleslist.com/guides",

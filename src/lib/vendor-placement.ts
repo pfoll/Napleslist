@@ -30,10 +30,22 @@ export function showsCategoryAnchorBadge(vendor: PlacementVendor): boolean {
   return isPaidFeaturedVendor(vendor) && vendor.listingTier === "anchor";
 }
 
-export function publicPlacementLabel(vendor: PlacementVendor): string {
-  if (showsCategoryAnchorBadge(vendor)) return "Exclusive Category Anchor";
-  if (showsPreferredVendorBadge(vendor)) return "Preferred Vendor";
-  return "Vetted Directory Pro";
+export function publicPlacementLabel(
+  vendor: PlacementVendor & { license?: string | null },
+): string {
+  if (showsCategoryAnchorBadge(vendor)) return "Paid placement: Exclusive Category Anchor";
+  if (showsPreferredVendorBadge(vendor)) return "Paid placement: Preferred Vendor";
+  const license = vendor.license?.trim() ?? "";
+  if (license && /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/i.test(license)) {
+    return "Licensed and Listed";
+  }
+  return "Listed Directory Pro";
+}
+
+export function showsFoundingPartnerSeal(
+  vendor: PlacementVendor & { sealIssued?: boolean },
+): boolean {
+  return vendor.sealIssued === true;
 }
 
 export function resolvePublicPlacement<T extends PlacementVendor>(vendor: T): T {

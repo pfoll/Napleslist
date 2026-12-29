@@ -21,7 +21,16 @@ export function formatLicenseVerifiedLabel(
   ];
   const label = months[monthIndex];
   if (!label || !year) return null;
-  return `License checked ${label} ${year}`;
+  const day = Number(isoDate.slice(8, 10));
+  if (!day) return `License checked ${label} ${year}`;
+  return `verified ${label.slice(0, 3)} ${day}, ${year}`;
+}
+
+export const FDACS_PEST_LICENSE_URL =
+  "https://aeslicensing.fdacs.gov/Reports/PBI---Company-License/";
+
+export function isFdacsPestLicense(license: string | null | undefined): boolean {
+  return Boolean(license && /\bJB\d{5,}\b/i.test(license));
 }
 
 export const FLORIDA_LICENSE_VERIFY_URL =

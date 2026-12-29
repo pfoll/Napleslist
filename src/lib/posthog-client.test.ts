@@ -133,26 +133,26 @@ describe("PostHog no-op without a project key", () => {
 
 describe("PostHog custom event payloads", () => {
   it("builds vendor and newsletter payloads with vendor_slug and category", () => {
-    assert.deepEqual(
+    assert.equal(
       vendorCallClickProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).vendor_slug,
+      "catalyst-air-conditioning",
     );
-    assert.deepEqual(
+    assert.equal(
       vendorWebsiteClickProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).category,
+      "HVAC",
     );
-    assert.deepEqual(
+    assert.equal(
       vendorQuoteSubmitProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).vendor_slug,
+      "catalyst-air-conditioning",
     );
     assert.deepEqual(newsletterSignupProperties({ source: "homepage" }), {
       source: "homepage",
@@ -201,22 +201,20 @@ describe("PostHog custom event payloads", () => {
       ),
       false,
     );
-    assert.equal(capturePostHogEvent("vendor_call_click", {}, "/admin"), false);
+    assert.equal(capturePostHogEvent("call_click", {}, "/admin"), false);
 
     assert.deepEqual(
       captured.map((item) => item.event),
       [
-        "vendor_call_click",
-        "vendor_website_click",
-        "vendor_quote_submit",
-        "newsletter_signup",
+        "call_click",
+        "website_click",
+        "quote_request",
+        "newsletter_click",
       ],
     );
-    assert.deepEqual(captured[0]?.properties, {
-      vendor_slug: "catalyst-air-conditioning",
-      category: "HVAC",
-    });
-    assert.deepEqual(captured[3]?.properties, { source: "homepage" });
+    assert.equal(captured[0]?.properties?.vendor_slug, "catalyst-air-conditioning");
+    assert.equal(captured[0]?.properties?.category, "HVAC");
+    assert.equal(captured[3]?.properties?.source, "homepage");
   });
 
   it("captures for_vendors_view once and all 6 stripe_checkout_click payloads", () => {

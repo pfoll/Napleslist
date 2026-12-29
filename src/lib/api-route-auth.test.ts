@@ -27,6 +27,7 @@ const ROUTE_CLASSIFICATION: Record<
   "src/app/api/admin/session/route.ts": { POST: "public" },
   "src/app/api/admin/ops-export/route.ts": { GET: "admin" },
   "src/app/api/admin/ops-import/route.ts": { POST: "admin" },
+  "src/app/api/admin/referral-snapshot/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/admin/storage-health/route.ts": { GET: "admin" },
   "src/app/api/agent-callback/route.ts": { POST: "admin" },
   "src/app/api/cron/stripe-reconcile/route.ts": { GET: "admin" },
@@ -207,7 +208,7 @@ function expectsSuccessfulPublicProbe(relativePath: string, method: HttpMethod) 
     (method === "POST" &&
       (relativePath.endsWith("newsletter/route.ts") ||
         relativePath.endsWith("applications/route.ts") ||
-        relativePath.endsWith("vendor-events/route.ts")))
+        false))
   );
 }
 
@@ -285,6 +286,7 @@ describe("API route auth classification", () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_api_route_auth";
     process.env.OPS_SYNC_SECRET = SYNC_SECRET;
     process.env.CRON_SECRET = SYNC_SECRET;
+    process.env.REFERRAL_SNAPSHOT_SECRET = "referral-snapshot-test-secret";
 
     const files = walkRouteFiles(apiRoot);
     for (const file of files) {
@@ -345,7 +347,7 @@ describe("API route auth classification", () => {
           }
 
           if (relativePath.endsWith("vendor-events/route.ts")) {
-            assert.deepEqual(payload, { ok: true }, label);
+            assert.equal(response.status, 204, label);
           }
 
           if (relativePath.endsWith("ping/route.ts")) {

@@ -41,5 +41,11 @@ export async function POST(request: Request) {
     path: "/",
     secure: adminCookieSecure(),
   });
+  response.cookies.set("nl_internal_session", "1", {
+    httpOnly: false,
+    sameSite: "lax",
+    path: "/",
+    secure: adminCookieSecure(),
+  });
   return response;
 }

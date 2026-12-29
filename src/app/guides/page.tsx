@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CheatSheetDownload } from "@/components/site/CheatSheetDownload";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { listHomeownerGuides } from "@/lib/guides";
@@ -58,10 +59,14 @@ export default function GuidesHubPage() {
             A correction or a local detail we missed? Email{" "}
             <PublicEmailLink className="text-[var(--teal)] underline" />.
           </p>
-          <p className="mt-6">
+          <p className="mt-6 flex flex-wrap gap-3">
             <Link href="/services" className="btn btn-teal">
               Browse home services
             </Link>
+            <Link href="/cheat-sheet" className="btn btn-ghost">
+              Naples Homeowner Cheat Sheet
+            </Link>
+            <CheatSheetDownload source="guides" label="Download the cheat sheet" />
           </p>
         </div>
       </section>

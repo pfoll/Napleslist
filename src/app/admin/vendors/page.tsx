@@ -34,7 +34,26 @@ export default async function AdminVendorsPage({
   // No Suspense/useSearchParams: the old "Loading vendors." fallback raced the
   // streamed VendorStudio tree and caused intermittent React hydration #418 on
   // mobile (server HTML was <p>Loading vendors.</p>, client expected the table/cards).
+  const vendors = await listVendors();
+  const expiring = vendors.filter((vendor) => {
+    if (!vendor.licenseExpiresAt) return false;
+    return vendor.licenseExpiresAt <= "2027-02-28";
+  });
+
   return (
+    <>
+    {expiring.length ? (
+      <section className="mb-6 card p-5">
+        <h2 className="font-serif text-2xl">License expiry flags</h2>
+        <ul className="mt-3 space-y-1 text-sm">
+          {expiring.map((vendor) => (
+            <li key={vendor.id}>
+              {vendor.displayName}: {vendor.license} expires {vendor.licenseExpiresAt}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null}
     <VendorStudio
       vendors={await listVendors()}
       metrics={await listMetrics()}
@@ -47,5 +66,6 @@ export default async function AdminVendorsPage({
       initialCategory={parseSingleParam(params.category)}
       initialVendor={parseSingleParam(params.vendor)}
     />
+    </>
   );
 }

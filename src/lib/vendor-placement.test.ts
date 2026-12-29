@@ -31,7 +31,7 @@ describe("paid placement badges", () => {
     });
     assert.equal(isPaidFeaturedVendor(unclaimedPreferred), false);
     assert.equal(showsPreferredVendorBadge(unclaimedPreferred), false);
-    assert.equal(publicPlacementLabel(unclaimedPreferred), "Vetted Directory Pro");
+    assert.equal(publicPlacementLabel(unclaimedPreferred), "Listed Directory Pro");
     const sanitized = sanitizePublicVendor(unclaimedFeatured);
     assert.equal(sanitized.listingTier, "basic");
     assert.equal(sanitized.preferred, false);
@@ -50,7 +50,7 @@ describe("paid placement badges", () => {
     const sanitized = sanitizePublicVendor(claimed);
     assert.equal(sanitized.listingTier, "preferred");
     assert.equal(sanitized.preferred, true);
-    assert.equal(publicPlacementLabel(sanitized), "Preferred Vendor");
+    assert.equal(publicPlacementLabel(sanitized), "Paid placement: Preferred Vendor");
   });
 
   it("hides the badge when a claimed membership is not active", () => {

@@ -28,9 +28,15 @@ export function redisKeyForLogical(logical: OpsLogicalKey): string {
   return `${OPS_REDIS_PREFIX}${logical}`;
 }
 
+export function isReferralStoreKey(pathname: string): boolean {
+  return /^referrals:v1:(?:latest|index|\d{4}-\d{2}-\d{2})$/.test(pathname);
+}
+
 export function redisKeyForPath(pathname: string): string | null {
   const logical = OPS_LOGICAL_BY_PATH[pathname.replace(/^\//, "")];
-  return logical ? redisKeyForLogical(logical) : null;
+  if (logical) return redisKeyForLogical(logical);
+  if (isReferralStoreKey(pathname)) return pathname;
+  return null;
 }
 
 export function pathForLogical(logical: OpsLogicalKey): string {

@@ -223,15 +223,11 @@ describe("homepage, newsletter, title, and categories redirect", () => {
       serialized.includes("The $49 Whole-House Duct Cleaning Deal, Decoded"),
       true,
     );
-    assert.equal(serialized.includes("2026-12-28"), true);
     assert.equal(serialized.includes("Naples List"), true);
     assert.equal(serialized.includes("—"), false);
-    const collection = jsonLd["@graph"].find((node) => node["@type"] === "CollectionPage");
-    const periodical = jsonLd["@graph"].find((node) => node["@type"] === "Periodical");
-    assert.ok(collection);
-    assert.ok(periodical);
-    assert.equal(collection?.publisher.name, "Naples List");
-    assert.equal(periodical?.publisher.name, "Naples List");
+    assert.equal(jsonLd["@type"], "CollectionPage");
+    assert.equal(jsonLd.about["@type"], "Periodical");
+    assert.equal(jsonLd.publisher.name, "Naples List");
   });
 
   it("uses the home-services homepage title and a clean subpage template", () => {

@@ -70,8 +70,8 @@ export default async function ForVendorsPage({
   const anchorStandard = stripeLinkById("anchor-standard-monthly");
   const sponsorMonthly = stripeLinkById("sponsor-monthly");
   // Sample embed points at a real published listing (never a 404 placeholder).
-  const embed = `<a href="https://napleslist.com/services/vicky-cleaning" target="_blank" rel="noopener noreferrer">
-  <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="Naples List Preferred Vendor 2027" width="180" height="180" />
+  const embed = `<a href="[YOUR_LISTING_URL]" target="_blank" rel="sponsored noopener">
+  <img src="https://napleslist.com/badges/naples-list-founding-partner-2027-seal.png" alt="Naples List Vetted Founding Partner 2027" width="180" height="180" />
 </a>`;
   const serviceLd = forVendorsServiceJsonLd();
   const faqLd = categoryFaqJsonLd([...FOR_VENDORS_FAQS]);
@@ -186,7 +186,7 @@ export default async function ForVendorsPage({
             <article className="card p-6">
               <h3 className="font-serif text-2xl">2027 digital seals</h3>
               <p className="mt-3 text-[var(--muted)]">
-                Claimed members receive transparent Naples List Founding Vendor 2027 and Preferred Vendor 2027 seals for their website, email signatures, proposals, and social profiles.
+                After the Founding Partner seal check, claimed members can use the gold medallion for their website, email signatures, proposals, and social profiles.
               </p>
             </article>
           </div>
@@ -203,9 +203,12 @@ export default async function ForVendorsPage({
           </div>
           <div>
             <p className="eyebrow eyebrow-light">2027 award seals</p>
-            <h2 className="mt-3 font-serif text-4xl">Transparent Founding Vendor and Preferred Vendor seals.</h2>
+            <h2 className="mt-3 font-serif text-4xl">The Founding Partner gold medallion.</h2>
             <p className="mt-4 text-[#f7f1e6]/80">
-              Light and dark 2027 seals for web, email, proposals, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor only after a business claims the listing and enrolls in that paid membership. Free vetted directory listings stay labeled as listed pros.
+              One gold medallion for Preferred Vendor and Exclusive Category Anchor members, shown only after the license, insurance, and review check. Founding Partners pay a membership fee and must pass our license, insurance, and review check before receiving the seal. Free listings stay Listed Directory Pro, or Licensed and Listed when a Florida license number is shown.
+            </p>
+            <p className="mt-3 text-sm text-[#f7f1e6]/80">
+              Please keep the seal as provided, including the rel=&quot;sponsored noopener&quot; link attribute, and keep this sentence next to it: Founding Partners pay a membership fee and must pass our license, insurance, and review check before receiving the seal.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <PreferredVendorBadge variant="pill" />

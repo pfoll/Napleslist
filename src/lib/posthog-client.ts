@@ -1,9 +1,24 @@
+import {
+  ANALYTICS_OPT_OUT_KEY,
+  INTERNAL_TRAFFIC_STORAGE_KEY,
+  analyticsOptedOut,
+  applyInternalTrafficQuery,
+  browserInternalTraffic,
+  currentReferralContext,
+  referralEventProperties,
+  type ReferralEventProperties,
+} from "@/lib/referral-tracking";
+
 export const POSTHOG_DEFAULT_HOST = "https://us.i.posthog.com";
 
 export const POSTHOG_CUSTOM_EVENTS = [
-  "vendor_call_click",
-  "vendor_website_click",
-  "vendor_quote_submit",
+  "profile_view",
+  "call_click",
+  "website_click",
+  "quote_request",
+  "sms_click",
+  "newsletter_click",
+  "cheat_sheet_downloaded",
   "newsletter_signup",
   "for_vendors_view",
   "stripe_checkout_click",
@@ -16,6 +31,7 @@ export type PostHogCustomEvent = (typeof POSTHOG_CUSTOM_EVENTS)[number];
 export type VendorAnalyticsProperties = {
   vendor_slug: string;
   category: string;
+  vendor_id?: string;
 };
 
 export type NewsletterSignupProperties = {
@@ -57,6 +73,7 @@ type PostHogCaptureClient = {
   capture: (event: string, properties?: Record<string, unknown>) => void;
   opt_in_capturing?: () => void;
   opt_out_capturing?: () => void;
+  register?: (properties: Record<string, unknown>) => void;
 };
 
 type PostHogRuntime = {
@@ -120,31 +137,36 @@ export function shouldInitializePostHog(input: {
   return Boolean(key) && isPostHogAllowedPath(input.pathname);
 }
 
+function vendorReferralProperties(
+  input: VendorAnalyticsProperties,
+): ReferralEventProperties {
+  const context = currentReferralContext();
+  return referralEventProperties({
+    vendorId: input.vendor_id,
+    vendorSlug: input.vendor_slug,
+    category: input.category,
+    sourcePage: context.sourcePage,
+    search: context.search,
+    referrer: context.referrer,
+  });
+}
+
 export function vendorCallClickProperties(
   input: VendorAnalyticsProperties,
-): VendorAnalyticsProperties {
-  return {
-    vendor_slug: input.vendor_slug,
-    category: input.category,
-  };
+): ReferralEventProperties {
+  return vendorReferralProperties(input);
 }
 
 export function vendorWebsiteClickProperties(
   input: VendorAnalyticsProperties,
-): VendorAnalyticsProperties {
-  return {
-    vendor_slug: input.vendor_slug,
-    category: input.category,
-  };
+): ReferralEventProperties {
+  return vendorReferralProperties(input);
 }
 
 export function vendorQuoteSubmitProperties(
   input: VendorAnalyticsProperties,
-): VendorAnalyticsProperties {
-  return {
-    vendor_slug: input.vendor_slug,
-    category: input.category,
-  };
+): ReferralEventProperties {
+  return vendorReferralProperties(input);
 }
 
 export function newsletterSignupProperties(
@@ -199,7 +221,7 @@ export function captureVendorCallClick(
   pathname?: string | null,
 ): boolean {
   return capturePostHogEvent(
-    "vendor_call_click",
+    "call_click",
     vendorCallClickProperties(input),
     pathname,
   );
@@ -210,7 +232,7 @@ export function captureVendorWebsiteClick(
   pathname?: string | null,
 ): boolean {
   return capturePostHogEvent(
-    "vendor_website_click",
+    "website_click",
     vendorWebsiteClickProperties(input),
     pathname,
   );
@@ -221,7 +243,7 @@ export function captureVendorQuoteSubmit(
   pathname?: string | null,
 ): boolean {
   return capturePostHogEvent(
-    "vendor_quote_submit",
+    "quote_request",
     vendorQuoteSubmitProperties(input),
     pathname,
   );
@@ -231,9 +253,17 @@ export function captureNewsletterSignup(
   input: NewsletterSignupProperties,
   pathname?: string | null,
 ): boolean {
+  const context = currentReferralContext();
   return capturePostHogEvent(
-    "newsletter_signup",
-    newsletterSignupProperties(input),
+    "newsletter_click",
+    {
+      ...newsletterSignupProperties(input),
+      ...referralEventProperties({
+        sourcePage: context.sourcePage || pathname || "",
+        search: context.search,
+        referrer: context.referrer,
+      }),
+    },
     pathname,
   );
 }
@@ -320,23 +350,87 @@ export async function initPostHogIfAllowed(
   }
   if (typeof window === "undefined") return false;
 
+  applyInternalTrafficQuery(window.location.search, window.localStorage);
+  const optedOut = analyticsOptedOut({
+    doNotTrack: navigator.doNotTrack,
+    windowDoNotTrack: (window as Window & { doNotTrack?: string }).doNotTrack,
+    msDoNotTrack: (navigator as Navigator & { msDoNotTrack?: string }).msDoNotTrack,
+    storageValue: window.localStorage.getItem(ANALYTICS_OPT_OUT_KEY),
+  });
+  if (optedOut) {
+    runtime.capturingEnabled = false;
+    if (runtime.initialized) runtime.client?.opt_out_capturing?.();
+    return false;
+  }
+
   if (!runtime.initialized) {
     const posthog = (await import("posthog-js")).default;
     posthog.init(readPostHogKey(), {
       api_host: readPostHogHost(),
       defaults: "2026-08-30",
       capture_pageview: false,
-      capture_pageleave: true,
-      person_profiles: "identified_only",
+      capture_pageleave: false,
+      person_profiles: "never",
+      persistence: "memory",
       disable_session_recording: true,
+      autocapture: false,
     });
     runtime.client = posthog;
     runtime.initialized = true;
   }
 
+  const internal = browserInternalTraffic({
+    search: window.location.search,
+    userAgent: navigator.userAgent,
+    cookie: document.cookie,
+    storageValue: window.localStorage.getItem(INTERNAL_TRAFFIC_STORAGE_KEY),
+  });
+  runtime.client?.register?.({ internal });
   runtime.client?.opt_in_capturing?.();
   runtime.capturingEnabled = true;
   return true;
+}
+
+export function setAnalyticsOptOut(optOut: boolean): void {
+  if (typeof window === "undefined") return;
+  if (optOut) window.localStorage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
+  else window.localStorage.removeItem(ANALYTICS_OPT_OUT_KEY);
+  if (optOut) {
+    runtime.capturingEnabled = false;
+    runtime.client?.opt_out_capturing?.();
+    return;
+  }
+  if (
+    analyticsOptedOut({
+      doNotTrack: typeof navigator === "undefined" ? null : navigator.doNotTrack,
+      storageValue: null,
+    })
+  ) {
+    return;
+  }
+  runtime.client?.opt_in_capturing?.();
+  runtime.capturingEnabled = Boolean(runtime.client);
+}
+
+export function captureProfileView(
+  input: VendorAnalyticsProperties,
+  pathname?: string | null,
+): boolean {
+  return capturePostHogEvent("profile_view", vendorReferralProperties(input), pathname);
+}
+
+export function captureSmsClick(
+  input: VendorAnalyticsProperties,
+  pathname?: string | null,
+): boolean {
+  return capturePostHogEvent("sms_click", vendorReferralProperties(input), pathname);
+}
+
+export function captureCheatSheetDownloaded(
+  source: "cheat-sheet-page" | "guides" | "homepage",
+  pathname?: string | null,
+): boolean {
+  return capturePostHogEvent("cheat_sheet_downloaded", { source }, pathname);
 }
 
 export function isPostHogInitialized(): boolean {

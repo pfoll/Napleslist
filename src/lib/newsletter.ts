@@ -1,16 +1,27 @@
 import { isCurrentNewsletterSlug, newsletterIssues } from "@/data/newsletter";
 import type { NewsletterIssue } from "@/lib/types";
 
+export function todayEtDate(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
+export function publishedNewsletterIssues(): NewsletterIssue[] {
+  const today = todayEtDate();
+  return newsletterIssues.filter((issue) => issue.isoDate <= today);
+}
+
 export function getIssue(slug: string): NewsletterIssue | undefined {
-  return newsletterIssues.find((issue) => issue.slug === slug);
+  return publishedNewsletterIssues().find((issue) => issue.slug === slug);
 }
 
 export function latestIssue(): NewsletterIssue {
-  return newsletterIssues[newsletterIssues.length - 1]!;
+  const published = publishedNewsletterIssues();
+  return published[published.length - 1] ?? newsletterIssues[0]!;
 }
 
 export function shouldRedirectNewsletterSlug(slug: string): boolean {
-  return !isCurrentNewsletterSlug(slug);
+  if (!isCurrentNewsletterSlug(slug)) return true;
+  return !getIssue(slug);
 }
 
 export function sanitizeIssueHtml(html: string): string {

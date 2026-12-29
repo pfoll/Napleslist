@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
+import { CheatSheetDownload } from "@/components/site/CheatSheetDownload";
 import { NewsletterForm } from "@/components/site/NewsletterForm";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
@@ -34,6 +35,7 @@ const pills = [
   { href: "/services/category/lawn-landscaping", label: "Lawn" },
   { href: "/services/category/home-watch", label: "Home Watch" },
   { href: "/guides", label: "Guides" },
+  { href: "/cheat-sheet", label: "Cheat sheet" },
   { href: "/newsletter", label: "Newsletter" },
 ];
 
@@ -142,28 +144,25 @@ export default async function HomePage() {
         <div className="container-nl">
           <div className="grid items-center gap-10 lg:grid-cols-[280px_1fr]">
             <div className="flex flex-col items-center text-center">
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                <PreferredVendorBadge
-                  kind="founding"
-                  variant="dark"
-                  className="h-40 w-40"
-                />
-                <PreferredVendorBadge
-                  kind="preferred"
-                  variant="dark"
-                  className="h-40 w-40"
-                />
-              </div>
+              {spotlight.some((vendor) => vendor.sealIssued === true) ? (
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  <PreferredVendorBadge
+                    kind="founding"
+                    variant="dark"
+                    className="h-40 w-40"
+                  />
+                </div>
+              ) : null}
               <p className="mt-5 font-serif text-3xl">
-                {featured.length ? "Preferred Vendors" : "Vetted Directory Pros"}
+                {featured.length ? "Preferred Vendors" : "Listed Directory Pros"}
               </p>
               <p className="mt-2 max-w-xs text-[#f7f1e6]/78">
-                Listings are vetted for local quality and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships for claimed, vetted pros. The 2027 seals appear only after a business claims the listing and enrolls.
+                Free listings are reviewed for a public directory and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships. The gold medallion appears only after the Founding Partner seal check.
               </p>
             </div>
             <div>
               <p className="eyebrow eyebrow-light">
-                {featured.length ? "Preferred Vendors Spotlight" : "Vetted Directory Spotlight"}
+                {featured.length ? "Preferred Vendors Spotlight" : "Listed Directory Spotlight"}
               </p>
               <h2 className="mt-3 font-serif text-4xl md:text-5xl">The crews we would send a neighbor to.</h2>
               <div className="mt-8 grid gap-5">
@@ -172,6 +171,22 @@ export default async function HomePage() {
                 ))}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--border)] py-14">
+        <div className="container-nl flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow">Naples Homeowner Cheat Sheet</p>
+            <h2 className="mt-2 font-serif text-3xl">Numbers, sprinkler days, and a hiring check.</h2>
+            <p className="mt-2 max-w-2xl text-[var(--muted)]">
+              A free two-page sheet for Collier County homes. No email required.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/cheat-sheet" className="btn btn-ghost">View the cheat sheet</Link>
+            <CheatSheetDownload source="homepage" />
           </div>
         </div>
       </section>
