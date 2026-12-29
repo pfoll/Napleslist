@@ -16,6 +16,7 @@ import {
   type OutreachChannel,
 } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
+import { suggestedCallFollowUpDate } from "@/lib/studio-today";
 import type { InteractionOutcome, Vendor } from "@/lib/types";
 
 const CHANNELS = (["email", "sms", "call"] as OutreachChannel[]).map((id) => ({
@@ -103,6 +104,7 @@ export function OutreachComposer({
   );
   const [callOutcome, setCallOutcome] = useState("no_answer");
   const [callNote, setCallNote] = useState("");
+  const [nextStepDate, setNextStepDate] = useState(() => suggestedCallFollowUpDate());
   const [callMessage, setCallMessage] = useState("");
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -189,7 +191,7 @@ export function OutreachComposer({
           outcome: option.outcome,
           summary: summaryParts.join(" "),
           lessonLearned: callNote.trim(),
-          nextStepDate: null,
+          nextStepDate: nextStepDate.trim() || suggestedCallFollowUpDate(),
         }),
       });
       if (!response.ok) {
@@ -406,6 +408,16 @@ export function OutreachComposer({
 
         {channel === "call" ? (
           <>
+            <label className="block text-sm text-[var(--studio-muted)]">
+              Suggested follow-up date
+              <input
+                type="date"
+                className="mt-1 w-full max-w-xs rounded-lg border border-[var(--nl-border)] px-3 py-2 text-[var(--studio-ink)]"
+                value={nextStepDate}
+                onChange={(event) => setNextStepDate(event.target.value)}
+                data-testid={`${testIdPrefix}-next-step-date`}
+              />
+            </label>
             <a
               href={telHref}
               className="btn border border-[rgba(14,86,100,0.35)] bg-[var(--nl-teal)] text-white no-underline"

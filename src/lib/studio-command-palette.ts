@@ -11,7 +11,7 @@ import {
 export type CommandPaletteItem = {
   id: string;
   label: string;
-  group: "Routes" | "Drafts" | "Vendors" | "Categories" | "Tools";
+  group: "Routes" | "Drafts" | "Vendors" | "Categories" | "Tools" | "Actions";
   href: string;
   keywords: string[];
 };
@@ -25,11 +25,18 @@ export type CommandPaletteInput = {
 
 const STUDIO_ROUTES: CommandPaletteItem[] = [
   {
-    id: "route-focus",
-    label: "Focus",
+    id: "route-today",
+    label: "Today",
     group: "Routes",
     href: "/admin",
-    keywords: ["focus", "home", "command center", "priority"],
+    keywords: ["today", "home", "agenda", "follow-up"],
+  },
+  {
+    id: "route-focus",
+    label: "Focus tools",
+    group: "Routes",
+    href: "/admin?view=focus",
+    keywords: ["focus", "command center", "priority"],
   },
   {
     id: "route-vendors",
@@ -95,11 +102,12 @@ export function buildCommandPaletteItems(input: CommandPaletteInput = {}): Comma
   }
 
   for (const vendor of input.vendors ?? []) {
+    const vendorHref = `/admin/vendors?vendor=${encodeURIComponent(vendor.id)}`;
     items.push({
       id: `vendor-${vendor.id}`,
       label: vendor.displayName,
       group: "Vendors",
-      href: `/admin/vendors?vendor=${encodeURIComponent(vendor.id)}`,
+      href: vendorHref,
       keywords: [
         vendor.displayName,
         vendor.name,
@@ -108,6 +116,34 @@ export function buildCommandPaletteItems(input: CommandPaletteInput = {}): Comma
         vendor.listingTier,
         "vendor",
       ],
+    });
+    items.push({
+      id: `action-log-${vendor.id}`,
+      label: `Log touch · ${vendor.displayName}`,
+      group: "Actions",
+      href: `${vendorHref}&action=log-touch`,
+      keywords: [vendor.displayName, "log", "touch", "interaction"],
+    });
+    items.push({
+      id: `action-snooze-${vendor.id}`,
+      label: `Snooze follow-up · ${vendor.displayName}`,
+      group: "Actions",
+      href: `/admin?snooze=${encodeURIComponent(vendor.id)}`,
+      keywords: [vendor.displayName, "snooze", "follow-up"],
+    });
+    items.push({
+      id: `action-draft-${vendor.id}`,
+      label: `Open draft · ${vendor.displayName}`,
+      group: "Actions",
+      href: `${vendorHref}&tab=drafts`,
+      keywords: [vendor.displayName, "draft", "outreach"],
+    });
+    items.push({
+      id: `action-stripe-${vendor.id}`,
+      label: `Copy Stripe link · ${vendor.displayName}`,
+      group: "Actions",
+      href: `${vendorHref}&tab=embed&stripe=1`,
+      keywords: [vendor.displayName, "stripe", "checkout", "link"],
     });
   }
 
