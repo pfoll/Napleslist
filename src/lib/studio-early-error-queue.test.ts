@@ -43,29 +43,35 @@ describe("studio early error queue", () => {
     assert.equal(STUDIO_EARLY_ERROR_CAPTURE_SCRIPT.toLowerCase().includes("posthog"), false);
   });
 
-  it("keeps the early-capture script and probe free of PostHog and admin-only", () => {
+  it("keeps the early-capture script admin-only and free of PostHog", () => {
     for (const relative of [
       "src/lib/studio-early-error-queue.ts",
       "src/components/admin/StudioHydrationMismatchProbe.tsx",
       "src/components/admin/StudioHydrationMismatchProbeClient.tsx",
       "src/components/admin/StudioClientErrorReporter.tsx",
       "src/middleware.ts",
+      "src/app/admin/layout.tsx",
     ]) {
       const source = readFileSync(join(process.cwd(), relative), "utf8");
       assert.equal(source.toLowerCase().includes("posthog"), false, relative);
     }
 
-    const layout = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
-    assert.match(layout, /x-nl-studio-route/);
-    assert.match(layout, /beforeInteractive/);
-    assert.match(layout, /STUDIO_EARLY_ERROR_CAPTURE_SCRIPT/);
-    // Public PostHog provider stays in root layout; the Studio script tag must not mention it.
-    const scriptStart = layout.indexOf('id="nl-studio-early-error-capture"');
-    assert.notEqual(scriptStart, -1);
-    const scriptBlock = layout.slice(scriptStart, scriptStart + 280);
-    assert.equal(scriptBlock.toLowerCase().includes("posthog"), false);
+    const rootLayout = readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8");
+    assert.equal(rootLayout.includes("STUDIO_EARLY_ERROR_CAPTURE_SCRIPT"), false);
+    assert.equal(rootLayout.includes("headers()"), false);
+    assert.equal(rootLayout.includes("x-nl-studio-route"), false);
+    assert.equal(rootLayout.includes("beforeInteractive"), false);
+
+    const adminLayout = readFileSync(join(process.cwd(), "src/app/admin/layout.tsx"), "utf8");
+    assert.match(adminLayout, /dangerouslySetInnerHTML/);
+    assert.match(adminLayout, /STUDIO_EARLY_ERROR_CAPTURE_SCRIPT/);
+    assert.match(adminLayout, /nl-studio-early-error-capture/);
 
     const middleware = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
-    assert.match(middleware, /x-nl-studio-route/);
+    assert.equal(middleware.includes("x-nl-studio-route"), false);
+    assert.match(
+      middleware,
+      /matcher:\s*\[\s*"\/admin",\s*"\/admin\/:path\*"\s*\]/,
+    );
   });
 });

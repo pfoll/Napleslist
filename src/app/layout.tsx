@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
-import { headers } from "next/headers";
-import Script from "next/script";
 import { PostHogProvider } from "@/components/PostHogProvider";
-import { STUDIO_EARLY_ERROR_CAPTURE_SCRIPT } from "@/lib/studio-early-error-queue";
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from "@/lib/seo";
 import "./globals.css";
 
@@ -76,25 +73,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Middleware sets this only for /admin* so public pages never get the script.
-  const isStudioRoute = (await headers()).get("x-nl-studio-route") === "1";
-
   return (
     <html lang="en">
       <body className={`${fraunces.variable} ${inter.variable} ${jetbrains.variable} antialiased`}>
-        {isStudioRoute ? (
-          <Script
-            id="nl-studio-early-error-capture"
-            strategy="beforeInteractive"
-          >
-            {STUDIO_EARLY_ERROR_CAPTURE_SCRIPT}
-          </Script>
-        ) : null}
         <link
           rel="alternate"
           type="text/plain"
