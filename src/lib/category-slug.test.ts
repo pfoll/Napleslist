@@ -4,6 +4,7 @@ import {
   activeServiceCategories,
   categoryToSlug,
   slugToCategory,
+  vendorBelongsToCategory,
   vendorsInCategory,
 } from "./category-slug";
 import { seedVendors } from "../data/vendors";
@@ -64,31 +65,44 @@ describe("category slug normalization", () => {
     );
   });
 
-  it("does not cross-list roof washing painters into Roofing", () => {
+  it("keeps Hansen Painting in Painting and off Roofing", () => {
     const hansen = seedVendors.find(
       (item) => item.slug === "hansen-painting-hansen-painting-inc",
     );
     assert.ok(hansen);
-    const roofing = vendorsInCategory(seedVendors, "Roofing").map(
-      (item) => item.slug,
-    );
-    assert.equal(roofing.includes("hansen-painting-hansen-painting-inc"), false);
+    assert.equal(hansen?.id, "v2");
     assert.equal(hansen.category, "Painting");
+    assert.equal(vendorBelongsToCategory(hansen!, "Painting"), true);
+    assert.equal(vendorBelongsToCategory(hansen!, "Roofing"), false);
+    assert.equal(
+      vendorsInCategory(seedVendors, "Roofing").some(
+        (item) => item.slug === "hansen-painting-hansen-painting-inc",
+      ),
+      false,
+    );
   });
 
-  it("does not cross-list turf pest lawn vendors into Pest Control", () => {
-    const terra = seedVendors.find(
-      (item) => item.slug === "terra-garden-solutions",
-    );
+  it("keeps Terra Garden in Lawn and off Pest Control", () => {
+    const terra = seedVendors.find((item) => item.slug === "terra-garden-solutions");
     assert.ok(terra);
-    assert.equal(terra.category, "Lawn & Landscaping");
-    const pest = vendorsInCategory(seedVendors, "Pest Control").map(
-      (item) => item.slug,
+    assert.equal(terra?.id, "v-1798326579065");
+    assert.equal(terra?.category, "Lawn & Landscaping");
+    assert.equal(terra?.phone, "(239) 529-6305");
+    assert.equal(terra?.serviceArea, "Bonita Springs, FL; Naples, FL");
+    assert.equal(vendorBelongsToCategory(terra!, "Lawn & Landscaping"), true);
+    assert.equal(vendorBelongsToCategory(terra!, "Pest Control"), false);
+    assert.equal(terra?.blurb.includes("329-7657"), false);
+    assert.equal(
+      vendorsInCategory(seedVendors, "Pest Control").some(
+        (item) => item.slug === "terra-garden-solutions",
+      ),
+      false,
     );
-    assert.equal(pest.includes("terra-garden-solutions"), false);
-    const lawn = vendorsInCategory(seedVendors, "Lawn & Landscaping").map(
-      (item) => item.slug,
+    assert.equal(
+      vendorsInCategory(seedVendors, "Lawn & Landscaping").some(
+        (item) => item.slug === "terra-garden-solutions",
+      ),
+      true,
     );
-    assert.equal(lawn.includes("terra-garden-solutions"), true);
   });
 });

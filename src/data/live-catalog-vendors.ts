@@ -45,6 +45,7 @@ export const liveCatalogVendors: Vendor[] = [
     "founded": null,
     "license": null,
     "blurb": "Southwest Florida lawn care, landscaping, fertilization, weed control, and turf pest control serving Bonita Springs and Naples.",
+    "updatedAt": "2026-12-29",
     "listingTier": "basic",
     "preferred": false,
     "claimed": false,

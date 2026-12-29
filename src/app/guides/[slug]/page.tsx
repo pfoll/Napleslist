@@ -18,6 +18,23 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 
+function GuideIntro({ text }: { text: string }) {
+  const parts = text.split(/(\[[^\]]+\]\([^)]+\))/g);
+  return (
+    <>
+      {parts.map((part, index) => {
+        const match = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (!match) return <span key={`${part}-${index}`}>{part}</span>;
+        return (
+          <Link key={match[2]} href={match[2]!} className="text-[var(--teal)] underline">
+            {match[1]}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
 export function generateStaticParams() {
   return homeownerGuideSlugs().map((slug) => ({ slug }));
 }
@@ -64,6 +81,9 @@ export default async function HomeownerGuidePage({
     : listHomeownerGuides()
         .filter((item) => item.slug !== guide.slug)
         .slice(0, 4));
+  const existingNeighborhoods = guide.neighborhoodSlugs
+    .map((neighborhoodSlug) => getNeighborhood(neighborhoodSlug))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
     <PublicShell>
@@ -100,10 +120,12 @@ export default async function HomeownerGuidePage({
           </nav>
           <p className="eyebrow mt-6">{guide.tags.join(" · ")}</p>
           <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">{guide.title}</h1>
-          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">{guide.intro}</p>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            <GuideIntro text={guide.intro} />
+          </p>
           <p className="mt-4 text-sm text-[var(--muted)]">{guide.readMinutes} min read</p>
           {guide.quickAnswer ? (
-            <aside className="card mt-8 max-w-3xl p-6">
+            <aside id="quick-answer" className="card mt-8 max-w-3xl p-6">
               <p className="eyebrow">Quick Answer</p>
               <p className="mt-3 text-lg text-[var(--muted)]">{guide.quickAnswer}</p>
             </aside>
@@ -197,14 +219,12 @@ export default async function HomeownerGuidePage({
           </div>
         </article>
 
+        {existingNeighborhoods.length ? (
         <article className="card p-8">
           <p className="eyebrow">Neighborhood hubs</p>
           <h2 className="mt-2 font-serif text-3xl">Related Naples neighborhoods</h2>
           <div className="mt-4 flex flex-wrap gap-2">
-            {guide.neighborhoodSlugs.map((neighborhoodSlug) => {
-              const neighborhood = getNeighborhood(neighborhoodSlug);
-              if (!neighborhood) return null;
-              return (
+            {existingNeighborhoods.map((neighborhood) => (
                 <Link
                   key={neighborhood.slug}
                   href={`/neighborhoods/${neighborhood.slug}`}
@@ -212,10 +232,10 @@ export default async function HomeownerGuidePage({
                 >
                   {neighborhood.name}
                 </Link>
-              );
-            })}
+            ))}
           </div>
         </article>
+        ) : null}
 
         <section>
           <p className="eyebrow">Homeowner FAQs</p>

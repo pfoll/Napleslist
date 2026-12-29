@@ -68,16 +68,12 @@ export async function generateMetadata({
     resolved.vendors.length === 0 &&
     (resolved.category === PEST_CONTROL_CATEGORY ||
       resolved.category === ROOFING_CATEGORY);
-  return {
-    ...pageSocialMetadata({
-      title,
-      description,
-      path: `/services/category/${categoryToSlug(resolved.category)}`,
-    }),
-    ...(emptyLicensedTrade
-      ? { robots: { index: false, follow: true } }
-      : {}),
-  };
+  return pageSocialMetadata({
+    title,
+    description,
+    path: `/services/category/${categoryToSlug(resolved.category)}`,
+    robots: emptyLicensedTrade ? { index: false, follow: true } : undefined,
+  });
 }
 
 export default async function ServiceCategoryPage({
@@ -183,15 +179,16 @@ export default async function ServiceCategoryPage({
           </section>
         ) : null}
         {!vendors.length && category !== HOME_WATCH_CATEGORY ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[#f7f1e6] p-6">
-            <p className="text-[var(--ink)]">
-              No public vetted pros are listed in this category yet.
+          <article className="card p-8">
+            <p className="eyebrow">Honest directory status</p>
+            <h2 className="mt-2 font-serif text-3xl">
+              No public vetted pros are listed in this category yet
+            </h2>
+            <p className="mt-3 max-w-3xl text-[var(--muted)]">
+              Naples List does not invent companies to fill an empty category. Use the
+              hiring checks and cost guide on this page while listings are reviewed.
             </p>
-            <p className="mt-2 text-[var(--muted)]">
-              Check back after the next Studio update, or read the matching
-              homeowner cost guide below when one is available.
-            </p>
-          </div>
+          </article>
         ) : null}
         {category === HOME_WATCH_CATEGORY ? (
           <HomeWatchCategoryHub vendorCount={vendors.length} />

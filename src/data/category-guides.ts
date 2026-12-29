@@ -8,6 +8,11 @@ export type CategoryGuideRange = {
   range: string;
 };
 
+export type CategoryGuideLink = {
+  slug: string;
+  linkLabel: string;
+};
+
 export type CategoryGuide = {
   slug: string;
   category: string;
@@ -18,6 +23,9 @@ export type CategoryGuide = {
   priceDisclaimer: string;
   hiringChecklist: string[];
   faqs: CategoryGuideFaq[];
+  guideSlug?: string;
+  linkLabel?: string;
+  extraGuideLinks?: CategoryGuideLink[];
 };
 
 export const TOP_CATEGORY_GUIDE_SLUGS = [
@@ -39,6 +47,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "air-duct-dryer-vent-cleaning": {
     slug: "air-duct-dryer-vent-cleaning",
     category: "Air Duct & Dryer Vent Cleaning",
+    guideSlug: "air-duct-dryer-vent-cleaning-cost",
+    linkLabel: "air duct and dryer vent cleaning cost",
     title: "Naples air duct and dryer vent cost guide",
     intro:
       "Coastal humidity, long AC seasons, and lint in a hot laundry closet make duct and dryer-vent work a practical Naples maintenance item. Use the ranges below to sanity-check a quote, then hire against a written scope.",
@@ -85,6 +95,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "mobile-detailing-ceramic-coating": {
     slug: "mobile-detailing-ceramic-coating",
     category: "Mobile Detailing & Ceramic Coating",
+    guideSlug: "mobile-detailing-ceramic-coating-cost",
+    linkLabel: "mobile detailing and ceramic coating cost",
     title: "Naples mobile detailing and ceramic coating cost guide",
     intro:
       "Gulf sun, sprinkler minerals, and afternoon storms are hard on paint and glass. A mobile detailer who works at the house is convenient. A coating job still needs shade, a clean surface, and a written warranty.",
@@ -131,6 +143,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "mold-inspection-remediation": {
     slug: "mold-inspection-remediation",
     category: "Mold Inspection & Remediation",
+    guideSlug: "mold-inspection-remediation-cost",
+    linkLabel: "mold inspection and remediation cost",
     title: "Naples mold inspection and remediation cost guide",
     intro:
       "Collier County humidity, summer vacancies, and AC drain issues make mold a moisture problem first. Separate the inspection from the cleanup, and keep the assessor independent from the remediator when the job is more than a small spot.",
@@ -177,6 +191,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "hurricane-shutters": {
     slug: "hurricane-shutters",
     category: "Hurricane Shutters",
+    guideSlug: "hurricane-shutters-cost",
+    linkLabel: "hurricane shutter cost",
     title: "Naples hurricane shutter cost guide",
     intro:
       "Shutters are a storm plan, an insurance conversation, and often an HOA review. Compare systems by opening size, motorization, and who will actually deploy them when you are out of town.",
@@ -223,6 +239,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "lawn-landscaping": {
     slug: "lawn-landscaping",
     category: "Lawn & Landscaping",
+    guideSlug: "lawn-landscaping-cost",
+    linkLabel: "lawn and landscaping cost",
     title: "Naples lawn and landscaping cost guide",
     intro:
       "Sandy soil, irrigation clocks, and HOA landscape standards shape most Naples yards. Price the weekly visit separately from design, drainage, and plant replacement after a hard summer.",
@@ -269,6 +287,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   "impact-windows-doors": {
     slug: "impact-windows-doors",
     category: "Impact Windows & Doors",
+    guideSlug: "impact-windows-doors-cost",
+    linkLabel: "impact windows and doors cost",
     title: "Naples impact windows and doors cost guide",
     intro:
       "Impact openings are a product-approval, permit, and installation job. In Naples the quote should also cover HOA review, salt-air hardware, and how the crew protects floors and lanais during a whole-house replacement.",
@@ -315,6 +335,8 @@ export const CATEGORY_GUIDES: Record<TopCategoryGuideSlug, CategoryGuide> = {
   painting: {
     slug: "painting",
     category: "Painting",
+    guideSlug: "painting-cost",
+    linkLabel: "painting cost",
     title: "Naples painting cost guide",
     intro:
       "Sun, salt air, and afternoon storms shorten paint life on Naples exteriors. Interior work is more about prep, ceiling height, and furniture. Either way, the quote should name products, coats, and who moves the patio furniture.",
@@ -364,6 +386,8 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   "water-damage-restoration": {
     slug: "water-damage-restoration",
     category: "Water Damage Restoration",
+    guideSlug: "water-damage-restoration-cost",
+    linkLabel: "water damage restoration cost",
     title: "Naples water damage restoration cost guide",
     intro:
       "Naples water losses come from supply lines, AC drain pans, roof leaks, and wind-driven rain. Extraction and drying come first. Rebuild waits until moisture readings say the structure is dry.",
@@ -410,6 +434,8 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   hvac: {
     slug: "hvac",
     category: "HVAC",
+    guideSlug: "ac-repair-hvac-service-cost",
+    linkLabel: "AC repair and HVAC service cost",
     title: "Naples AC repair and HVAC cost guide",
     intro:
       "Naples houses run cooling most of the year. A useful HVAC quote separates a drain-line clog, a capacitor, and a full replacement, and it names who pulls the permit if equipment changes.",
@@ -450,6 +476,8 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   pool: {
     slug: "pool",
     category: "Pool",
+    guideSlug: "pool-service-repair-cost",
+    linkLabel: "pool service and repair cost",
     title: "Naples pool service and repair cost guide",
     intro:
       "Naples pools fight heat, afternoon storms, and summer vacancy. Price weekly service separately from a green-to-clean recovery or equipment repair.",
@@ -490,7 +518,15 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   plumbing: {
     slug: "plumbing",
     category: "Plumbing",
-    title: "Naples plumbing and water heater cost guide",
+    guideSlug: "plumbing-water-heater-cost",
+    linkLabel: "plumbing and water heater cost",
+    extraGuideLinks: [
+      {
+        slug: "plumber-cost-naples-florida",
+        linkLabel: "Naples plumber cost and license",
+      },
+    ],
+    title: "Naples water heater and seasonal shutoff guide",
     intro:
       "Hard water, irrigation tie-ins, and vacant summer houses shape most Naples plumbing calls. Know where the main shutoff lives before you leave town.",
     priceIntro:
@@ -530,6 +566,8 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   roofing: {
     slug: "roofing",
     category: "Roofing",
+    guideSlug: "roof-repair-hurricane-inspection-cost",
+    linkLabel: "roof repair and hurricane inspection cost",
     title: "Naples roof repair and hurricane inspection cost guide",
     intro:
       "A Naples roof quote should separate a leak trace, a tile or shingle repair, and a hurricane inspection. Wind and summer storms find flashing, valleys, and fastener lines.",
@@ -570,6 +608,8 @@ export const EXTRA_CATEGORY_GUIDES: Record<string, CategoryGuide> = {
   "pest-control": {
     slug: "pest-control",
     category: "Pest Control",
+    guideSlug: "pest-control-termite-cost",
+    linkLabel: "pest control and termite cost",
     title: "Naples pest control and termite cost guide",
     intro:
       "Naples pest work is a humidity and landscape story: ants after rain, rodents in vacant garages, and subterranean termites in older wood.",

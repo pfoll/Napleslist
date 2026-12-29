@@ -37,6 +37,7 @@ export type HomeownerGuide = {
 };
 
 const PUBLISHED = "2026-12-28";
+const SHIPPED = "2026-12-29";
 const PRICE_DISCLAIMER =
   "These figures are typical Southwest Florida and Naples estimates, not quotes or guarantees. Final cost varies by home size, scope, access, and materials.";
 
@@ -52,11 +53,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Indoor air", "HVAC"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["air-duct-dryer-vent-cleaning", "hvac"],
     neighborhoodSlugs: ["pelican-bay", "north-naples", "old-naples"],
     intro:
       "Coastal humidity, long AC seasons, and lint in a hot laundry closet make duct and dryer-vent work a practical Naples maintenance item. Use the ranges below to sanity-check a quote, then hire against a written scope.",
+    quickAnswer:
+      "Whole-home air duct cleaning for a typical single-system Naples home often lands around $300 to $600, and standalone dryer vent cleaning commonly runs $100 to $200. A duct and dryer vent package is listed at $350 to $750. Larger homes, a second system, and heavy buildup cost more.",
     ranges: [
       { label: "Whole-home air duct cleaning, one system", range: "$300 to $600" },
       { label: "Standalone dryer vent cleaning", range: "$100 to $200" },
@@ -101,6 +104,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Routine duct and dryer vent cleaning usually does not need a permit. Repair, replacement, or HVAC equipment work can. If the quote includes mechanical changes, ask who pulls the permit.",
       },
     ],
+    relatedGuideSlugs: [
+      "ac-repair-hvac-service-cost",
+      "mold-inspection-remediation-cost",
+      "5000-ac-rule-naples-florida",
+      "snowbird-house-closing-checklist",
+    ],
   },
   {
     slug: "ac-repair-hvac-service-cost",
@@ -113,11 +122,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 8,
     tags: ["Cost guide", "HVAC", "Humidity"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["hvac", "air-duct-dryer-vent-cleaning"],
     neighborhoodSlugs: ["north-naples", "pelican-bay", "port-royal"],
     intro:
       "Naples houses run cooling most of the year. A useful HVAC quote separates a drain-line clog, a capacitor, and a full replacement, and it names who pulls the Collier County permit if equipment changes.",
+    quickAnswer:
+      "A Naples AC diagnostic or service call often runs about $95 to $195, and common repairs such as a capacitor, contactor, or drain-line clearing commonly land around $150 to $650. Central system replacement for a typical single-family home is listed at $7,500 to $16,000 or more. Look up the Florida CAC license before hiring.",
     ranges: [
       { label: "Seasonal AC tune-up", range: "$89 to $189" },
       { label: "Diagnostic or service call", range: "$95 to $195" },
@@ -162,6 +173,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Yes for repair and replacement of AC equipment. Look up the Florida CAC license yourself on myfloridalicense.com and ask who pulls the Collier County or municipal permit.",
       },
     ],
+    relatedGuideSlugs: [
+      "5000-ac-rule-naples-florida",
+      "air-duct-dryer-vent-cleaning-cost",
+      "mold-inspection-remediation-cost",
+      "snowbird-house-closing-checklist",
+    ],
   },
   {
     slug: "pool-service-repair-cost",
@@ -174,11 +191,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Pool", "Lanai"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["pool"],
     neighborhoodSlugs: ["briarwood", "port-royal", "park-shore"],
     intro:
       "Naples pools fight heat, afternoon storms, and summer vacancy. Price weekly service separately from a green-to-clean recovery, a pump replacement, or cage work after a storm.",
+    quickAnswer:
+      "Weekly residential pool service in Naples often lands around $90 to $160 per month, depending on pool size, screen enclosure, and whether chemicals are included. A green-to-clean recovery commonly runs about $250 to $600, and pump, filter, or salt-cell repair is listed at $180 to $1,200. Keep summer service running if the house sits empty.",
     ranges: [
       { label: "Weekly residential pool service", range: "$90 to $160 per month" },
       { label: "Green-to-clean recovery", range: "$250 to $600" },
@@ -223,6 +242,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "No. Keep a written summer schedule, confirm the pump run time, and ask the tech to check the water after heavy rain. Restarting a neglected pool costs more than keeping it on route.",
       },
     ],
+    relatedGuideSlugs: [
+      "snowbird-house-closing-checklist",
+      "naples-hurricane-season-prep-checklist",
+      "home-watch-cost",
+      "lawn-landscaping-cost",
+    ],
   },
   {
     slug: "roof-repair-hurricane-inspection-cost",
@@ -235,11 +260,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 8,
     tags: ["Cost guide", "Roofing", "Hurricane"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["roofing", "hurricane-shutters"],
     neighborhoodSlugs: ["old-naples", "port-royal", "north-naples"],
     intro:
       "A Naples roof quote should separate a leak trace, a tile or shingle repair, and a hurricane inspection. Wind, salt air, and summer storms find the same flashing, valleys, and fastener lines every season.",
+    quickAnswer:
+      "A pre-storm or insurance roof inspection in Naples often lands around $150 to $450, and roof leak diagnosis about $150 to $400. Minor tile, shingle, or flashing repair commonly runs $350 to $1,500, and larger repairs after wind or water intrusion are listed at $1,500 to $8,000 or more. Most roof repair needs a permit and a licensed contractor.",
     ranges: [
       { label: "Roof leak diagnosis", range: "$150 to $400" },
       { label: "Minor tile, shingle, or flashing repair", range: "$350 to $1,500" },
@@ -284,6 +311,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Book before June if you can. After a named storm is already on the forecast, crews are scarce. Pair the roof check with gutter cleaning and shutter or impact-glass checks.",
       },
     ],
+    relatedGuideSlugs: [
+      "naples-hurricane-season-prep-checklist",
+      "hurricane-shutters-cost",
+      "impact-windows-doors-cost",
+      "water-damage-restoration-cost",
+    ],
   },
   {
     slug: "plumbing-water-heater-cost",
@@ -296,11 +329,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Plumbing", "Snowbird"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["plumbing", "hvac"],
     neighborhoodSlugs: ["north-naples", "old-naples", "briarwood"],
     intro:
-      "Hard water, irrigation tie-ins, and vacant summer houses shape most Naples plumbing calls. Separate a drain clear, a fixture repair, and a water heater replacement, and know where the main shutoff lives before you leave town.",
+      "Hard water, irrigation tie-ins, and vacant summer houses shape most Naples plumbing calls. Separate a drain clear, a fixture repair, and a water heater replacement, and know where the main shutoff lives before you leave town. For hourly rates, license checks, slab leaks, and repiping, see the [Naples plumber cost and license guide](/guides/plumber-cost-naples-florida).",
+    quickAnswer:
+      "A plumbing service call in Naples often runs about $95 to $195, and drain clearing commonly lands around $150 to $450. Fixture, valve, or supply-line repair is listed at $175 to $650, and tank water heater replacement often lands around $1,200 to $2,800. Look up the Florida CFC or RF plumbing license and ask who pulls the water heater permit.",
     ranges: [
       { label: "Plumbing service call", range: "$95 to $195" },
       { label: "Drain clearing", range: "$150 to $450" },
@@ -362,11 +397,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Pest", "Termite"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["pest-control", "lawn-landscaping"],
     neighborhoodSlugs: ["briarwood", "north-naples", "old-naples"],
     intro:
       "Naples pest work is a humidity and landscape story: ants after rain, rodents in vacant garages, and subterranean termites in older wood. Price a monthly route separately from a WDO inspection or tenting job.",
+    quickAnswer:
+      "A routine pest visit in Naples often lands around $40 to $75. A termite or WDO inspection commonly runs $75 to $175, and localized termite treatment about $400 to $1,500. Whole-house tent fumigation often runs about $1,200 to $3,500 or more. Look up the pest-control license and keep summer service running if the house sits empty.",
     ranges: [
       { label: "Quarterly or monthly pest visit", range: "$40 to $75 per visit" },
       { label: "Termite or WDO inspection", range: "$75 to $175" },
@@ -411,6 +448,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Yes. Vacant houses still attract ants, rodents, and moisture pests. Keep a written summer schedule and ask the tech to check the garage, water heater closet, and lanai.",
       },
     ],
+    relatedGuideSlugs: [
+      "lawn-landscaping-cost",
+      "snowbird-house-closing-checklist",
+      "home-watch-cost",
+      "mold-inspection-remediation-cost",
+    ],
   },
   {
     slug: "water-damage-restoration-cost",
@@ -423,11 +466,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 8,
     tags: ["Cost guide", "Water damage", "Storm"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["water-damage-restoration", "mold-inspection-remediation", "plumbing"],
     neighborhoodSlugs: ["old-naples", "pelican-bay", "port-royal"],
     intro:
       "Naples water losses come from supply lines, AC drain pans, roof leaks, and storm surge or wind-driven rain. The first job is extraction and drying. Rebuild comes after moisture readings say the structure is dry.",
+    quickAnswer:
+      "Limited emergency water extraction in Naples can start around $500 to $1,500, and drying and moisture monitoring for a typical room often lands around $1,500 to $4,000. Larger multi-room mitigation is listed at $4,000 to $12,000 or more. Start drying promptly, because Naples humidity can turn a dry-out into mold work.",
     ranges: [
       { label: "Emergency water extraction, limited area", range: "$500 to $1,500" },
       { label: "Drying and moisture monitoring, typical room", range: "$1,500 to $4,000" },
@@ -472,6 +517,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "If materials stay wet, or if you already see growth, bring in a Florida-licensed mold assessor for a meaningful inspection. Keep drying and remediation scopes separate when the area is more than a small patch.",
       },
     ],
+    relatedGuideSlugs: [
+      "mold-inspection-remediation-cost",
+      "plumbing-water-heater-cost",
+      "roof-repair-hurricane-inspection-cost",
+      "naples-hurricane-season-prep-checklist",
+    ],
   },
   {
     slug: "mobile-detailing-ceramic-coating-cost",
@@ -484,11 +535,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 6,
     tags: ["Cost guide", "Auto", "Coastal"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["mobile-detailing-ceramic-coating"],
     neighborhoodSlugs: ["park-shore", "port-royal", "pelican-bay"],
     intro:
       "Gulf sun, sprinkler minerals, and afternoon storms are hard on paint and glass. A mobile detailer who works at the house is convenient. A coating job still needs shade, a clean surface, and a written warranty.",
+    quickAnswer:
+      "A mobile maintenance wash and interior refresh in Naples often runs about $125 to $250, and a full interior and exterior detail commonly lands around $200 to $450. Paint correction is listed at $400 to $1,200, and professional ceramic coating at $800 to $2,300. Ask for the coating product, layers, and written warranty.",
     ranges: [
       { label: "Maintenance wash and interior refresh", range: "$125 to $250" },
       { label: "Full interior and exterior detail", range: "$200 to $450" },
@@ -533,6 +586,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Often yes, but many associations limit driveway work, water use, and hours. Check the HOA or condo rules first, and ask how they contain runoff.",
       },
     ],
+    relatedGuideSlugs: [
+      "snowbird-house-closing-checklist",
+      "home-watch-cost",
+      "painting-cost",
+      "pool-service-repair-cost",
+    ],
   },
   {
     slug: "mold-inspection-remediation-cost",
@@ -545,11 +604,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Mold", "Humidity"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["mold-inspection-remediation", "water-damage-restoration", "hvac"],
     neighborhoodSlugs: ["pelican-bay", "old-naples", "north-naples"],
     intro:
       "Collier County humidity, summer vacancies, and AC drain issues make mold a moisture problem first. Separate the inspection from the cleanup, and keep the assessor independent from the remediator when the job is more than a small spot.",
+    quickAnswer:
+      "A residential mold inspection in the Naples area often lands around $250 to $700, and lab samples, if recommended, commonly add about $250 to $500. Limited remediation is listed at $1,500 to $3,500, and larger remediation with containment at $3,500 to $6,000 or more. Use a Florida-licensed mold assessor and remediator, and fix the moisture source first.",
     ranges: [
       { label: "Residential mold inspection", range: "$250 to $700" },
       { label: "Lab samples, when recommended", range: "$250 to $500" },
@@ -562,6 +623,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Find the moisture before the cleanup",
         paragraphs: [
           "AC condensate, a roof leak, a plumbing drip, or a house closed up for the summer are the usual Naples sources. Cleanup without drying is a repeat visit.",
+        ],
+      },
+      {
+        heading: "What the inspection report should include",
+        paragraphs: [
+          "Ask for moisture meter readings by room, photos of each affected area, and a note on the likely moisture source, such as an AC condensate line, a roof leak, a plumbing drip, or a house closed up for the summer. If lab samples are recommended, ask what each sample is meant to confirm. For remediation, ask for a written protocol that names containment, removal, cleaning, drying, and the clearance check, and ask who confirms the area is dry before walls are closed.",
         ],
       },
       {
@@ -593,6 +660,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "For a small, obvious spot some owners keep one vendor. For a larger job, an independent assessment protects you. Ask who is measuring moisture and who is clearing the work.",
       },
     ],
+    relatedGuideSlugs: [
+      "water-damage-restoration-cost",
+      "ac-repair-hvac-service-cost",
+      "air-duct-dryer-vent-cleaning-cost",
+      "snowbird-house-closing-checklist",
+    ],
   },
   {
     slug: "hurricane-shutters-cost",
@@ -605,11 +678,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Hurricane", "Shutters"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["hurricane-shutters", "impact-windows-doors"],
     neighborhoodSlugs: ["park-shore", "port-royal", "old-naples"],
     intro:
       "Shutters are a storm plan, an insurance conversation, and often an HOA review. Compare systems by opening size, motorization, and who will actually deploy them when you are out of town.",
+    quickAnswer:
+      "Installed storm panels in Naples are listed at $10 to $20 per square foot, accordion shutters at $15 to $35, and roll-down shutters at $25 to $65. A whole-house shutter package commonly lands around $5,000 to $25,000 or more. Permanent systems generally need a permit and Florida product approval, and many HOAs review shutters before fabrication.",
     ranges: [
       { label: "Storm panels, installed", range: "$10 to $20 per sq ft" },
       { label: "Accordion shutters, installed", range: "$15 to $35 per sq ft" },
@@ -622,6 +697,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Deployment when the house is empty",
         paragraphs: [
           "Snowbird owners need a named person who can close shutters if a storm forms while they are away. Motors fail when tracks pack with sand and salt.",
+        ],
+      },
+      {
+        heading: "Shutter type and who closes them",
+        paragraphs: [
+          "Storm panels are the lowest installed cost per square foot, but someone has to lift and bolt each panel before a storm. Accordion shutters stay mounted beside the opening and close by hand. Roll-down shutters can be motorized, which helps when the owner is away, but the motor, switch, and tracks need service. Price the deployment plan with the hardware: name who closes the shutters, where the panel hardware is stored, and how that person gets in if you are out of town.",
         ],
       },
       {
@@ -653,6 +734,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Many Naples associations review shutter color, housings, and tracks through the ARC. Get that approval in writing before fabrication.",
       },
     ],
+    relatedGuideSlugs: [
+      "impact-windows-doors-cost",
+      "impact-window-rebates-naples-florida",
+      "naples-hurricane-season-prep-checklist",
+      "roof-repair-hurricane-inspection-cost",
+    ],
   },
   {
     slug: "lawn-landscaping-cost",
@@ -665,11 +752,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 6,
     tags: ["Cost guide", "Lawn", "Irrigation"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["lawn-landscaping", "tree-services"],
     neighborhoodSlugs: ["briarwood", "north-naples", "pelican-bay"],
     intro:
       "Sandy soil, irrigation clocks, and HOA landscape standards shape most Naples yards. Price the weekly visit separately from design, drainage, and plant replacement after a hard summer.",
+    quickAnswer:
+      "A weekly or biweekly mowing visit in Naples often runs about $40 to $75, and monthly lawn maintenance commonly lands around $130 to $250. An irrigation service call is listed at $95 to $250, and a landscape refresh or bed renovation at $1,500 to $8,000 or more. Many HOAs require ARC approval before changing street-facing hedges, palms, or beds.",
     ranges: [
       { label: "Weekly or biweekly mowing visit", range: "$40 to $75" },
       { label: "Monthly lawn maintenance", range: "$130 to $250" },
@@ -714,6 +803,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Often yes, especially for street-facing hedges, palms, and bed redesigns. Read the ARC rules before plants are ordered.",
       },
     ],
+    relatedGuideSlugs: [
+      "pest-control-termite-cost",
+      "snowbird-house-closing-checklist",
+      "pool-service-repair-cost",
+      "home-watch-cost",
+    ],
   },
   {
     slug: "impact-windows-doors-cost",
@@ -726,11 +821,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 7,
     tags: ["Cost guide", "Impact glass", "Hurricane"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["impact-windows-doors", "hurricane-shutters"],
     neighborhoodSlugs: ["park-shore", "port-royal", "old-naples"],
     intro:
       "Impact openings are a product-approval, permit, and installation job. In Naples the quote should also cover HOA review, salt-air hardware, and how the crew protects floors and lanais during a whole-house replacement.",
+    quickAnswer:
+      "Installed impact windows in Naples often run about $800 to $2,000 per opening, and an impact sliding glass door about $2,500 to $6,500. Many whole-house replacements land around $12,000 to $40,000 or more, with larger or custom homes higher. Replacement generally needs a permit, Florida product approval, and an inspection.",
     ranges: [
       { label: "Impact window, installed", range: "$800 to $2,000 per opening" },
       { label: "Impact sliding glass door, installed", range: "$2,500 to $6,500" },
@@ -775,6 +872,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "They can help with wind-mitigation credits, but savings depend on the carrier and the rest of the house. Ask your agent what documentation they need after the permit is closed.",
       },
     ],
+    relatedGuideSlugs: [
+      "impact-window-rebates-naples-florida",
+      "hurricane-shutters-cost",
+      "naples-hurricane-season-prep-checklist",
+      "roof-repair-hurricane-inspection-cost",
+    ],
   },
   {
     slug: "painting-cost",
@@ -787,11 +890,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 6,
     tags: ["Cost guide", "Painting", "Coastal"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["painting"],
     neighborhoodSlugs: ["old-naples", "north-naples", "park-shore"],
     intro:
       "Sun, salt air, and afternoon storms shorten paint life on Naples exteriors. Interior work is more about prep, ceiling height, and furniture. Either way, the quote should name products, coats, and who moves the patio furniture.",
+    quickAnswer:
+      "A typical single-story interior repaint in Naples often lands around $5,500 to $9,500, or about $3 to $7 per square foot of painted surface. An exterior repaint commonly runs about $6,500 to $15,000, and cabinet painting or refinishing $3,000 to $8,000. Chalky stucco, mildew, and irrigation overspray must come off before coating.",
     ranges: [
       { label: "Interior repaint, typical single-story home", range: "$5,500 to $9,500" },
       { label: "Interior painting", range: "$3 to $7 per sq ft of painted surface" },
@@ -835,6 +940,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Many associations require ARC approval for exterior colors. Get that approval before the crew starts. Interior work usually does not need HOA review.",
       },
     ],
+    relatedGuideSlugs: [
+      "roof-repair-hurricane-inspection-cost",
+      "impact-windows-doors-cost",
+      "water-damage-restoration-cost",
+      "mold-inspection-remediation-cost",
+    ],
   },
   {
     slug: "naples-hurricane-season-prep-checklist",
@@ -847,7 +958,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 9,
     tags: ["Checklist", "Hurricane", "Storm"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: [
       "hurricane-shutters",
       "impact-windows-doors",
@@ -862,6 +973,8 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     neighborhoodSlugs: ["port-royal", "park-shore", "old-naples", "pelican-bay"],
     intro:
       "Hurricane season in Naples is a house plan, not a grocery run. Use this checklist for impact glass or shutters, generator and surge protection, roof and gutter inspection, flood readiness, and lanai or pool prep. Collier County alerts still control evacuation. This list is home prep, not official emergency instruction.",
+    quickAnswer:
+      "Start Naples hurricane prep in spring, before shutter, roof, and generator work books up. Hurricane season runs June 1 through November 30. Before a storm, deploy shutters or confirm impact openings and store lanai furniture. If water enters, photograph the damage and start drying. Collier County alerts control evacuation.",
     sections: [
       {
         heading: "Before the season starts",
@@ -924,6 +1037,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "If it is safe, stop the source, photograph the damage, and call a water-damage restoration crew for extraction and drying. Waiting in Naples humidity turns a dry-out into mold work.",
       },
     ],
+    relatedGuideSlugs: [
+      "hurricane-shutters-cost",
+      "impact-windows-doors-cost",
+      "roof-repair-hurricane-inspection-cost",
+      "snowbird-house-closing-checklist",
+    ],
   },
   {
     slug: "snowbird-house-closing-checklist",
@@ -936,7 +1055,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 8,
     tags: ["Checklist", "Snowbird", "Summer"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: [
       "hvac",
       "plumbing",
@@ -949,6 +1068,8 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     neighborhoodSlugs: ["pelican-bay", "park-shore", "north-naples", "old-naples"],
     intro:
       "Seasonal Naples owners leave in spring and come back to humidity, irrigation, and hurricane season. Close the house with a written plan: AC on a humidistat, water and water-heater decisions, shutter and lanai prep, and named vendors for pool, lawn, pest, and home-watch visits.",
+    quickAnswer:
+      "Before leaving a Naples house for the summer, set cooling around 76 to 78 F and clear the condensate drain line. Many owners shut the domestic water main and leave irrigation on a separate valve. Keep pool, lawn, and pest service running. Home watch commonly visits every one to two weeks, plus after heavy rain or a named storm.",
     sections: [
       {
         heading: "AC, humidity, and drain lines",
@@ -1008,6 +1129,12 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "A common pattern is a visit every one to two weeks, plus an extra check after heavy rain or a named storm. Ask for photos of the AC thermostat, ceilings, and any water on the floor.",
       },
+    ],
+    relatedGuideSlugs: [
+      "home-watch-cost",
+      "naples-hurricane-season-prep-checklist",
+      "pool-service-repair-cost",
+      "plumbing-water-heater-cost",
     ],
   },
   {
@@ -1379,7 +1506,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
   {
     slug: "plumber-cost-naples-florida",
     title: "Naples Plumber Cost and How to Vet a Licensed Florida Plumber",
-    seoTitle: "Naples Plumber Cost Florida | Naples List",
+    seoTitle: "Naples Plumber Cost and License Checks | Naples List",
     summary:
       "Naples plumber rates, water heater and slab leak ranges, CFC license checks, and Collier County permit rules for homeowners.",
     description:
@@ -1387,7 +1514,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     readMinutes: 12,
     tags: ["Cost guide", "Plumbing", "License check"],
     datePublished: PUBLISHED,
-    dateModified: PUBLISHED,
+    dateModified: SHIPPED,
     categorySlugs: ["plumbing"],
     neighborhoodSlugs: ["north-naples", "old-naples", "briarwood", "pelican-bay"],
     intro:
@@ -1474,11 +1601,6 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
           "Published 2026 Florida guides put standard daytime plumber labor at about $45 to $150 per hour, with some guides listing up to $200. Emergency, night, and weekend labor is commonly listed at about $125 to $300 per hour. Many companies also charge a service call fee, often listed around $65 to $200, so ask for the full job price in writing.",
       },
       {
-        question: "What do plumbers charge per hour in Florida?",
-        answer:
-          "This is the same question in the wording Google shows for plumber Naples FL. Standard daytime labor in published 2026 Florida guides is about $45 to $150 per hour. Naples List lists a typical Naples plumbing service call at $95 to $195, which is a visit price rather than an hourly rate.",
-      },
-      {
         question: "What does a good plumber charge per hour?",
         answer:
           "A good plumber is not defined by the lowest hourly rate. Published Florida daytime rates cluster around $45 to $150 per hour, and emergency rates run higher. Judge the written total, the license status, the permit plan, and the warranty. A cheap hourly rate with a long clock, or a quote that skips the permit, is not a bargain.",
@@ -1487,11 +1609,6 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         question: "What is the best way to find a good plumber?",
         answer:
           "Verify the license at myfloridalicense.com, ask for insurance, and get the diagnosis and price in writing before work starts. For a larger job, compare two written quotes and check that each one says who pulls the permit. You can start with the Naples plumbing listings on Naples List and call the company directly.",
-      },
-      {
-        question: "What is the best way to find a plumber?",
-        answer:
-          "Use the same checks: an active CFC or RF license that matches the company name, proof of insurance, a written price, and a clear answer on permits. Local listings that show the company's own phone number let you talk to the plumber instead of a lead service.",
       },
       {
         question: "How much does an emergency plumber cost in Naples?",

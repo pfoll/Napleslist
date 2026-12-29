@@ -86,6 +86,10 @@ describe("llms.txt builders", () => {
     assert.equal(text.includes("https://napleslist.com/guides"), true);
     assert.equal(neighborhoods.length, 6);
     assert.equal(guides.length, 19);
+    assert.equal(text.includes("### How much do hurricane shutters cost in Naples?"), true);
+    assert.equal(text.includes("### How much does mold inspection and remediation cost in Naples?"), true);
+    assert.equal(text.includes("### How much does AC repair cost in Naples?"), true);
+    assert.equal(text.includes("### How much does it cost to paint a house in Naples?"), true);
     for (const neighborhood of neighborhoods) {
       assert.equal(
         text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),
@@ -146,6 +150,18 @@ describe("llms.txt builders", () => {
         category,
       );
     }
+    assert.equal(text.includes("## Neighborhood hubs"), true);
+    for (const neighborhood of listNeighborhoods()) {
+      assert.equal(
+        text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),
+        true,
+        neighborhood.slug,
+      );
+    }
+    for (const guide of listHomeownerGuides()) {
+      assert.equal(text.includes(`- Quick answer: ${guide.quickAnswer}`), true, guide.slug);
+    }
+    assert.equal(text.includes("Listed vetted pros:"), true);
     assertPublicSafe("llms-full.txt", text);
     const leaked = seedVendors[0] as Vendor;
     assert.equal("pipelineStage" in leaked, true);

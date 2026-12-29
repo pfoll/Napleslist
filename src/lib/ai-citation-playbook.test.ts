@@ -50,14 +50,14 @@ describe("AI citation playbook upgrades and plumber cost guide", () => {
   it("keeps plumber guide SEO title <= 60 and description <= 155 with primary keywords", () => {
     const guide = getHomeownerGuide(PLUMBER_SLUG)!;
     const title = guidePageTitle(guide);
-    assert.equal(title, "Naples Plumber Cost Florida | Naples List");
+    assert.equal(title, "Naples Plumber Cost and License Checks | Naples List");
     assert.equal(metaCharCount(title) <= 60, true);
     assert.equal(metaCharCount(guide.description) <= 155, true);
     assert.equal(metaCharCount(guide.description) >= 70, true);
     const titleLower = title.toLowerCase();
     assert.equal(titleLower.includes("naples"), true);
     assert.equal(titleLower.includes("plumber cost"), true);
-    assert.equal(titleLower.includes("florida"), true);
+    assert.equal(titleLower.includes("license"), true);
     assert.equal(guide.description.toLowerCase().includes("naples"), true);
     assert.equal(guide.description.toLowerCase().includes("plumber"), true);
     assert.equal(guide.description.toLowerCase().includes("florida"), true);

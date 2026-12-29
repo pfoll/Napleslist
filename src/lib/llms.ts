@@ -121,6 +121,30 @@ function llmsQuickAnswers(): LlmsQuickAnswer[] {
       fallback:
         "The $5,000 AC rule multiplies your system's age in years by the repair estimate. If the result is over $5,000, lean toward replacement; under $5,000, lean toward repair. It is a contractor rule of thumb, not a law. In Naples, common AC repairs typically run about $150 to $650 and central replacement about $7,500 to $16,000 or more.",
     },
+    {
+      heading: "How much do hurricane shutters cost in Naples?",
+      slug: "hurricane-shutters-cost",
+      fallback:
+        "Installed storm panels in Naples are listed at $10 to $20 per square foot, accordion shutters at $15 to $35, and roll-down shutters at $25 to $65. A whole-house shutter package commonly lands around $5,000 to $25,000 or more. Permanent systems generally need a permit and Florida product approval, and many HOAs review shutters before fabrication.",
+    },
+    {
+      heading: "How much does mold inspection and remediation cost in Naples?",
+      slug: "mold-inspection-remediation-cost",
+      fallback:
+        "A residential mold inspection in the Naples area often lands around $250 to $700, and lab samples, if recommended, commonly add about $250 to $500. Limited remediation is listed at $1,500 to $3,500, and larger remediation with containment at $3,500 to $6,000 or more. Use a Florida-licensed mold assessor and remediator, and fix the moisture source first.",
+    },
+    {
+      heading: "How much does AC repair cost in Naples?",
+      slug: "ac-repair-hvac-service-cost",
+      fallback:
+        "A Naples AC diagnostic or service call often runs about $95 to $195, and common repairs such as a capacitor, contactor, or drain-line clearing commonly land around $150 to $650. Central system replacement for a typical single-family home is listed at $7,500 to $16,000 or more. Look up the Florida CAC license before hiring.",
+    },
+    {
+      heading: "How much does it cost to paint a house in Naples?",
+      slug: "painting-cost",
+      fallback:
+        "A typical single-story interior repaint in Naples often lands around $5,500 to $9,500, or about $3 to $7 per square foot of painted surface. An exterior repaint commonly runs about $6,500 to $15,000, and cabinet painting or refinishing $3,000 to $8,000. Chalky stucco, mildew, and irrigation overspray must come off before coating.",
+    },
   ];
 
   return entries.map((entry) => {
@@ -234,6 +258,8 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
   const categories = publicLlmsCategories(vendors);
   const lastUpdated = catalogLastUpdated(vendors);
   const guides = listHomeownerGuides();
+  const neighborhoods = listNeighborhoods();
+  const categoryGuides = listCategoryGuides();
 
   const lines = [
     `# ${LLMS_PAGE_TITLE} Full Directory`,
@@ -267,12 +293,34 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     lines.push("");
   }
 
+  lines.push("## Neighborhood hubs");
+  lines.push("");
+  for (const neighborhood of neighborhoods) {
+    lines.push(
+      `- [${cleanCopy(neighborhood.name)}](${absoluteUrl(`/neighborhoods/${neighborhood.slug}`)})`,
+    );
+  }
+  lines.push("");
+
   for (const category of categories) {
     const slug = categoryToSlug(category);
     const members = vendorsInCategory(vendors, category);
+    const categoryGuide = categoryGuides.find((guide) => guide.slug === slug);
+    const matchingGuides = [
+      categoryGuide?.guideSlug,
+      ...(categoryGuide?.extraGuideLinks ?? []).map((link) => link.slug),
+    ].filter((guideSlug): guideSlug is string => Boolean(guideSlug));
     lines.push(`## ${cleanCopy(category)}`);
     lines.push("");
     lines.push(`Canonical category: ${absoluteUrl(`/services/category/${slug}`)}`);
+    lines.push(`Listed vetted pros: ${members.length}`);
+    if (matchingGuides.length) {
+      lines.push(
+        `Matching guides: ${matchingGuides
+          .map((guideSlug) => absoluteUrl(`/guides/${guideSlug}`))
+          .join(", ")}`,
+      );
+    }
     lines.push("");
     if (!members.length) {
       lines.push("No public vetted pros are listed in this category yet.");

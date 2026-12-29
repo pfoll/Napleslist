@@ -69,7 +69,7 @@ export function localityFromServiceArea(
   const match = trimmed.match(/^([^,]+),\s*(FL|Florida)$/i);
   if (!match?.[1]) return undefined;
   const city = match[1].trim();
-  if (/\band\b/i.test(city)) return undefined;
+  if (/\band\b|;|\//i.test(city)) return undefined;
   return normalizeCity(city);
 }
 
