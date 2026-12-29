@@ -29,6 +29,7 @@ export type PublicVendor = Pick<
   | "preferred"
   | "claimed"
   | "verifiedLicense"
+  | "licenseVerifiedAt"
   | "rating"
   | "reviewCount"
   | "updatedAt"
@@ -462,6 +463,15 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     license,
     blurb: cleanBlurb({ ...vendor, displayName, category }),
     verifiedLicense,
+    licenseVerifiedAt:
+      vendor.licenseVerifiedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.licenseVerifiedAt)
+        ? vendor.licenseVerifiedAt.slice(0, 10)
+        : verifiedLicense && vendor.studioLicenseChecked
+          ? vendor.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.updatedAt)
+            ? vendor.updatedAt.slice(0, 10)
+            : null
+          : vendor.licenseVerifiedAt ?? null,
+    doNotContact: vendor.doNotContact === true,
     decisionMakerName: vendor.decisionMakerName?.trim() || null,
     decisionMakerTitle: vendor.decisionMakerTitle?.trim() || null,
     decisionMakerEmail: vendor.decisionMakerEmail?.trim() || null,
@@ -515,6 +525,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     preferred: placed.preferred,
     claimed: normalized.claimed,
     verifiedLicense: hasRealFlLicense(normalized),
+    licenseVerifiedAt: normalized.licenseVerifiedAt ?? null,
     rating: normalized.rating ?? null,
     reviewCount: normalized.reviewCount ?? null,
     updatedAt: normalized.updatedAt,

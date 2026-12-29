@@ -22,7 +22,12 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { getCachedPublicVendors } from "@/lib/public-vendors";
-import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
+import {
+  HOME_WATCH_CATEGORY,
+  PEST_CONTROL_CATEGORY,
+  ROOFING_CATEGORY,
+  type Vendor,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +64,15 @@ export async function generateMetadata({
   }
   const title = categoryPageTitle(resolved.category);
   const description = categoryPageDescription(resolved.category);
+  const emptyLicensedTrade =
+    resolved.vendors.length === 0 &&
+    (resolved.category === PEST_CONTROL_CATEGORY ||
+      resolved.category === ROOFING_CATEGORY);
   return pageSocialMetadata({
     title,
     description,
     path: `/services/category/${categoryToSlug(resolved.category)}`,
+    robots: emptyLicensedTrade ? { index: false, follow: true } : undefined,
   });
 }
 
@@ -169,9 +179,16 @@ export default async function ServiceCategoryPage({
           </section>
         ) : null}
         {!vendors.length && category !== HOME_WATCH_CATEGORY ? (
-          <p className="text-[var(--muted)]">
-            No public {category} listings are live yet. Check back after the next Studio update.
-          </p>
+          <article className="card p-8">
+            <p className="eyebrow">Honest directory status</p>
+            <h2 className="mt-2 font-serif text-3xl">
+              No public vetted pros are listed in this category yet
+            </h2>
+            <p className="mt-3 max-w-3xl text-[var(--muted)]">
+              Naples List does not invent companies to fill an empty category. Use the
+              hiring checks and cost guide on this page while listings are reviewed.
+            </p>
+          </article>
         ) : null}
         {category === HOME_WATCH_CATEGORY ? (
           <HomeWatchCategoryHub vendorCount={vendors.length} />

@@ -230,6 +230,15 @@ describe("SEO baseline invariants", () => {
     const noAddress = postalAddressJsonLd(null, "Naples, FL");
     assert.equal(noAddress.addressLocality, "Naples");
     assert.equal("streetAddress" in noAddress, false);
+
+    const terra = seedVendors.find((vendor) => vendor.slug === "terra-garden-solutions")!;
+    const terraLd = localBusinessJsonLd(terra);
+    const terraAddress = terraLd.address as Record<string, string | undefined>;
+    assert.equal("addressLocality" in terraAddress, false);
+    assert.equal(terraAddress.addressRegion, "FL");
+    assert.equal(terraAddress.addressCountry, "US");
+    assert.deepEqual(terraLd.areaServed, ["Bonita Springs, FL", "Naples, FL"]);
+    assert.equal(String(terra.blurb).includes("329-7657"), false);
   });
 
   it("redirects /neighborhoods and noindexes directory pages", () => {
@@ -331,7 +340,7 @@ describe("SEO baseline invariants", () => {
       assert.equal(file.includes("—"), false);
       assert.equal(file.includes(`Canonical site: ${HOME_PAGE_URL}`), true);
     }
-    assert.equal(catalogLastUpdated(vendors), "2026-12-28");
+    assert.equal(catalogLastUpdated(vendors), "2026-12-29");
     for (const category of activeServiceCategories(vendors)) {
       const slug = categoryToSlug(category);
       const live = new Set(

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { submitNewsletterSignup } from "@/lib/leads";
+import { guardPublicPost } from "@/lib/public-post-guard";
 import { listSubscribers, removeSubscribers } from "@/lib/store";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 
@@ -27,8 +28,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const guard = await guardPublicPost(request, { bucket: "newsletter" });
+  if (!guard.allowed) return guard.response;
+  const parsed = schema.safeParse(guard.body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }

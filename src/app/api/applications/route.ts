@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { submitApplication } from "@/lib/leads";
+import { guardPublicPost } from "@/lib/public-post-guard";
+import { runStorageAware } from "@/lib/storage-http";
 
 const schema = z.object({
   kind: z.enum(["vendor-application", "quote-request", "claim-listing"]),
@@ -14,14 +16,14 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const guard = await guardPublicPost(request, { bucket: "applications" });
+  if (!guard.allowed) return guard.response;
+  const parsed = schema.safeParse(guard.body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
-  const { application } = await submitApplication(parsed.data);
-  return NextResponse.json({
-    ok: true,
-    application,
+  return runStorageAware(async () => {
+    const { application } = await submitApplication(parsed.data);
+    return NextResponse.json({ ok: true, id: application.id });
   });
 }

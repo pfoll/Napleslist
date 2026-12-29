@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetRateLimitForTests } from "./rate-limit";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 type HttpMethod = (typeof HTTP_METHODS)[number];
@@ -36,6 +37,7 @@ const ROUTE_CLASSIFICATION: Record<
   "src/app/api/demand-radar/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/exceptions/route.ts": { GET: "admin" },
   "src/app/api/health/route.ts": { GET: "admin" },
+  "src/app/api/ping/route.ts": { GET: "public" },
   "src/app/api/ideas/route.ts": { GET: "admin", POST: "admin", PATCH: "admin" },
   "src/app/api/interactions/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/newsletter/route.ts": {
@@ -201,14 +203,16 @@ function assertNoPrivateData(label: string, body: string) {
 
 function expectsSuccessfulPublicProbe(relativePath: string, method: HttpMethod) {
   return (
-    method === "POST" &&
-    (relativePath.endsWith("newsletter/route.ts") ||
-      relativePath.endsWith("applications/route.ts") ||
-      relativePath.endsWith("vendor-events/route.ts"))
+    (method === "GET" && relativePath.endsWith("ping/route.ts")) ||
+    (method === "POST" &&
+      (relativePath.endsWith("newsletter/route.ts") ||
+        relativePath.endsWith("applications/route.ts") ||
+        relativePath.endsWith("vendor-events/route.ts")))
   );
 }
 
 afterEach(() => {
+  resetRateLimitForTests();
   if (ORIGINAL_ADMIN === undefined) delete process.env.ADMIN_ACCESS_KEY;
   else process.env.ADMIN_ACCESS_KEY = ORIGINAL_ADMIN;
   if (ORIGINAL_STRIPE === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
@@ -341,6 +345,10 @@ describe("API route auth classification", () => {
           }
 
           if (relativePath.endsWith("vendor-events/route.ts")) {
+            assert.deepEqual(payload, { ok: true }, label);
+          }
+
+          if (relativePath.endsWith("ping/route.ts")) {
             assert.deepEqual(payload, { ok: true }, label);
           }
         }

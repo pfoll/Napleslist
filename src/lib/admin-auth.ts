@@ -1,16 +1,20 @@
 import { cookies } from "next/headers";
+import {
+  ADMIN_COOKIE,
+  adminKeyConfigured,
+  adminKeysMatch,
+  configuredAdminAccessKey,
+  cookieValueFromHeader,
+  missingAdminKeyAllowsAccess,
+} from "@/lib/admin-key";
 
-export const ADMIN_COOKIE = "nl_studio";
-
-export function adminKeyConfigured(): boolean {
-  return Boolean(process.env.ADMIN_ACCESS_KEY);
-}
+export { ADMIN_COOKIE, adminKeyConfigured };
 
 export async function isStudioAuthorized(): Promise<boolean> {
-  const key = process.env.ADMIN_ACCESS_KEY;
-  if (!key) return true;
+  const key = configuredAdminAccessKey();
+  if (!key) return missingAdminKeyAllowsAccess();
   const jar = await cookies();
-  return jar.get(ADMIN_COOKIE)?.value === key;
+  return adminKeysMatch(jar.get(ADMIN_COOKIE)?.value, key);
 }
 
 /**
@@ -22,17 +26,20 @@ export async function requireStudioPage(): Promise<boolean> {
 }
 
 export function requestHasAdminKey(request: Request): boolean {
-  const key = process.env.ADMIN_ACCESS_KEY;
-  if (!key) return true;
+  const key = configuredAdminAccessKey();
+  if (!key) return missingAdminKeyAllowsAccess();
   const header = request.headers.get("x-admin-key");
   const authorization = request.headers.get("authorization") ?? "";
   const bearer = authorization.startsWith("Bearer ")
     ? authorization.slice("Bearer ".length)
     : "";
-  const cookie = request.headers.get("cookie") ?? "";
+  const cookie = cookieValueFromHeader(
+    request.headers.get("cookie"),
+    ADMIN_COOKIE,
+  );
   return (
-    header === key ||
-    bearer === key ||
-    cookie.includes(`${ADMIN_COOKIE}=${key}`)
+    adminKeysMatch(header, key) ||
+    adminKeysMatch(bearer, key) ||
+    adminKeysMatch(cookie, key)
   );
 }

@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { CategoryGuide } from "@/data/category-guides";
 
 export function CategoryHomeownerGuide({ guide }: { guide: CategoryGuide }) {
+  const extraLinks = guide.extraGuideLinks ?? [];
   return (
     <section
       className="space-y-6"
@@ -12,6 +14,20 @@ export function CategoryHomeownerGuide({ guide }: { guide: CategoryGuide }) {
           {guide.title}
         </h2>
         <p className="mt-4 max-w-3xl text-[var(--muted)]">{guide.intro}</p>
+        {guide.guideSlug && guide.linkLabel ? (
+          <p className="mt-3">
+            <Link href={`/guides/${guide.guideSlug}`} className="text-[var(--teal)] underline">
+              Read the full {guide.linkLabel} guide
+            </Link>
+          </p>
+        ) : null}
+        {extraLinks.map((link) => (
+          <p key={link.slug} className="mt-3">
+            <Link href={`/guides/${link.slug}`} className="text-[var(--teal)] underline">
+              Read the {link.linkLabel} guide
+            </Link>
+          </p>
+        ))}
       </div>
 
       <article className="card p-8">
@@ -30,21 +46,6 @@ export function CategoryHomeownerGuide({ guide }: { guide: CategoryGuide }) {
           ))}
         </dl>
         <p className="mt-5 text-sm text-[var(--muted)]">{guide.priceDisclaimer}</p>
-      </article>
-
-      <article className="card p-8">
-        <p className="eyebrow">Collier County and Florida</p>
-        <h3 className="mt-2 font-serif text-3xl">
-          What to check before hiring in Collier County / Florida
-        </h3>
-        <ul className="mt-5 space-y-3">
-          {guide.hiringChecklist.map((item) => (
-            <li key={item} className="flex gap-3">
-              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--teal)]" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
       </article>
 
       <article className="card p-8">

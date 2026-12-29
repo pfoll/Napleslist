@@ -32,6 +32,7 @@ export function QuoteModal({
         phone: form.get("phone"),
         vendorSlug,
         message: form.get("message"),
+        company_website: form.get("company_website"),
       }),
     });
     setStatus(response.ok ? "ok" : "error");
@@ -89,6 +90,14 @@ export function QuoteModal({
                   className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 text-[var(--ink)]"
                 />
               </label>
+              <input
+                name="company_website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+                defaultValue=""
+              />
               <label className="block text-sm text-[var(--muted)]">
                 What do you need?
                 <textarea
@@ -101,7 +110,11 @@ export function QuoteModal({
               <button className="btn btn-teal w-full" type="submit">
                 Send request
               </button>
-              {status === "ok" ? <p className="text-[var(--teal)]">Request received. We will pass it along.</p> : null}
+              {status === "ok" ? (
+                <p className="text-[var(--teal)]">
+                  Thanks. Naples List will review your request and connect you with the pro within one business day.
+                </p>
+              ) : null}
               {status === "error" ? <p className="text-[var(--coral)]">Please check the form and try again.</p> : null}
             </form>
           </div>

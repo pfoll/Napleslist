@@ -9,7 +9,10 @@ import {
 } from "@/lib/category-slug";
 import { HOME_WATCH_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
-import { postalAddressJsonLd } from "@/lib/postal-address";
+import {
+  areaServedFromServiceArea,
+  postalAddressJsonLd,
+} from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
 import {
   listIndexableRealtorPartners,
@@ -300,11 +303,19 @@ export function buildSitemapEntries(
       })),
       category,
     );
+    const categoryGuide = listCategoryGuides().find((guide) => guide.slug === slug);
+    const matchingGuideDates = [
+      categoryGuide?.guideSlug,
+      ...(categoryGuide?.extraGuideLinks ?? []).map((link) => link.slug),
+    ]
+      .filter((guideSlug): guideSlug is string => Boolean(guideSlug))
+      .map((guideSlug) => guides.find((guide) => guide.slug === guideSlug)?.dateModified);
     return [{
       url: absoluteUrl(`/services/category/${slug}`),
       lastModified: latestIsoDate([
         CONTENT_BASELINE_DATE,
         ...members.map((vendor) => vendorContentDate(vendor)),
+        ...matchingGuideDates,
       ]),
       changeFrequency: "daily" as const,
       priority: 0.8,
@@ -408,7 +419,7 @@ export const AI_CRAWLER_USER_AGENTS = [
 export function robotsConfig() {
   const publicAccess = {
     allow: "/",
-    disallow: ["/admin", "/api/"],
+    disallow: ["/admin", "/api/", "/vendor-terms"],
   };
   return {
     rules: [
@@ -477,6 +488,15 @@ function floridaLicenseCredentialName(license: string): string {
   return FL_LICENSE_CREDENTIAL_NAMES[prefix] ?? "Florida contractor license";
 }
 
+function vendorAreaServed(
+  vendor: Pick<Vendor, "slug" | "serviceArea">,
+): string[] {
+  if (vendor.slug === "terra-garden-solutions") {
+    return areaServedFromServiceArea(vendor.serviceArea);
+  }
+  return ["Naples, FL", "Collier County, FL"];
+}
+
 export function localBusinessJsonLd(
   vendor: Pick<
     Vendor,
@@ -499,7 +519,7 @@ export function localBusinessJsonLd(
     "@type": "LocalBusiness",
     name: vendor.displayName,
     url: absoluteUrl(`/services/${vendor.slug}`),
-    areaServed: ["Naples, FL", "Collier County, FL"],
+    areaServed: vendorAreaServed(vendor),
     address: {
       "@type": "PostalAddress",
       ...postal,
@@ -810,6 +830,10 @@ export function guideArticleJsonLd(guide: {
     description: guide.description,
     datePublished: guide.datePublished,
     dateModified: guide.dateModified,
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["#quick-answer"],
+    },
     mainEntityOfPage: url,
     url,
     author: {

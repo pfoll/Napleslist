@@ -84,4 +84,34 @@ describe("top category homeowner guides", () => {
     assert.equal(page.includes("categoryItemListJsonLd"), true);
     assert.equal(page.includes("getCategoryGuide"), true);
   });
+
+  it("links each embedded category guide to the matching homeowner guide", () => {
+    const expected: Record<string, string[]> = {
+      hvac: ["ac-repair-hvac-service-cost"],
+      painting: ["painting-cost"],
+      pool: ["pool-service-repair-cost"],
+      "lawn-landscaping": ["lawn-landscaping-cost"],
+      "water-damage-restoration": ["water-damage-restoration-cost"],
+      "air-duct-dryer-vent-cleaning": ["air-duct-dryer-vent-cleaning-cost"],
+      "mobile-detailing-ceramic-coating": ["mobile-detailing-ceramic-coating-cost"],
+      "mold-inspection-remediation": ["mold-inspection-remediation-cost"],
+      "hurricane-shutters": ["hurricane-shutters-cost"],
+      "impact-windows-doors": ["impact-windows-doors-cost"],
+      plumbing: ["plumbing-water-heater-cost", "plumber-cost-naples-florida"],
+      roofing: ["roof-repair-hurricane-inspection-cost"],
+      "pest-control": ["pest-control-termite-cost"],
+    };
+    for (const [slug, guides] of Object.entries(expected)) {
+      const guide = getCategoryGuide(slug);
+      assert.ok(guide, slug);
+      const linked = [guide?.guideSlug, ...(guide?.extraGuideLinks ?? []).map((item) => item.slug)];
+      assert.deepEqual(linked.filter(Boolean), guides, slug);
+    }
+    const component = readFileSync(
+      new URL("../components/site/CategoryHomeownerGuide.tsx", import.meta.url),
+      "utf8",
+    );
+    assert.equal(component.includes("Read the full"), true);
+    assert.equal(component.includes("/guides/${guide.guideSlug}"), true);
+  });
 });

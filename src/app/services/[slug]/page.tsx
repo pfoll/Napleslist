@@ -19,6 +19,10 @@ import {
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
 import { pageSocialMetadata } from "@/lib/social-metadata";
+import {
+  FLORIDA_LICENSE_VERIFY_URL,
+  formatLicenseVerifiedLabel,
+} from "@/lib/license-verified";
 import { getCachedPublicVendorBySlug, getCachedPublicVendors } from "@/lib/public-vendors";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
@@ -75,6 +79,9 @@ export default async function VendorProfilePage({
     { name: vendor.displayName, path: `/services/${vendor.slug}` },
   ]);
   const license = hasRealFlLicense(vendor) ? published(vendor.license) : null;
+  const licenseCheckedLabel = formatLicenseVerifiedLabel(
+    vendor.licenseVerifiedAt,
+  );
   const founded = published(vendor.founded);
   const serviceArea = published(vendor.serviceArea);
   const hours = published(vendor.hours);
@@ -155,7 +162,29 @@ export default async function VendorProfilePage({
           <h2 className="font-serif text-3xl">Credentials</h2>
           <dl className="mt-5 space-y-4">
             {license ? (
-              <div><dt className="text-sm text-[var(--muted)]">FL License</dt><dd>{license}</dd></div>
+              <div>
+                <dt className="text-sm text-[var(--muted)]">FL License</dt>
+                <dd>
+                  {license}
+                  {licenseCheckedLabel ? (
+                    <span className="mt-1 block text-sm text-[var(--muted)]">
+                      {licenseCheckedLabel}
+                    </span>
+                  ) : null}
+                  <span className="mt-2 block text-sm text-[var(--muted)]">
+                    Verify active Florida license status and insurance on{" "}
+                    <a
+                      href={FLORIDA_LICENSE_VERIFY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--teal)] underline"
+                    >
+                      myfloridalicense.com
+                    </a>{" "}
+                    before hiring.
+                  </span>
+                </dd>
+              </div>
             ) : null}
             {founded ? (
               <div><dt className="text-sm text-[var(--muted)]">Years in Naples</dt><dd>{founded}</dd></div>
@@ -191,6 +220,30 @@ export default async function VendorProfilePage({
               </li>
             ))}
           </ul>
+          {vendor.slug === "terra-garden-solutions" ? (
+            <div className="mt-6 space-y-2 text-sm text-[var(--muted)]">
+              <p className="font-medium text-[var(--ink)]">About this listing</p>
+              <p>
+                Terra Garden Solutions is listed in{" "}
+                <Link
+                  href="/services/category/lawn-landscaping"
+                  className="text-[var(--teal)] underline"
+                >
+                  Lawn &amp; Landscaping
+                </Link>{" "}
+                for lawn care, landscaping, fertilization, weed control, and turf
+                pest control in Bonita Springs and Naples. For structural pest
+                control or termite work, see the{" "}
+                <Link
+                  href="/guides/pest-control-termite-cost"
+                  className="text-[var(--teal)] underline"
+                >
+                  Naples pest control and termite cost guide
+                </Link>{" "}
+                and ask any company for its Florida pest-control license.
+              </p>
+            </div>
+          ) : null}
           <Link href={`/for-vendors?claim=${vendor.slug}`} className="mt-6 inline-block text-[var(--teal)] underline">
             Claim or Upgrade This Listing
           </Link>

@@ -130,6 +130,9 @@ function patchForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
   return {
     studioLicenseChecked: nextChecked,
     verifiedLicense: nextChecked || hasRealFlLicense(vendor),
+    licenseVerifiedAt: nextChecked
+      ? new Date().toISOString().slice(0, 10)
+      : null,
   };
 }
 
@@ -150,6 +153,7 @@ function revertForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
   return {
     studioLicenseChecked: Boolean(vendor.studioLicenseChecked),
     verifiedLicense: vendor.verifiedLicense,
+    licenseVerifiedAt: vendor.licenseVerifiedAt ?? null,
   };
 }
 
@@ -947,7 +951,28 @@ function OverviewTab({
         >
           {licenseChecked(vendor) ? "License checked" : "Mark license checked"}
         </button>
+        <button
+          className={`btn min-h-10 px-4 py-2 text-sm ${
+            vendor.doNotContact ? "btn-gold" : "btn-ghost"
+          }`}
+          type="button"
+          data-testid="vendor-toggle-dnc"
+          onClick={() =>
+            onPatch({ doNotContact: !vendor.doNotContact })
+          }
+        >
+          {vendor.doNotContact ? "Do-Not-Contact ON" : "Mark Do-Not-Contact"}
+        </button>
       </div>
+      {vendor.doNotContact ? (
+        <p
+          className="rounded-lg border border-[var(--studio-line)] bg-[#fff6e8] px-3 py-2 text-sm text-[var(--studio-ink)]"
+          data-testid="vendor-dnc-banner"
+        >
+          Do-Not-Call / SMS / email suppression is on. Studio channel drafts
+          and send actions are blocked for this vendor.
+        </p>
+      ) : null}
 
       <label className="block text-sm text-[var(--studio-ink)]">
         Pipeline

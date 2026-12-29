@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { guardPublicPost } from "@/lib/public-post-guard";
 import { incrementVendorEvent } from "@/lib/store";
 import { runStorageAware } from "@/lib/storage-http";
 import { VENDOR_EVENT_TYPES } from "@/lib/types";
@@ -29,7 +30,12 @@ async function parseBody(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request) {
-  const parsed = schema.safeParse(await parseBody(request));
+  const guard = await guardPublicPost(request, {
+    bucket: "vendor-events",
+    parseBody,
+  });
+  if (!guard.allowed) return guard.response;
+  const parsed = schema.safeParse(guard.body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid vendor event" }, { status: 400 });
   }

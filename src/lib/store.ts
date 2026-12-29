@@ -120,13 +120,16 @@ export function storageAvailable(): boolean {
 }
 
 function createStore(): StoreShape {
+  const vendors = applyDirectoryCatalogUpgrade(structuredClone(seedVendors)).map(
+    normalizeVendorRecord,
+  );
   const seeded: StoreShape = {
-    vendors: applyDirectoryCatalogUpgrade(structuredClone(seedVendors)).map(
-      normalizeVendorRecord,
-    ),
+    vendors,
     applications: [],
     subscribers: [],
-    exceptions: structuredClone(seedExceptions).map(normalizeException),
+    exceptions: structuredClone(seedExceptions).map((item) =>
+      normalizeException(item, vendors),
+    ),
     decisions: [],
     rules: [],
     metrics: structuredClone(seedMetrics),
@@ -189,12 +192,31 @@ const DEFAULT_SCORING: ExceptionItem["scoring"] = {
   listingTier: "basic",
 };
 
-function normalizeException(exception: ExceptionItem): ExceptionItem {
+function vendorLabelForEntityId(
+  entityId: string,
+  vendors: Vendor[],
+): string | null {
+  if (!entityId) return null;
+  const vendor = vendors.find((item) => item.id === entityId);
+  if (!vendor) return null;
+  const label = (vendor.displayName || vendor.name || "").trim();
+  return label || null;
+}
+
+function normalizeException(
+  exception: ExceptionItem,
+  vendors: Vendor[] = [],
+): ExceptionItem {
+  const existingLabel = exception.entityLabel?.trim() ?? "";
+  const derived =
+    !existingLabel || existingLabel === "Unknown"
+      ? vendorLabelForEntityId(exception.entityId || "", vendors)
+      : null;
   const base: ExceptionItem = {
     ...exception,
     id: exception.id || "ex-unknown",
     entityId: exception.entityId || "",
-    entityLabel: exception.entityLabel || "Unknown",
+    entityLabel: derived || existingLabel || "Unknown",
     title: exception.title || "Untitled action",
     why: exception.why || "",
     reasonCode: exception.reasonCode || "DATA_POSSIBLE_DUPE",
@@ -288,15 +310,16 @@ function mergeSeedRecords<T>(current: T[], seed: T[], key: (item: T) => string):
 function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
   const seeded = createStore();
   if (!raw || !Array.isArray(raw.vendors)) return seeded;
+  const vendors = applyDirectoryCatalogUpgrade(
+    dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
+  ).map(normalizeVendorRecord);
   const hydrated: StoreShape = {
-    vendors: applyDirectoryCatalogUpgrade(
-      dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
-    ).map(normalizeVendorRecord),
+    vendors,
     applications: Array.isArray(raw.applications) ? raw.applications : [],
     subscribers: Array.isArray(raw.subscribers) ? raw.subscribers : [],
     exceptions: mergeSeedRecords(
-      (raw.exceptions ?? []).map(normalizeException),
-      seedExceptions.map(normalizeException),
+      (raw.exceptions ?? []).map((item) => normalizeException(item, vendors)),
+      seedExceptions.map((item) => normalizeException(item, vendors)),
       (item) => item.id,
     ),
     decisions: Array.isArray(raw.decisions) ? raw.decisions : [],
@@ -1037,9 +1060,10 @@ export async function addException(exception: ExceptionItem): Promise<ExceptionI
   const state = await ready();
   const existing = state.exceptions.find((item) => item.id === exception.id);
   if (existing) return existing;
-  state.exceptions.unshift(normalizeException(exception));
+  const normalized = normalizeException(exception, state.vendors);
+  state.exceptions.unshift(normalized);
   await persist(state);
-  return exception;
+  return normalized;
 }
 
 export async function commitStripeProcessing(input: {
@@ -1116,12 +1140,17 @@ export async function commitStripeProcessing(input: {
       (item) => item.id === input.exception?.id,
     );
     if (existingIndex >= 0) {
-      state.exceptions[existingIndex] = normalizeException({
-        ...state.exceptions[existingIndex],
-        ...input.exception,
-      });
+      state.exceptions[existingIndex] = normalizeException(
+        {
+          ...state.exceptions[existingIndex],
+          ...input.exception,
+        },
+        state.vendors,
+      );
     } else {
-      state.exceptions.unshift(normalizeException(input.exception));
+      state.exceptions.unshift(
+        normalizeException(input.exception, state.vendors),
+      );
     }
   }
 

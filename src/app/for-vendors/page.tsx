@@ -69,7 +69,8 @@ export default async function ForVendorsPage({
   const anchorMonthly = stripeLinkById("anchor-monthly");
   const anchorStandard = stripeLinkById("anchor-standard-monthly");
   const sponsorMonthly = stripeLinkById("sponsor-monthly");
-  const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
+  // Sample embed points at a real published listing (never a 404 placeholder).
+  const embed = `<a href="https://napleslist.com/services/vicky-cleaning" target="_blank" rel="noopener noreferrer">
   <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="Naples List Preferred Vendor 2027" width="180" height="180" />
 </a>`;
   const serviceLd = forVendorsServiceJsonLd();

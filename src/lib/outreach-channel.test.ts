@@ -22,6 +22,7 @@ import {
   isValidEmail,
   normalizeOutreachChannel,
   normalizeOutreachDeliverable,
+  vendorOutreachSuppressed,
   quoSmsStatusNote,
   resolveDecisionMaker,
   sanitizeStaleDeadlineCopy,
@@ -277,6 +278,13 @@ describe("outreach channel resolution", () => {
       "FL CPC1461192",
     ]);
     assert.deepEqual(splitLicenseNumbers(null), []);
+  });
+
+  it("suppresses Studio outreach when Do-Not-Contact is on", () => {
+    assert.equal(vendorOutreachSuppressed({ doNotContact: true }), true);
+    assert.equal(vendorOutreachSuppressed({ doNotContact: false }), false);
+    assert.equal(vendorOutreachSuppressed({}), false);
+    assert.equal(vendorOutreachSuppressed(null), false);
   });
 
   it("builds observed contact readiness counts", () => {

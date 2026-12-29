@@ -4,6 +4,7 @@ import {
   activeServiceCategories,
   categoryToSlug,
   slugToCategory,
+  vendorBelongsToCategory,
   vendorsInCategory,
 } from "./category-slug";
 import { seedVendors } from "../data/vendors";
@@ -61,6 +62,47 @@ describe("category slug normalization", () => {
     assert.deepEqual(
       ordered.map((item) => item.listingTier),
       ["anchor", "preferred", "basic"],
+    );
+  });
+
+  it("keeps Hansen Painting in Painting and off Roofing", () => {
+    const hansen = seedVendors.find(
+      (item) => item.slug === "hansen-painting-hansen-painting-inc",
+    );
+    assert.ok(hansen);
+    assert.equal(hansen?.id, "v2");
+    assert.equal(hansen.category, "Painting");
+    assert.equal(vendorBelongsToCategory(hansen!, "Painting"), true);
+    assert.equal(vendorBelongsToCategory(hansen!, "Roofing"), false);
+    assert.equal(
+      vendorsInCategory(seedVendors, "Roofing").some(
+        (item) => item.slug === "hansen-painting-hansen-painting-inc",
+      ),
+      false,
+    );
+  });
+
+  it("keeps Terra Garden in Lawn and off Pest Control", () => {
+    const terra = seedVendors.find((item) => item.slug === "terra-garden-solutions");
+    assert.ok(terra);
+    assert.equal(terra?.id, "v-1798326579065");
+    assert.equal(terra?.category, "Lawn & Landscaping");
+    assert.equal(terra?.phone, "(239) 529-6305");
+    assert.equal(terra?.serviceArea, "Bonita Springs, FL; Naples, FL");
+    assert.equal(vendorBelongsToCategory(terra!, "Lawn & Landscaping"), true);
+    assert.equal(vendorBelongsToCategory(terra!, "Pest Control"), false);
+    assert.equal(terra?.blurb.includes("329-7657"), false);
+    assert.equal(
+      vendorsInCategory(seedVendors, "Pest Control").some(
+        (item) => item.slug === "terra-garden-solutions",
+      ),
+      false,
+    );
+    assert.equal(
+      vendorsInCategory(seedVendors, "Lawn & Landscaping").some(
+        (item) => item.slug === "terra-garden-solutions",
+      ),
+      true,
     );
   });
 });

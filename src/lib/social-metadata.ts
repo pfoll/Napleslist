@@ -12,6 +12,7 @@ export function pageSocialMetadata({
   type = "website",
   publishedTime,
   canonical,
+  robots,
 }: {
   title: string;
   description: string;
@@ -19,6 +20,7 @@ export function pageSocialMetadata({
   type?: "website" | "article";
   publishedTime?: string;
   canonical?: string | null;
+  robots?: Metadata["robots"];
 }): Metadata {
   const url = canonical === undefined ? absoluteUrl(path) : canonical;
   const image = {
@@ -31,6 +33,7 @@ export function pageSocialMetadata({
   return {
     title: { absolute: title },
     description,
+    ...(robots ? { robots } : {}),
     ...(url ? { alternates: { canonical: url } } : {}),
     openGraph: {
       title,

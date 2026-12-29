@@ -12,6 +12,7 @@ import {
   isValidEmail,
   quoSmsStatusNote,
   resolveContact,
+  vendorOutreachSuppressed,
   type OutreachChannel,
 } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
@@ -212,6 +213,18 @@ export function OutreachComposer({
     await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  if (vendorOutreachSuppressed(vendor)) {
+    return (
+      <div
+        className="rounded-[12px] border border-[var(--nl-border)] bg-[#fff6e8] px-4 py-3 text-sm text-[var(--studio-ink)]"
+        data-testid={`${testIdPrefix}-dnc-blocked`}
+      >
+        Do-Not-Contact is on for this vendor. Call, SMS, and email channel
+        actions are blocked in Studio.
+      </div>
+    );
   }
 
   return (
