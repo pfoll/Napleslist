@@ -109,18 +109,46 @@ function closeOpenFoundingPitchDuplicates(
   return changed;
 }
 
+function refreshFoundingPitchCopy(keeper: ExceptionItem, vendor: Vendor, vendors: Vendor[]): boolean {
+  const fresh = foundingPitchException(vendor, vendors);
+  let changed = false;
+  if (keeper.entityId !== vendor.id) {
+    keeper.entityId = vendor.id;
+    changed = true;
+  }
+  if (keeper.entityLabel !== vendor.displayName) {
+    keeper.entityLabel = vendor.displayName;
+    changed = true;
+  }
+  if (keeper.title !== fresh.title) {
+    keeper.title = fresh.title;
+    changed = true;
+  }
+  // Why now must track the vendor's live category (never a stale trade label).
+  if (keeper.why !== fresh.why) {
+    keeper.why = fresh.why;
+    changed = true;
+  }
+  if (keeper.scoring.vendorCategory !== vendor.category) {
+    keeper.scoring = {
+      ...keeper.scoring,
+      vendorCategory: vendor.category,
+      vendorServices: vendor.services,
+    };
+    changed = true;
+  }
+  return changed;
+}
+
 function keepSingleOpenFoundingPitch(
   vendor: Vendor,
   openRelated: ExceptionItem[],
+  vendors: Vendor[],
 ): boolean {
   let changed = false;
   const stableId = foundingPitchStableId(vendor.slug);
   const keeper = openRelated.find((exception) => exception.id === stableId) ?? openRelated[0];
-  if (keeper.entityId !== vendor.id || keeper.entityLabel !== vendor.displayName) {
-    keeper.entityId = vendor.id;
-    keeper.entityLabel = vendor.displayName;
-    changed = true;
-  }
+  changed = refreshFoundingPitchCopy(keeper, vendor, vendors) || changed;
   for (const extra of openRelated) {
     if (extra.id !== keeper.id) {
       extra.status = "deferred";
@@ -163,20 +191,16 @@ export function ensureFoundingPitchExceptions(state: FoundingPitchQueueState): b
         ) || changed;
       const remainingOpen = related.filter((exception) => exception.status === "open");
       if (remainingOpen.length > 1) {
-        changed = keepSingleOpenFoundingPitch(vendor, remainingOpen) || changed;
+        changed = keepSingleOpenFoundingPitch(vendor, remainingOpen, state.vendors) || changed;
       } else if (remainingOpen.length === 1) {
         const keeper = remainingOpen[0];
-        if (keeper.entityId !== vendor.id || keeper.entityLabel !== vendor.displayName) {
-          keeper.entityId = vendor.id;
-          keeper.entityLabel = vendor.displayName;
-          changed = true;
-        }
+        changed = refreshFoundingPitchCopy(keeper, vendor, state.vendors) || changed;
       }
       continue;
     }
 
     if (openRelated.length) {
-      changed = keepSingleOpenFoundingPitch(vendor, openRelated) || changed;
+      changed = keepSingleOpenFoundingPitch(vendor, openRelated, state.vendors) || changed;
       continue;
     }
 

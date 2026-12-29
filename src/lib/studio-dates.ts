@@ -99,3 +99,23 @@ export function formatStudioDateTime(iso: string | null | undefined): string {
     timeZoneName: "short",
   }).format(date);
 }
+
+/**
+ * Fixed America/New_York ledger timestamps so SSR and the client never diverge
+ * (React hydration #418 from bare `toLocaleString()`).
+ */
+export function formatStudioLedgerDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: STUDIO_TIME_ZONE,
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(date);
+}

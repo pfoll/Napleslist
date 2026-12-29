@@ -10,6 +10,11 @@ import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
 import { embedHtml } from "@/lib/outreach";
 import {
+  draftEmailFromSaved,
+  pickVendorOutreachDraft,
+  seedVendorsDrawerOutreach,
+} from "@/lib/drawer-outreach";
+import {
   decisionMakerFromVendor,
   splitLicenseNumbers,
 } from "@/lib/outreach-channel";
@@ -19,7 +24,13 @@ import {
 } from "@/lib/roi-receipt";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
-import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
+import type {
+  ExceptionItem,
+  PipelineStage,
+  Vendor,
+  VendorEventCounters,
+  VendorMetrics,
+} from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
 import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
@@ -170,6 +181,7 @@ function toastMessage(kind: ConfirmKind, vendor: Vendor, patch: Partial<Vendor>)
 export function VendorStudio({
   vendors,
   events,
+  exceptions = [],
   categoryCpc,
   reportingMonth,
   initialStage = null,
@@ -180,6 +192,7 @@ export function VendorStudio({
   vendors: Vendor[];
   metrics?: VendorMetrics[];
   events: VendorEventCounters[];
+  exceptions?: ExceptionItem[];
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   initialStage?: PipelineStage | null;
@@ -788,6 +801,7 @@ export function VendorStudio({
               {drawerTab === "overview" ? (
                 <OverviewTab
                   vendor={selected}
+                  exceptions={exceptions}
                   counters={roiFor(selected.id, events)}
                   onPatch={(patch) => void patchVendor(selected.id, patch)}
                   onConfirm={(kind) => requestConfirm(selected.id, kind)}
@@ -797,6 +811,7 @@ export function VendorStudio({
               {drawerTab === "drafts" ? (
                 <DraftsTab
                   vendor={selected}
+                  exceptions={exceptions}
                   counters={roiFor(selected.id, events)}
                   categoryCpc={categoryCpc}
                   reportingMonth={reportingMonth}
@@ -873,12 +888,14 @@ export function VendorStudio({
 
 function OverviewTab({
   vendor,
+  exceptions,
   counters,
   onPatch,
   onConfirm,
   onOpenReceipt,
 }: {
   vendor: Vendor;
+  exceptions: ExceptionItem[];
   counters: VendorEventCounters;
   onPatch: (patch: Partial<Vendor>) => void;
   onConfirm: (kind: ConfirmKind) => void;
@@ -886,12 +903,14 @@ function OverviewTab({
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
+  const savedDraft = pickVendorOutreachDraft(vendor, exceptions);
+  const draftEmail = draftEmailFromSaved(savedDraft);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
         model={
           enrichment
-            ? decisionMakerCardFromRecord(enrichment, vendor)
+            ? decisionMakerCardFromRecord(enrichment, vendor, { draftEmail })
             : decisionMakerFromVendor(vendor)
         }
         testId="vendor-decision-maker-card"
@@ -979,23 +998,28 @@ function OverviewTab({
 
 function DraftsTab({
   vendor,
+  exceptions,
   counters,
   categoryCpc,
   reportingMonth,
 }: {
   vendor: Vendor;
+  exceptions: ExceptionItem[];
   counters: VendorEventCounters;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
+  const savedDraft = pickVendorOutreachDraft(vendor, exceptions);
+  const draftEmail = draftEmailFromSaved(savedDraft);
+  const seeded = seedVendorsDrawerOutreach(vendor, enrichment, savedDraft);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
         model={
           enrichment
-            ? decisionMakerCardFromRecord(enrichment, vendor)
+            ? decisionMakerCardFromRecord(enrichment, vendor, { draftEmail })
             : decisionMakerFromVendor(vendor)
         }
         testId="vendor-drafts-decision-maker-card"
@@ -1009,6 +1033,14 @@ function DraftsTab({
           <OutreachComposer
             vendor={vendor}
             enrichment={enrichment}
+            initial={{
+              channel: seeded.channel,
+              to: seeded.to,
+              subject: seeded.subject,
+              body: seeded.body,
+              operatorSaved: seeded.keptSavedDraft,
+            }}
+            heyDraftUrl={savedDraft?.heyDraftUrl ?? null}
             showProgressActions={false}
             testIdPrefix="vendor-outreach"
           />

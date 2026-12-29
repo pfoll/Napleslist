@@ -306,6 +306,7 @@ export function normalizeOutreachDeliverable(
     checkoutLinks: deliverable?.checkoutLinks,
     heyDraftUrl: deliverable?.heyDraftUrl ?? null,
     heyDraftId: deliverable?.heyDraftId ?? null,
+    operatorSaved: deliverable?.operatorSaved === true || undefined,
     updatedAt: deliverable?.updatedAt,
   };
 }

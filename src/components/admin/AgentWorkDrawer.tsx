@@ -7,7 +7,11 @@ import {
   OutreachComposer,
   type OutreachComposerValue,
 } from "@/components/admin/OutreachComposer";
-import { seedFocusDrawerOutreach } from "@/lib/drawer-outreach";
+import {
+  draftEmailFromSaved,
+  isOperatorSavedDraft,
+  seedFocusDrawerOutreach,
+} from "@/lib/drawer-outreach";
 import {
   decisionMakerFromVendor,
   normalizeOutreachDeliverable,
@@ -53,7 +57,25 @@ export function DraftReviewCard({
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = vendor ? forVendor(vendor) : null;
-  const contactFields = contactFieldsFromDecisionMaker(enrichment, vendor);
+  const savedDraftMeta = useMemo(
+    () => ({
+      channel: exception.deliverable?.channel,
+      to: exception.deliverable?.to,
+      subject: exception.deliverable?.subject,
+      body: exception.deliverable?.body,
+      heyDraftUrl: exception.deliverable?.heyDraftUrl ?? null,
+      heyDraftId: exception.deliverable?.heyDraftId ?? null,
+      operatorSaved: exception.deliverable?.operatorSaved === true,
+      updatedAt: exception.deliverable?.updatedAt ?? null,
+    }),
+    [exception.deliverable],
+  );
+  const draftEmail = draftEmailFromSaved(savedDraftMeta);
+  const contactFields = contactFieldsFromDecisionMaker(
+    enrichment,
+    vendor,
+    draftEmail,
+  );
   const normalized = useMemo(
     () =>
       normalizeOutreachDeliverable(exception.deliverable, {
@@ -111,12 +133,18 @@ export function DraftReviewCard({
     [exception.entityId, exception.entityLabel, normalized.to],
   );
   const decisionMaker = enrichment
-    ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor)
+    ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor, {
+        draftEmail,
+      })
     : decisionMakerFromVendor(vendor ?? fallbackVendor);
 
   // Focus drawer seed path: keep operator-saved drafts; otherwise match Vendors
   // via the shared resolver (including email on a saved draft `to`).
   const initialDraft = useMemo<OutreachComposerValue>(() => {
+    const operatorSaved = isOperatorSavedDraft({
+      ...savedDraftMeta,
+      heyDraftUrl: deliverable?.heyDraftUrl ?? savedDraftMeta.heyDraftUrl,
+    });
     const seeded = seedFocusDrawerOutreach(
       vendor ?? fallbackVendor,
       enrichment,
@@ -126,6 +154,9 @@ export function DraftReviewCard({
         subject: normalized.subject,
         body: normalized.body,
         heyDraftUrl: deliverable?.heyDraftUrl ?? null,
+        heyDraftId: deliverable?.heyDraftId ?? null,
+        operatorSaved,
+        updatedAt: deliverable?.updatedAt ?? null,
       },
     );
     return {
@@ -133,6 +164,7 @@ export function DraftReviewCard({
       to: seeded.to,
       subject: seeded.subject,
       body: seeded.body,
+      operatorSaved: seeded.keptSavedDraft,
     };
   }, [
     enrichment,
@@ -143,6 +175,9 @@ export function DraftReviewCard({
     normalized.subject,
     normalized.body,
     deliverable?.heyDraftUrl,
+    deliverable?.heyDraftId,
+    deliverable?.updatedAt,
+    savedDraftMeta,
   ]);
 
   const checkoutLinks = deliverable?.checkoutLinks?.length

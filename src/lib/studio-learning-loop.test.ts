@@ -186,6 +186,40 @@ describe("studio learning loop", () => {
     assert.match(detail, /Terra Garden Solutions|Naples Air Duct Cleaning Pros/);
   });
 
+  it("resolveStudioEntityLabel covers v10, v-nlc2 slug, and timestamp ids", async () => {
+    const { resolveStudioEntityLabel } = await import("./studio-learning-loop");
+    const vendors = [
+      {
+        id: "v10",
+        slug: "stoneexpress",
+        name: "Stone Express, Inc.",
+        displayName: "StoneEXpress",
+      } as Vendor,
+      {
+        id: "v-nlc2-freeze-the-heat",
+        slug: "freeze-the-heat",
+        name: "Freeze The Heat LLC",
+        displayName: "Freeze The Heat",
+      } as Vendor,
+      {
+        id: "v-1798326579065",
+        slug: "terra-garden-solutions",
+        name: "Terra Garden Solutions",
+        displayName: "Terra Garden Solutions",
+      } as Vendor,
+    ];
+    assert.equal(resolveStudioEntityLabel("v10", vendors), "StoneEXpress");
+    assert.equal(
+      resolveStudioEntityLabel("v-nlc2-freeze-the-heat", vendors),
+      "Freeze The Heat",
+    );
+    assert.equal(
+      resolveStudioEntityLabel("v-1798326579065", vendors),
+      "Terra Garden Solutions",
+    );
+    assert.equal(resolveStudioEntityLabel("v99", vendors), "a Studio action");
+  });
+
   it("resolves v10-style vendor IDs and never shows raw IDs for unknown records", () => {
     const stone = {
       id: "v10",

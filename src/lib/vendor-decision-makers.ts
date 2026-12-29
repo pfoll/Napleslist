@@ -77,6 +77,19 @@ function trimOrNull(value: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+/**
+ * Pull a bare mailbox out of annotated founding JSON values like
+ * `office@example.com (company site structured data)`.
+ */
+export function extractEmailAddress(value: unknown): string | null {
+  const trimmed = trimOrNull(value);
+  if (!trimmed) return null;
+  if (isValidEmail(trimmed)) return trimmed;
+  const match = trimmed.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  if (!match) return null;
+  return isValidEmail(match[0]) ? match[0] : null;
+}
+
 function pickString(
   raw: Record<string, unknown>,
   ...keys: string[]
@@ -249,13 +262,11 @@ export function normalizeVendorDecisionMakerRecord(
     "officeEmail",
   );
   const emailFallback = pickString(row, "email");
-  const directEmail = isValidEmail(directEmailRaw) ? directEmailRaw : null;
-  const plainEmail = isValidEmail(emailFallback) ? emailFallback : null;
-  const officeEmail = isValidEmail(officeEmailRaw)
-    ? officeEmailRaw
-    : !directEmail && plainEmail
-      ? plainEmail
-      : null;
+  const directEmail = extractEmailAddress(directEmailRaw);
+  const plainEmail = extractEmailAddress(emailFallback);
+  const officeEmail =
+    extractEmailAddress(officeEmailRaw) ??
+    (!directEmail && plainEmail ? plainEmail : null);
 
   const emailStatus = pickString(row, "email_status", "emailStatus", "emailType", "email_type");
   let emailType = normalizeEmailType(emailStatus, directEmail, officeEmail ?? plainEmail);
@@ -303,7 +314,8 @@ export function normalizeVendorDecisionMakerRecord(
   );
   if (emailType !== "none" && email) recommendedChannel = "email";
   else if (emailType === "none") {
-    recommendedChannel = recommendedChannel === "call" ? "call" : "sms";
+    // Phone-only Studio defaults are always Quo SMS (never Call).
+    recommendedChannel = "sms";
   }
 
   const personalizationHook = pickString(
@@ -566,7 +578,7 @@ export type ResolveOutreachChannelOptions = {
  * Owner rule: prefer email whenever any email exists.
  * Priority: verified direct email, then office/generic email (DM officeEmail,
  * typed office email, vendor listing email, or saved-draft email), then Quo
- * SMS/Call when phone-only.
+ * SMS when phone-only. Never default phone-only to Call.
  */
 export function resolveOutreachChannel(
   vendor: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null | undefined,
@@ -622,9 +634,8 @@ export function resolveOutreachChannel(
     };
   }
 
-  const callPreferred = record?.recommendedChannel === "call";
   return {
-    channel: phone ? (callPreferred ? "call" : "sms") : "email",
+    channel: phone ? "sms" : "email",
     target: phone ?? "",
     greetingName,
     readinessLabel: "Phone-only · Quo",
@@ -638,6 +649,7 @@ export function emailTypeBadgeFor(
   record: VendorDecisionMakerRecord | null | undefined,
   fallbackEmail?: string | null,
   vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
+  draftEmail?: string | null,
 ): EmailTypeBadge {
   if (vendor || record) {
     return resolveOutreachChannel(
@@ -650,17 +662,19 @@ export function emailTypeBadgeFor(
         slug: record?.vendorSlug ?? "",
       },
       record,
+      { draftEmail: draftEmail ?? fallbackEmail },
     ).readinessLabel;
   }
-  if (isValidEmail(fallbackEmail)) return "Office Email";
+  if (isValidEmail(fallbackEmail) || isValidEmail(draftEmail)) return "Office Email";
   return "Phone-only · Quo";
 }
 
 export function contactFieldsFromDecisionMaker(
   record: VendorDecisionMakerRecord | null | undefined,
   vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
+  draftEmail?: string | null,
 ): ContactFields {
-  const resolved = resolveOutreachChannel(vendor, record);
+  const resolved = resolveOutreachChannel(vendor, record, { draftEmail });
   if (!record) {
     return {
       email: resolved.officeEmail ?? vendor?.email,
@@ -689,11 +703,14 @@ export function contactFieldsFromDecisionMaker(
 export function decisionMakerCardFromRecord(
   record: VendorDecisionMakerRecord | null | undefined,
   vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
+  options?: { draftEmail?: string | null },
 ): DecisionMakerCardModel {
-  const resolved = resolveOutreachChannel(vendor, record);
-  const fields = contactFieldsFromDecisionMaker(record, vendor);
+  const draftEmail = options?.draftEmail ?? null;
+  const resolved = resolveOutreachChannel(vendor, record, { draftEmail });
+  const fields = contactFieldsFromDecisionMaker(record, vendor, draftEmail);
   const model = resolveDecisionMaker(fields);
   // Prefer the shared resolver's email so card email matches the default To.
+  // A draft mailbox must never render as "Email Not recorded".
   const email = resolved.directEmail ?? resolved.officeEmail;
   if (record?.decisionMakerStatus === "generic") {
     return {

@@ -11,6 +11,7 @@ import {
   flattenGroupedQueue,
   groupPriorityQueue,
 } from "@/lib/queue-groups";
+import { draftEmailFromSaved } from "@/lib/drawer-outreach";
 import { decisionMakerFromVendor } from "@/lib/outreach-channel";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
@@ -574,8 +575,26 @@ export function TriageQueue({
                       model={
                         (() => {
                           const enrichment = forVendor(selectedVendor);
+                          const draftEmail = draftEmailFromSaved(
+                            selectedException.deliverable
+                              ? {
+                                  to: selectedException.deliverable.to,
+                                  heyDraftUrl:
+                                    selectedException.deliverable.heyDraftUrl,
+                                  heyDraftId:
+                                    selectedException.deliverable.heyDraftId,
+                                  operatorSaved:
+                                    selectedException.deliverable.operatorSaved,
+                                  body: selectedException.deliverable.body,
+                                }
+                              : null,
+                          );
                           return enrichment
-                            ? decisionMakerCardFromRecord(enrichment, selectedVendor)
+                            ? decisionMakerCardFromRecord(
+                                enrichment,
+                                selectedVendor,
+                                { draftEmail },
+                              )
                             : decisionMakerFromVendor(selectedVendor);
                         })()
                       }

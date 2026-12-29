@@ -280,6 +280,8 @@ export type AgentDeliverable = {
   checkoutLinks?: DeliverableCheckoutLink[];
   heyDraftUrl?: string | null;
   heyDraftId?: string | null;
+  /** Set when Patrick explicitly saves (Save Edits, Approve SMS, HEY Drafts). */
+  operatorSaved?: boolean;
   updatedAt?: string;
 };
 

@@ -8,6 +8,7 @@ import {
   decisionMakerCardFromRecord,
   defaultChannelFromDecisionMaker,
   emailTypeBadgeFor,
+  extractEmailAddress,
   findDecisionMakerForVendor,
   firstNameFromContact,
   importVendorDecisionMakers,
@@ -306,6 +307,64 @@ describe("private vendor decision makers", () => {
     const badShape = planVendorDecisionMakerImport({ hello: true }, studioVendors);
     assert.equal(badShape.recognized, false);
     assert.equal(badShape.written, 0);
+  });
+
+  it("extracts bare emails from annotated founding JSON values", () => {
+    assert.equal(
+      extractEmailAddress("office@terragarden.example (company site structured data)"),
+      "office@terragarden.example",
+    );
+    assert.equal(
+      extractEmailAddress("info@clearair.example (archived homepage, August 2026)"),
+      "info@clearair.example",
+    );
+    assert.equal(extractEmailAddress("contact@freezetheheat.example"), "contact@freezetheheat.example");
+    assert.equal(extractEmailAddress("not an email"), null);
+
+    const annotated = parseVendorDecisionMakersPayload({
+      vendors: [
+        {
+          company_name: "Terra Garden Fixture Inc",
+          studio_display_name: "Terra Garden Fixture",
+          decision_maker_name: "Pat Fixture",
+          decision_maker_role: "Owner",
+          decision_maker_status: "verified",
+          email_status: "generic_only",
+          generic_or_office_email:
+            "office@terragarden-fixture.example (company site structured data)",
+          direct_or_mobile_phone: "(239) 555-6305",
+          recommended_first_channel: "Quo Call",
+        },
+      ],
+    }).records[0]!;
+    assert.equal(annotated.emailType, "office");
+    assert.equal(annotated.email, "office@terragarden-fixture.example");
+    assert.equal(annotated.officeEmail, "office@terragarden-fixture.example");
+    assert.equal(annotated.recommendedChannel, "email");
+  });
+
+  it("phone-only defaults to Quo SMS even when recommended_first_channel is Quo Call", () => {
+    const vendor = sampleVendor({
+      slug: "call-preferred-phone-only",
+      displayName: "Call Preferred Phone Only",
+      phone: "(239) 555-7777",
+      email: null,
+    });
+    const dm: VendorDecisionMakerRecord = {
+      vendorSlug: "call-preferred-phone-only",
+      companyName: "Call Preferred Phone Only",
+      contactName: null,
+      contactRole: null,
+      email: null,
+      emailType: "none",
+      phone: "(239) 555-7777",
+      recommendedChannel: "call",
+      personalizationHook: null,
+    };
+    const resolved = resolveOutreachChannel(vendor, dm);
+    assert.equal(resolved.channel, "sms");
+    assert.equal(resolved.readinessLabel, "Phone-only · Quo");
+    assert.equal(defaultChannelFromDecisionMaker(dm, vendor), "sms");
   });
 
   it("resolves Direct Email vs Office Email vs Phone-only badges and channels", () => {

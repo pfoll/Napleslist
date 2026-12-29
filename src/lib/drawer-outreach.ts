@@ -10,7 +10,7 @@ import {
   resolveOutreachChannel,
   type VendorDecisionMakerRecord,
 } from "@/lib/vendor-decision-makers";
-import type { Vendor } from "@/lib/types";
+import type { AgentDeliverable, ExceptionItem, Vendor } from "@/lib/types";
 
 export type SavedOutreachDraft = {
   channel?: string | null;
@@ -18,6 +18,10 @@ export type SavedOutreachDraft = {
   subject?: string | null;
   body?: string | null;
   heyDraftUrl?: string | null;
+  heyDraftId?: string | null;
+  /** True when Patrick explicitly saved (Save Edits, Approve SMS, or HEY Drafts). */
+  operatorSaved?: boolean | null;
+  updatedAt?: string | null;
 };
 
 export type SeededDrawerOutreach = {
@@ -31,18 +35,88 @@ export type SeededDrawerOutreach = {
   replacedOverLimitSms: boolean;
 };
 
-/** A draft counts as operator-saved when it has body copy or a HEY draft link. */
+/**
+ * Operator-saved drafts only: explicit Save Edits / Approve SMS / HEY Drafts.
+ * Auto-generated agent bodies must not count, or Focus keeps a stale SMS while
+ * Vendors follows the resolver.
+ */
 export function isOperatorSavedDraft(
   draft?: SavedOutreachDraft | null,
 ): boolean {
-  return Boolean(String(draft?.body ?? "").trim() || draft?.heyDraftUrl);
+  if (!draft) return false;
+  if (draft.operatorSaved === true) return true;
+  if (String(draft.heyDraftUrl ?? "").trim()) return true;
+  if (String(draft.heyDraftId ?? "").trim()) return true;
+  return false;
+}
+
+export function draftEmailFromSaved(
+  draft?: SavedOutreachDraft | null,
+): string | null {
+  return isValidEmail(draft?.to) ? String(draft!.to).trim() : null;
+}
+
+function draftUpdatedAtMs(draft: SavedOutreachDraft | null | undefined): number {
+  const raw = String(draft?.updatedAt ?? "").trim();
+  if (!raw) return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Pick the single outreach draft both drawers should read for a vendor.
+ * Prefer the newest operator-saved deliverable; otherwise the newest auto draft
+ * (used only for draftEmail / display when operator-saved; auto content does not
+ * override the resolver channel).
+ */
+export function pickVendorOutreachDraft(
+  vendor: Pick<Vendor, "id" | "slug">,
+  exceptions: ExceptionItem[],
+): SavedOutreachDraft | null {
+  const related = exceptions.filter(
+    (exception) =>
+      exception.entityId === vendor.id ||
+      exception.id === `ex-founding-${vendor.slug}` ||
+      String(exception.id ?? "").startsWith(`ex-founding-${vendor.slug}-`),
+  );
+  const withDeliverable = related
+    .map((exception) => exception.deliverable)
+    .filter((item): item is AgentDeliverable => Boolean(item));
+
+  if (withDeliverable.length === 0) return null;
+
+  const asSaved = (item: AgentDeliverable): SavedOutreachDraft => ({
+    channel: item.channel,
+    to: item.to,
+    subject: item.subject,
+    body: item.body,
+    heyDraftUrl: item.heyDraftUrl ?? null,
+    heyDraftId: item.heyDraftId ?? null,
+    operatorSaved: Boolean(
+      (item as AgentDeliverable & { operatorSaved?: boolean }).operatorSaved ||
+        item.heyDraftUrl ||
+        item.heyDraftId,
+    ),
+    updatedAt: item.updatedAt ?? null,
+  });
+
+  const saved = withDeliverable
+    .map(asSaved)
+    .filter((item) => isOperatorSavedDraft(item))
+    .sort((left, right) => draftUpdatedAtMs(right) - draftUpdatedAtMs(left));
+  if (saved[0]) return saved[0];
+
+  return withDeliverable
+    .map(asSaved)
+    .sort((left, right) => draftUpdatedAtMs(right) - draftUpdatedAtMs(left))[0] ?? null;
 }
 
 /**
  * Shared Focus + Vendors drawer seed.
  *
- * - No operator-saved draft → resolver default (email preferred whenever any
- *   email exists, including an email on a saved draft `to` field).
+ * - No operator-saved draft → resolver default channel + generated body.
+ *   Auto-generated ops-state drafts never override the channel; their `to`
+ *   email still feeds the resolver via draftEmail.
  * - Operator-saved draft → keep channel/to/subject/body on purpose.
  * - Over-limit saved SMS (>2 segments) → keep SMS channel, swap in short template.
  */
@@ -52,9 +126,7 @@ export function seedDrawerOutreach(input: {
   savedDraft?: SavedOutreachDraft | null;
 }): SeededDrawerOutreach {
   const { vendor, decisionMaker = null, savedDraft = null } = input;
-  const draftEmail = isValidEmail(savedDraft?.to)
-    ? String(savedDraft!.to).trim()
-    : null;
+  const draftEmail = draftEmailFromSaved(savedDraft);
   const resolved = resolveOutreachChannel(vendor, decisionMaker, {
     draftEmail,
   });
@@ -107,10 +179,7 @@ export function seedDrawerOutreach(input: {
   };
 }
 
-/**
- * Focus drawer seed path: persisted deliverable in, seeded composer value out.
- * Vendors drawer seed path: no saved draft → same helper with savedDraft null.
- */
+/** Both drawers use the same seed helper and the same draft record. */
 export function seedFocusDrawerOutreach(
   vendor: Vendor,
   decisionMaker: VendorDecisionMakerRecord | null | undefined,
@@ -122,10 +191,11 @@ export function seedFocusDrawerOutreach(
 export function seedVendorsDrawerOutreach(
   vendor: Vendor,
   decisionMaker: VendorDecisionMakerRecord | null | undefined,
+  savedDraft: SavedOutreachDraft | null | undefined = null,
 ): SeededDrawerOutreach {
   return seedDrawerOutreach({
     vendor,
     decisionMaker,
-    savedDraft: null,
+    savedDraft,
   });
 }
