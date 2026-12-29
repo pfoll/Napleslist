@@ -16,7 +16,10 @@ import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
 import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
-import { vendorStageLabel } from "@/lib/vendor-stage-filter";
+import {
+  humanizeStageSlugsInCopy,
+  vendorStageLabel,
+} from "@/lib/vendor-stage-filter";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
   AutonomyReadiness,
@@ -578,7 +581,7 @@ export function TriageQueue({
 
                 <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
                 <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
-                  {twoSentences(selectedException.why)}
+                  {humanizeStageSlugsInCopy(twoSentences(selectedException.why))}
                 </p>
 
                 {selectedPriorityScore ? (

@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { foundingEmail, foundingPhoneScript, foundingSms } from "./outreach";
 import {
+  QUO_SMS_STATUS_NOTE,
   SMS_CHAR_LIMIT,
   buildChannelDraft,
   buildContactReadiness,
@@ -21,6 +22,7 @@ import {
   isValidEmail,
   normalizeOutreachChannel,
   normalizeOutreachDeliverable,
+  quoSmsStatusNote,
   resolveDecisionMaker,
   sanitizeStaleDeadlineCopy,
   splitLicenseNumbers,
@@ -145,7 +147,7 @@ describe("outreach channel resolution", () => {
     assert.equal(sms.to, "(239) 777-9563");
   });
 
-  it("keeps SMS drafts <= 320 chars with accurate segment counting and zero em dashes", () => {
+  it("keeps SMS drafts to 2 segments or fewer with accurate GSM-7/UCS-2 counting", () => {
     const vendor = phoneOnlyVendor();
     const sms = buildQuoSmsDraft(vendor);
     assert.equal(sms.length <= SMS_CHAR_LIMIT, true);
@@ -155,18 +157,40 @@ describe("outreach channel resolution", () => {
     const metrics = countSmsSegments(sms);
     assert.equal(metrics.chars, [...sms].length);
     assert.equal(metrics.segments >= 1, true);
+    assert.equal(metrics.segments <= 2, true);
+    assert.equal(metrics.overLimit, false);
     assert.equal(metrics.label.includes("chars"), true);
     assert.equal(metrics.label.includes("SMS segment"), true);
 
     assert.equal(countSmsSegments("a".repeat(160)).segments, 1);
     assert.equal(countSmsSegments("a".repeat(161)).segments, 2);
+    assert.equal(countSmsSegments("a".repeat(306)).segments, 2);
+    assert.equal(countSmsSegments("a".repeat(307)).segments, 3);
+    assert.equal(countSmsSegments("a".repeat(307)).overLimit, true);
     // UCS-2: each emoji is 2 UTF-16 units, so 35 emojis = 70 units = 1 segment.
     assert.equal(countSmsSegments("😀".repeat(35)).segments, 1);
     assert.equal(countSmsSegments("😀".repeat(36)).segments, 2);
 
+    // Long display names still stay within 2 segments.
+    const longName = buildQuoSmsDraft({
+      ...vendor,
+      displayName: "Southwest Florida Premium Air Duct And Dryer Vent Specialists LLC",
+      category: "Air Duct & Dryer Vent Cleaning",
+    });
+    assert.equal(countSmsSegments(longName).segments <= 2, true);
+
     assertNoEmDash("foundingSms", foundingSms(vendor));
     assertNoEmDash("foundingPhone", foundingPhoneScript(vendor));
     assertNoEmDash("foundingEmail", foundingEmail(emailVendor()));
+  });
+
+  it("shows a neutral Sending opens label that disappears after the outreach date", () => {
+    assert.equal(quoSmsStatusNote("2026-12-28"), "Sending opens Jan 15");
+    assert.equal(quoSmsStatusNote("2027-01-14"), "Sending opens Jan 15");
+    assert.equal(quoSmsStatusNote("2027-01-15"), null);
+    assert.equal(quoSmsStatusNote("2027-01-16"), null);
+    assert.equal(QUO_SMS_STATUS_NOTE.includes("A2P"), false);
+    assert.equal(QUO_SMS_STATUS_NOTE.includes("Jan 4"), false);
   });
 
   it("email drafts greet a named decision maker by first name", () => {

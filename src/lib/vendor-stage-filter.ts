@@ -124,3 +124,40 @@ const STAGE_LABELS: Record<PipelineStage, string> = {
 export function vendorStageLabel(stage: PipelineStage): string {
   return STAGE_LABELS[stage] ?? stage;
 }
+
+/**
+ * Replace raw pipeline stage slugs in operator-facing copy with readable labels.
+ * Hyphenated slugs match case-insensitively. Single-word slugs only match lowercase
+ * so Title Case labels like "Spotted" are not treated as raw slugs.
+ */
+export function humanizeStageSlugsInCopy(value: string | null | undefined): string {
+  let next = String(value ?? "");
+  if (!next) return next;
+  for (const stage of PIPELINE_STAGES) {
+    const escaped = stage.replace(/-/g, "\\-");
+    if (stage.includes("-")) {
+      next = next.replace(
+        new RegExp(`\\b${escaped}\\b`, "gi"),
+        vendorStageLabel(stage),
+      );
+    } else {
+      next = next.replace(new RegExp(`\\b${escaped}\\b`, "g"), vendorStageLabel(stage));
+    }
+  }
+  return next;
+}
+
+/** True when operator-facing copy still contains a raw pipeline stage slug. */
+export function containsRawStageSlug(value: string | null | undefined): boolean {
+  const source = String(value ?? "");
+  if (!source) return false;
+  for (const stage of PIPELINE_STAGES) {
+    const escaped = stage.replace(/-/g, "\\-");
+    if (stage.includes("-")) {
+      if (new RegExp(`\\b${escaped}\\b`, "i").test(source)) return true;
+    } else if (new RegExp(`\\b${escaped}\\b`).test(source)) {
+      return true;
+    }
+  }
+  return false;
+}

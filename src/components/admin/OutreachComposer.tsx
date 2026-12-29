@@ -4,20 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import {
   QUO_FROM_HREF,
   QUO_FROM_LABEL,
-  QUO_SMS_STATUS_NOTE,
   SMS_CHAR_LIMIT,
   buildChannelDraft,
   channelSupportsSubject,
   countSmsSegments,
   isValidEmail,
   normalizeOutreachChannel,
+  quoSmsStatusNote,
   resolveContact,
   type OutreachChannel,
 } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import {
-  defaultChannelFromDecisionMaker,
-  firstNameFromContact,
+  resolveOutreachChannel,
   type VendorDecisionMakerRecord,
 } from "@/lib/vendor-decision-makers";
 import type { InteractionOutcome, Vendor } from "@/lib/types";
@@ -74,16 +73,19 @@ export function OutreachComposer({
   showProgressActions?: boolean;
   testIdPrefix?: string;
 }) {
+  const resolved = useMemo(
+    () => (vendor ? resolveOutreachChannel(vendor, enrichment) : null),
+    [vendor, enrichment],
+  );
+
   const draftOptions = useMemo(
     () => ({
-      greetFirstName: enrichment?.contactName
-        ? firstNameFromContact(enrichment.contactName)
-        : null,
+      greetFirstName: resolved?.greetingName ?? null,
       toEmail:
-        enrichment && enrichment.emailType !== "none" ? enrichment.email : null,
-      phoneOverride: enrichment?.phone ?? null,
+        resolved?.directEmail ?? resolved?.officeEmail ?? null,
+      phoneOverride: resolved?.phone ?? null,
     }),
-    [enrichment],
+    [resolved],
   );
 
   const contact = useMemo(
@@ -102,13 +104,13 @@ export function OutreachComposer({
     ],
   );
 
-  const resolvedDefault = vendor
-    ? defaultChannelFromDecisionMaker(enrichment, vendor)
-    : "email";
+  // Both Focus and Vendors drawers share resolveOutreachChannel for the default.
+  // Persisted deliverable channel never overrides the shared contact rule.
+  const resolvedDefault = resolved?.channel ?? "email";
 
   const initialChannel = normalizeOutreachChannel(
-    initial?.channel ?? resolvedDefault,
-    initial?.to ?? contact.email ?? contact.phone,
+    resolvedDefault,
+    resolved?.target || contact.email || contact.phone,
   );
 
   const [channel, setChannel] = useState<OutreachChannel>(initialChannel);
@@ -121,25 +123,41 @@ export function OutreachComposer({
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Seed draft when vendor / enrichment / initial channel changes.
+  // Seed draft when vendor / enrichment changes. Always start on the shared
+  // resolveOutreachChannel default so Focus and Vendors stay in lockstep.
   useEffect(() => {
-    const nextChannel = normalizeOutreachChannel(
-      initial?.channel ??
-        (vendor ? defaultChannelFromDecisionMaker(enrichment, vendor) : "email"),
-      initial?.to,
-    );
+    const nextResolved = vendor
+      ? resolveOutreachChannel(vendor, enrichment)
+      : null;
+    const nextChannel = nextResolved?.channel ?? "email";
     setChannel(nextChannel);
-    if (vendor && (!initial?.body || !initial?.to)) {
-      const draft = buildChannelDraft(nextChannel, vendor, draftOptions);
-      setTo(initial?.to || draft.to);
-      setSubject(nextChannel === "email" ? initial?.subject || draft.subject : "");
-      setBody(initial?.body || draft.body);
-    } else {
+    if (!vendor) {
       setTo(initial?.to ?? "");
       setSubject(nextChannel === "email" ? (initial?.subject ?? "") : "");
       setBody(initial?.body ?? "");
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor identity / enrichment / initial payload
+    const options = {
+      greetFirstName: nextResolved?.greetingName ?? null,
+      toEmail: nextResolved?.directEmail ?? nextResolved?.officeEmail ?? null,
+      phoneOverride: nextResolved?.phone ?? null,
+    };
+    const draft = buildChannelDraft(nextChannel, vendor, options);
+    // Only reuse a persisted body when it already matches the shared default channel.
+    const reuseBody =
+      Boolean(initial?.body) &&
+      (!initial?.channel ||
+        normalizeOutreachChannel(initial.channel, initial.to) === nextChannel);
+    setTo(nextResolved?.target || draft.to);
+    setSubject(
+      nextChannel === "email"
+        ? reuseBody
+          ? initial?.subject || draft.subject
+          : draft.subject
+        : "",
+    );
+    setBody(reuseBody && initial?.body ? initial.body : draft.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor/enrichment/persisted body
   }, [
     vendor?.id,
     enrichment?.vendorSlug,
@@ -147,11 +165,12 @@ export function OutreachComposer({
     enrichment?.emailType,
     enrichment?.contactName,
     enrichment?.email,
+    enrichment?.officeEmail,
     enrichment?.phone,
-    initial?.channel,
-    initial?.to,
-    initial?.subject,
+    enrichment?.recommendedChannel,
     initial?.body,
+    initial?.subject,
+    initial?.to,
   ]);
 
   const value = useMemo<OutreachComposerValue>(
@@ -323,9 +342,9 @@ export function OutreachComposer({
         </>
       )}
 
-      {channel === "sms" ? (
+      {channel === "sms" && quoSmsStatusNote() ? (
         <p className="text-[12px] text-[var(--nl-ink-3)]" data-testid={`${testIdPrefix}-sms-note`}>
-          {QUO_SMS_STATUS_NOTE}
+          {quoSmsStatusNote()}
         </p>
       ) : null}
 
