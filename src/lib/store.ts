@@ -203,20 +203,35 @@ function vendorLabelForEntityId(
   return label || null;
 }
 
+const NON_VENDOR_ENTITY_LABELS: Record<string, string> = {
+  "receipts-month": "ROI receipts (this month)",
+  "issue-next": "Newsletter: next issue",
+};
+
+export function resolveExceptionEntityLabel(
+  exception: Pick<ExceptionItem, "entityId" | "entityLabel" | "title" | "type">,
+  vendors: Vendor[] = [],
+): string {
+  const vendorLabel = vendorLabelForEntityId(exception.entityId || "", vendors);
+  if (vendorLabel) return vendorLabel;
+  const typed = NON_VENDOR_ENTITY_LABELS[exception.entityId || ""];
+  if (typed) return typed;
+  const existingLabel = exception.entityLabel?.trim() ?? "";
+  if (existingLabel && existingLabel !== "Unknown") return existingLabel;
+  const title = exception.title?.trim() ?? "";
+  if (title) return title;
+  return "Unknown";
+}
+
 function normalizeException(
   exception: ExceptionItem,
   vendors: Vendor[] = [],
 ): ExceptionItem {
-  const existingLabel = exception.entityLabel?.trim() ?? "";
-  const derived =
-    !existingLabel || existingLabel === "Unknown"
-      ? vendorLabelForEntityId(exception.entityId || "", vendors)
-      : null;
   const base: ExceptionItem = {
     ...exception,
     id: exception.id || "ex-unknown",
     entityId: exception.entityId || "",
-    entityLabel: derived || existingLabel || "Unknown",
+    entityLabel: resolveExceptionEntityLabel(exception, vendors),
     title: exception.title || "Untitled action",
     why: exception.why || "",
     reasonCode: exception.reasonCode || "DATA_POSSIBLE_DUPE",

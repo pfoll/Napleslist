@@ -32,6 +32,8 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/newsletter"));
     assert.ok(urls.includes("https://napleslist.com/guides"));
     assert.ok(urls.includes("https://napleslist.com/services/category/water-damage-restoration"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
+    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
     for (const slug of [

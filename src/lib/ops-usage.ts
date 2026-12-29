@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { usageRedisKeyForEtDate } from "@/lib/ops-keys";
+import { addCalendarDays, todayIso } from "@/lib/studio-dates";
 
 const FLUSH_INTERVAL_MS = 5 * 60 * 1000;
 const USAGE_TTL_SECONDS = 40 * 24 * 60 * 60;
@@ -12,18 +13,24 @@ type UsageGlobals = typeof globalThis & {
 
 const g = globalThis as UsageGlobals;
 
-function etDateString(date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+/** Calendar day in America/New_York. Used for daily INCRBY keys and yesterday labels. */
+export function etDateString(date = new Date()): string {
+  return todayIso(date);
 }
 
-function etYesterdayString(date = new Date()): string {
-  // 36h ago covers DST edges for "yesterday ET" from a UTC clock.
-  return etDateString(new Date(date.getTime() - 36 * 60 * 60 * 1000));
+export function etYesterdayString(date = new Date()): string {
+  return addCalendarDays(etDateString(date), -1);
+}
+
+export function usageDayKeys(now = new Date()): { today: string; yesterday: string; todayKey: string; yesterdayKey: string } {
+  const today = etDateString(now);
+  const yesterday = etYesterdayString(now);
+  return {
+    today,
+    yesterday,
+    todayKey: usageRedisKeyForEtDate(today),
+    yesterdayKey: usageRedisKeyForEtDate(yesterday),
+  };
 }
 
 export function setOpsUsageRoute(route: string | null): void {
@@ -114,10 +121,7 @@ export async function readOpsUsageTotals(
   const redis = upstashClient();
   if (!redis) return null;
 
-  const today = etDateString(now);
-  const yesterday = etYesterdayString(now);
-  const todayKey = usageRedisKeyForEtDate(today);
-  const yesterdayKey = usageRedisKeyForEtDate(yesterday);
+  const { today, todayKey, yesterdayKey } = usageDayKeys(now);
 
   // Month-to-date: sum days 1..today in America/New_York calendar month.
   const [y, m] = today.split("-").map(Number);

@@ -15,6 +15,18 @@ import {
 import { validateReferralSnapshot } from "./referral-snapshot";
 import { showsFoundingPartnerSeal } from "./vendor-placement";
 import { sanitizePublicVendor } from "./vendor-sanitize";
+import { resolveExceptionEntityLabel } from "./store";
+import { etDateString, etYesterdayString, usageDayKeys } from "./ops-usage";
+import {
+  etDateFromAsOf,
+  referralSnapshotKey,
+} from "./referral-snapshot";
+import {
+  analyticsOptedOut,
+  browserInternalTraffic,
+  vendorShareListingUrl,
+} from "./referral-tracking";
+import { buildSitemapEntries } from "./seo";
 
 const fixture = {
   schemaVersion: 1,
@@ -118,6 +130,12 @@ describe("release 1 referral, pest, seal, and merge", () => {
     }
     const antim = seedVendors.find((vendor) => vendor.slug === "antimidators");
     assert.match(antim?.blurb ?? "", /not termites/);
+    const expiry = Object.fromEntries(
+      pestControlListings.map((vendor) => [vendor.slug, vendor.licenseExpiresAt]),
+    );
+    assert.equal(expiry["infinite-pest-solutions"], "2027-01-31");
+    assert.equal(expiry["native-sun-pest-control"], "2027-01-31");
+    assert.equal(expiry["pest-control-of-naples"], "2027-02-28");
     assert.equal(
       seedVendors.some((vendor) => vendor.slug === "pest-solutions-plus"),
       false,
@@ -176,6 +194,94 @@ describe("release 1 referral, pest, seal, and merge", () => {
     assert.equal(home.includes("/cheat-sheet"), true);
     assert.equal(guides.includes("source=\"guides\""), true);
     assert.equal(page.includes("—"), false);
+  });
+
+  it("labels non-vendor exceptions without falling back to Unknown", () => {
+    assert.equal(
+      resolveExceptionEntityLabel({
+        entityId: "receipts-month",
+        entityLabel: "Unknown",
+        title: "Monthly ROI receipts are ready to preview",
+        type: "renewal",
+      }),
+      "ROI receipts (this month)",
+    );
+    assert.equal(
+      resolveExceptionEntityLabel({
+        entityId: "issue-next",
+        entityLabel: "Unknown",
+        title: "Wednesday issue draft and spotlight slot need sign-off",
+        type: "editorial",
+      }),
+      "Newsletter: next issue",
+    );
+    assert.equal(
+      resolveExceptionEntityLabel({
+        entityId: "other-task",
+        entityLabel: "Unknown",
+        title: "Call the vendor back",
+        type: "editorial",
+      }),
+      "Call the vendor back",
+    );
+  });
+
+  it("buckets usage days and referral keys on the America/New_York calendar across UTC midnight", () => {
+    // 2026-12-30 02:30 UTC is still 2026-12-29 in America/New_York.
+    const afterUtcMidnight = new Date("2026-12-30T02:30:00.000Z");
+    assert.equal(afterUtcMidnight.toISOString().slice(0, 10), "2026-12-30");
+    assert.equal(etDateString(afterUtcMidnight), "2026-12-29");
+    assert.equal(etYesterdayString(afterUtcMidnight), "2026-12-28");
+    const keys = usageDayKeys(afterUtcMidnight);
+    assert.equal(keys.todayKey, "ops:v1:usage:2026-12-29");
+    assert.equal(keys.yesterdayKey, "ops:v1:usage:2026-12-28");
+
+    // Midday UTC on Dec 29 is still Dec 29 ET. The old 36-hour subtraction
+    // landed on Dec 27 and labeled that day as yesterday.
+    const midday = new Date("2026-12-29T16:00:00.000Z");
+    assert.equal(etYesterdayString(midday), "2026-12-28");
+    assert.equal(usageDayKeys(midday).yesterdayKey, "ops:v1:usage:2026-12-28");
+
+    assert.equal(etDateFromAsOf("2026-12-30T02:30:00.000Z"), "2026-12-29");
+    assert.equal(
+      referralSnapshotKey(etDateFromAsOf("2026-12-30T02:30:00.000Z")!),
+      "referrals:v1:2026-12-29",
+    );
+  });
+
+  it("marks internal traffic and respects analytics opt-out signals", () => {
+    assert.equal(
+      browserInternalTraffic({ search: "?nl_internal=1", userAgent: "Mozilla/5.0" }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({ storageValue: "1", userAgent: "Mozilla/5.0" }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({ cookie: "nl_internal_session=1", userAgent: "Mozilla/5.0" }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({ userAgent: "Googlebot/2.1" }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({
+        search: "?nl_internal=0",
+        storageValue: "1",
+        userAgent: "Mozilla/5.0",
+      }),
+      false,
+    );
+    assert.equal(analyticsOptedOut({ doNotTrack: "1" }), true);
+    assert.equal(analyticsOptedOut({ storageValue: "1" }), true);
+    assert.equal(
+      vendorShareListingUrl("pest-control-of-naples"),
+      "https://napleslist.com/services/pest-control-of-naples?utm_source=napleslist&utm_medium=share&utm_campaign=pest-control-of-naples",
+    );
+    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
+    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
   });
 
   it("renders bold legal links instead of raw markdown", () => {
