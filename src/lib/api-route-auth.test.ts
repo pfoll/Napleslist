@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 type HttpMethod = (typeof HTTP_METHODS)[number];
 type Classification = "admin" | "public";
+type RouteHandler = (request: Request) => Promise<Response>;
 
 /**
  * Every exported method on every src/app/api route.ts file must appear here.
@@ -69,11 +70,24 @@ const PRIVATE_NEEDLES = [
   "decisionMakerName",
   "decisionMakerPhone",
   "decisionMakerTitle",
+  "decisionMakerStatus",
+  "contactName",
+  "contactRole",
+  "officeEmail",
+  "officePhone",
+  "emailType",
+  "recommendedChannel",
+  "personalizationHook",
+  "sourceNote",
+  "sourceUrls",
   "pipelineStage",
-  "hey draft",
-  "outreach draft",
-  "draftBody",
-  "draft_body",
+  "deliverable",
+  "heyDraftUrl",
+  "heyDraftId",
+  '"body"',
+  "subscribers",
+  "totalSubscribers",
+  '"subscriber"',
 ] as const;
 
 const ADMIN_KEY = "studio-test-key-api-route-auth";
@@ -93,15 +107,10 @@ function walkRouteFiles(dir: string): string[] {
   return files.sort();
 }
 
-function exportedMethods(source: string): HttpMethod[] {
-  const found = new Set<HttpMethod>();
-  for (const method of HTTP_METHODS) {
-    const pattern = new RegExp(
-      `export\\s+async\\s+function\\s+${method}\\s*\\(`,
-    );
-    if (pattern.test(source)) found.add(method);
-  }
-  return HTTP_METHODS.filter((method) => found.has(method));
+function exportedMethodsFromModule(
+  handlers: Record<string, unknown>,
+): HttpMethod[] {
+  return HTTP_METHODS.filter((method) => typeof handlers[method] === "function");
 }
 
 function routeUrl(relativePath: string): string {
@@ -113,9 +122,47 @@ function routeUrl(relativePath: string): string {
 
 function probeRequest(relativePath: string, method: HttpMethod): Request {
   const url = routeUrl(relativePath);
+  const stamp = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+
+  if (relativePath.endsWith("newsletter/route.ts") && method === "POST") {
+    return new Request(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: `auth-probe-${stamp}@example.com`,
+        source: "api-route-auth-test",
+      }),
+    });
+  }
+
+  if (relativePath.endsWith("applications/route.ts") && method === "POST") {
+    return new Request(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "quote-request",
+        name: "Auth Probe",
+        email: `auth-probe-${stamp}@example.com`,
+        message: "Need a callback for AC service.",
+      }),
+    });
+  }
+
+  if (relativePath.endsWith("vendor-events/route.ts") && method === "POST") {
+    return new Request(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vendorSlug: "vicky-cleaning",
+        eventType: "profile_views",
+      }),
+    });
+  }
+
   if (method === "GET" || method === "DELETE") {
     return new Request(url, { method });
   }
+
   return new Request(url, {
     method,
     headers: { "Content-Type": "application/json" },
@@ -132,6 +179,20 @@ function assertNoPrivateData(label: string, body: string) {
       `${label} leaked ${needle}`,
     );
   }
+  assert.equal(
+    lower.includes("deliverable.body") || /"deliverable"\s*:\s*\{[^}]*"body"/i.test(body),
+    false,
+    `${label} leaked deliverable.body`,
+  );
+}
+
+function expectsSuccessfulPublicProbe(relativePath: string, method: HttpMethod) {
+  return (
+    method === "POST" &&
+    (relativePath.endsWith("newsletter/route.ts") ||
+      relativePath.endsWith("applications/route.ts") ||
+      relativePath.endsWith("vendor-events/route.ts"))
+  );
 }
 
 afterEach(() => {
@@ -142,7 +203,7 @@ afterEach(() => {
 });
 
 describe("API route auth classification", () => {
-  it("classifies every route file method as admin or public", () => {
+  it("classifies every route file method as admin or public", async () => {
     const files = walkRouteFiles(apiRoot);
     assert.ok(files.length > 0, "expected API route files");
 
@@ -151,10 +212,14 @@ describe("API route auth classification", () => {
       const relativePath = relative(repoRoot, file).replaceAll("\\", "/");
       seen.add(relativePath);
       const source = readFileSync(file, "utf8");
-      const methods = exportedMethods(source);
+      const handlers = (await import(pathToFileURL(file).href)) as Record<
+        string,
+        unknown
+      >;
+      const methods = exportedMethodsFromModule(handlers);
       assert.ok(
         methods.length > 0,
-        `${relativePath} exports no HTTP handlers`,
+        `${relativePath} exports no HTTP handlers (checked module exports, including export const)`,
       );
       const classified = ROUTE_CLASSIFICATION[relativePath];
       assert.ok(
@@ -200,14 +265,16 @@ describe("API route auth classification", () => {
       const classified = ROUTE_CLASSIFICATION[relativePath];
       assert.ok(classified, relativePath);
 
-      const moduleUrl = pathToFileURL(file).href;
-      const handlers = (await import(moduleUrl)) as Partial<
-        Record<HttpMethod, (request: Request) => Promise<Response>>
+      const handlers = (await import(pathToFileURL(file).href)) as Partial<
+        Record<HttpMethod, RouteHandler>
       >;
+      const methods = exportedMethodsFromModule(
+        handlers as Record<string, unknown>,
+      );
 
-      for (const method of HTTP_METHODS) {
+      for (const method of methods) {
         const kind = classified[method];
-        if (!kind) continue;
+        assert.ok(kind, `${relativePath} ${method} unclassified`);
         const handler = handlers[method];
         assert.ok(handler, `${relativePath} missing ${method} export`);
 
@@ -221,6 +288,33 @@ describe("API route auth classification", () => {
             401,
             `${label} should return 401 unauthenticated (got ${response.status}: ${body.slice(0, 200)})`,
           );
+        }
+
+        if (expectsSuccessfulPublicProbe(relativePath, method)) {
+          assert.equal(
+            response.status,
+            200,
+            `${label} should succeed unauthenticated (got ${response.status}: ${body.slice(0, 200)})`,
+          );
+          const payload = JSON.parse(body) as Record<string, unknown>;
+          assert.equal(payload.ok, true, label);
+
+          if (relativePath.endsWith("newsletter/route.ts")) {
+            assert.deepEqual(payload, { ok: true }, label);
+            assert.equal("subscriber" in payload, false, label);
+            assert.equal("subscribers" in payload, false, label);
+            assert.equal("totalSubscribers" in payload, false, label);
+            assert.equal("created" in payload, false, label);
+            assert.equal("webhook" in payload, false, label);
+          }
+
+          if (relativePath.endsWith("applications/route.ts")) {
+            assert.equal("webhook" in payload, false, label);
+          }
+
+          if (relativePath.endsWith("vendor-events/route.ts")) {
+            assert.deepEqual(payload, { ok: true }, label);
+          }
         }
 
         assertNoPrivateData(label, body);

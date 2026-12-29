@@ -32,24 +32,13 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
-  const result = await submitNewsletterSignup({
+  await submitNewsletterSignup({
     email: parsed.data.email,
     name: parsed.data.name,
     source: parsed.data.source ?? "website",
   });
-  return NextResponse.json({
-    ok: true,
-    subscriber: result.subscriber,
-    created: result.created,
-    totalSubscribers: result.totalSubscribers,
-    webhook: result.webhook
-      ? {
-          ok: result.webhook.ok,
-          status: result.webhook.status,
-          reason: result.webhook.reason,
-        }
-      : null,
-  });
+  // Same shape for new and existing addresses so the endpoint cannot enumerate subscribers.
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {

@@ -76,7 +76,8 @@ describe("lead and newsletter webhook routing", () => {
         assert.equal(response.status, 200);
         const payload = await response.json();
         assert.equal(payload.ok, true);
-        assert.equal(payload.webhook.ok, true);
+        assert.equal("webhook" in payload, false);
+        assert.equal(payload.application?.kind, "quote-request");
       },
     );
 
@@ -116,7 +117,8 @@ describe("lead and newsletter webhook routing", () => {
       assert.equal(response.status, 200);
       const payload = await response.json();
       assert.equal(payload.ok, true);
-      assert.equal(payload.webhook.ok, false);
+      assert.equal("webhook" in payload, false);
+      assert.equal(payload.application?.kind, "vendor-application");
     } finally {
       process.env.GROK_WEBHOOK_URL = previousUrl;
       process.env.GROK_WEBHOOK_SECRET = previousSecret;
@@ -146,9 +148,7 @@ describe("lead and newsletter webhook routing", () => {
         );
         assert.equal(response.status, 200);
         const payload = await response.json();
-        assert.equal(payload.ok, true);
-        assert.equal(payload.created, true);
-        assert.ok(payload.totalSubscribers >= 1);
+        assert.deepEqual(payload, { ok: true });
       },
     );
 
@@ -161,5 +161,19 @@ describe("lead and newsletter webhook routing", () => {
     assert.equal(event.source, "archive");
     assert.equal(typeof event.totalSubscribers, "number");
     assert.equal(resendCalls.length, 0);
+
+    const again = await postNewsletter(
+      new Request("http://napleslist.test/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          name: "Wednesday Reader",
+          source: "archive",
+        }),
+      }),
+    );
+    assert.equal(again.status, 200);
+    assert.deepEqual(await again.json(), { ok: true });
   });
 });
