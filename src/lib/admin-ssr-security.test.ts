@@ -45,7 +45,8 @@ describe("admin SSR security gate", () => {
     const source = readFileSync(MIDDLEWARE, "utf8");
     assert.equal(source.includes('pathname = "/admin/lock"'), true);
     assert.equal(source.includes("ADMIN_COOKIE"), true);
-    assert.equal(source.includes('matcher: ["/admin", "/admin/:path*"]'), true);
+    assert.equal(source.includes("v0-naples-list.vercel.app"), true);
+    assert.equal(source.includes("/admin/lock"), true);
   });
 
   it("lock screen never names ADMIN_ACCESS_KEY and posts to the session API", () => {

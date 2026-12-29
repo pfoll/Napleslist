@@ -18,6 +18,7 @@ import {
 } from "./internal-linking";
 import { selectNeighborhoodVendors } from "./neighborhood-match";
 import { categoryPageShouldNoindex } from "./seo";
+import { sitemapPathsMissingInbound } from "./sitemap-inbound-links";
 import { sanitizePublicVendor } from "./vendor-sanitize";
 import type { Vendor } from "./types";
 
@@ -137,6 +138,38 @@ describe("internal linking hubs", () => {
         assert.ok(listNeighborhoods().some((hub) => hub.slug === slug));
         assert.match(link.label, /\S/);
       }
+    }
+  });
+
+  it("gives every sitemap URL at least one inbound internal link from another indexable page", () => {
+    const missing: string[] = sitemapPathsMissingInbound(publicVendors);
+    assert.equal(
+      missing.length,
+      0,
+      `orphan sitemap paths: ${missing.join(", ")}`,
+    );
+
+    for (const path of [
+      "/guides/mold-inspection-remediation-cost",
+      "/guides/hurricane-shutters-cost",
+      "/guides/plumber-cost-naples-florida",
+      "/neighborhoods",
+      "/neighborhoods/golden-gate-estates",
+      "/neighborhoods/marco-island",
+      "/cheat-sheet",
+      "/terms",
+      "/privacy",
+      "/faq",
+      "/services/southern-electric-llc",
+      "/services/puroclean-of-naples",
+      "/services/antimidators",
+      "/services/terra-garden-solutions",
+    ]) {
+      assert.equal(
+        missing.includes(path),
+        false,
+        `${path} must have inbound links`,
+      );
     }
   });
 });

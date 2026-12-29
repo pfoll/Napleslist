@@ -30,6 +30,9 @@ export const metadata: Metadata = pageSocialMetadata({
 
 const pills = [
   { href: "/services", label: "Services" },
+  { href: "/services/category/hvac", label: "HVAC" },
+  { href: "/services/category/mold-inspection-remediation", label: "Mold" },
+  { href: "/services/category/water-damage-restoration", label: "Water Damage" },
   { href: "/services/category/painting", label: "Painting" },
   { href: "/services/category/hurricane-shutters", label: "Shutters" },
   { href: "/services/category/lawn-landscaping", label: "Lawn" },
@@ -41,13 +44,37 @@ const pills = [
 
 const discoveryLinks = [
   { href: "/services/category/home-watch", label: "Home Watch pros" },
+  { href: "/services/category/hvac", label: "HVAC pros" },
+  { href: "/services/category/mold-inspection-remediation", label: "Mold pros" },
+  {
+    href: "/services/category/water-damage-restoration",
+    label: "Water damage pros",
+  },
   { href: "/guides/home-watch-cost", label: "Home Watch cost" },
+  {
+    href: "/guides/mold-inspection-remediation-cost",
+    label: "Mold inspection cost",
+  },
+  {
+    href: "/guides/hurricane-shutters-cost",
+    label: "Hurricane shutters cost",
+  },
   {
     href: "/guides/impact-window-rebates-naples-florida",
     label: "Impact window rebates",
   },
   { href: "/guides/5000-ac-rule-naples-florida", label: "$5,000 AC rule" },
   { href: "/guides/plumber-cost-naples-florida", label: "Plumber cost" },
+  { href: "/neighborhoods", label: "Naples neighborhoods" },
+  {
+    href: "/neighborhoods/golden-gate-estates",
+    label: "Golden Gate Estates",
+  },
+  { href: "/neighborhoods/marco-island", label: "Marco Island" },
+  {
+    href: "/services/southern-electric-llc",
+    label: "Southern Electric",
+  },
 ];
 
 export default async function HomePage() {

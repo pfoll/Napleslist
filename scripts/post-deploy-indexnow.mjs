@@ -1,43 +1,48 @@
 #!/usr/bin/env node
 /**
- * Post-deploy IndexNow hook point.
- *
- * Gated off until INDEXNOW_ENABLED is flipped in src/lib/indexnow.ts and
- * INDEXNOW_API_KEY is provided. Safe to call from Vercel deploy hooks today:
- * it exits 0 with a disabled notice and never submits.
- *
- * Usage (once enabled):
- *   node scripts/post-deploy-indexnow.mjs https://napleslist.com/ https://napleslist.com/services
+ * Local/manual IndexNow helper. Production submissions run from
+ * `.github/workflows/indexnow.yml` (deployment_status + daily cron) and
+ * `/api/cron/indexnow` (Vercel Hobby daily cron). This script stays a
+ * no-network dry helper unless INDEXNOW_FORCE=1.
  */
 
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+const KEY = "de71c3c6c069eb10c5cbab2e241cb4cc";
 
 async function main() {
-  // Dynamic import via tsx path is unavailable in plain node; keep this script
-  // as a no-op gate that mirrors src/lib/indexnow.ts constants.
-  const INDEXNOW_ENABLED = false;
   const urls = process.argv.slice(2).filter(Boolean);
-
-  if (!INDEXNOW_ENABLED) {
+  if (process.env.INDEXNOW_FORCE !== "1") {
     console.log(
       JSON.stringify({
-        ok: false,
-        reason: "disabled",
+        ok: true,
+        skipped: "manual_helper",
         message:
-          "IndexNow post-deploy hook is gated off. Waiting on SEO & AI Search key handoff.",
+          "Use the GitHub Actions IndexNow workflow or /api/cron/indexnow in production.",
+        key: KEY,
         urlsQueued: urls.length,
       }),
     );
     process.exit(0);
   }
 
-  // Reachable only after the module is enabled and wired with a key.
-  const { submitIndexNowUrls } = require("../src/lib/indexnow.ts");
-  const result = await submitIndexNowUrls(urls);
-  console.log(JSON.stringify(result));
-  process.exit(result.ok ? 0 : 1);
+  const payload = {
+    host: "napleslist.com",
+    key: KEY,
+    keyLocation: `https://napleslist.com/${KEY}.txt`,
+    urlList: urls,
+  };
+  const response = await fetch("https://api.indexnow.org/indexnow", {
+    method: "POST",
+    headers: { "content-type": "application/json; charset=utf-8" },
+    body: JSON.stringify(payload),
+  });
+  console.log(
+    JSON.stringify({
+      ok: response.ok,
+      status: response.status,
+      body: await response.text(),
+    }),
+  );
+  process.exit(response.ok ? 0 : 1);
 }
 
 main().catch((error) => {

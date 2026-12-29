@@ -6,15 +6,53 @@ import {
   missingAdminKeyAllowsAccess,
 } from "@/lib/admin-key";
 
-/**
- * Gate /admin* before any Studio page RSC runs.
- * Unauthenticated requests rewrite to the lock-only route so vendor pipeline,
- * CRM, demand radar, and relationship data are never serialized into HTML.
- */
-export function middleware(request: NextRequest) {
+const APEX_HOST = "napleslist.com";
+const REDIRECT_HOSTS = new Set([
+  "v0-naples-list.vercel.app",
+  "www.v0-naples-list.vercel.app",
+]);
+
+function requestHost(request: NextRequest): string {
+  const raw =
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    "";
+  return raw.split(",")[0]?.trim().toLowerCase().replace(/:\d+$/, "") ?? "";
+}
+
+function isLocalDevHost(host: string): boolean {
+  return (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".local")
+  );
+}
+
+function isApexHost(host: string): boolean {
+  return host === APEX_HOST || host === `www.${APEX_HOST}`;
+}
+
+function redirectToApex(request: NextRequest): NextResponse {
+  const url = request.nextUrl.clone();
+  url.protocol = "https:";
+  url.hostname = APEX_HOST;
+  url.port = "";
+  return NextResponse.redirect(url, 308);
+}
+
+function withNoIndex(response: NextResponse): NextResponse {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+function gateAdmin(request: NextRequest): NextResponse {
   const key = configuredAdminAccessKey();
   const { pathname } = request.nextUrl;
-  const onLock = pathname === "/admin/lock" || pathname.startsWith("/admin/lock/");
+  const onLock =
+    pathname === "/admin/lock" || pathname.startsWith("/admin/lock/");
 
   if (!key) {
     if (missingAdminKeyAllowsAccess() || onLock) {
@@ -41,7 +79,35 @@ export function middleware(request: NextRequest) {
   return NextResponse.rewrite(lockUrl);
 }
 
+/**
+ * Host canonicalization + Studio gate.
+ * - v0-naples-list.vercel.app (and www.) permanently redirect to the apex.
+ * - Other non-apex hosts (preview deployments) stay reachable for QA with noindex.
+ * - Apex /api routes (including Stripe webhook) are untouched.
+ */
+export function middleware(request: NextRequest) {
+  const host = requestHost(request);
+
+  if (REDIRECT_HOSTS.has(host)) {
+    return redirectToApex(request);
+  }
+
+  const isAdminPath =
+    request.nextUrl.pathname === "/admin" ||
+    request.nextUrl.pathname.startsWith("/admin/");
+
+  const response = isAdminPath ? gateAdmin(request) : NextResponse.next();
+
+  if (!isApexHost(host) && !isLocalDevHost(host)) {
+    return withNoIndex(response);
+  }
+
+  return response;
+}
+
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt|xml|ico)$).*)",
+  ],
   runtime: "nodejs",
 };
