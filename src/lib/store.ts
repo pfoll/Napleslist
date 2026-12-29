@@ -60,6 +60,7 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
+import { sumRefundCentsDedupeByCharge } from "@/lib/stripe-refund-dedupe";
 
 export const BLOB_PATH = "ops/napleslist-state.json";
 export { StorageUnavailableError, isStorageUnavailableError };
@@ -1214,11 +1215,24 @@ export async function addException(exception: ExceptionItem): Promise<ExceptionI
   return normalized;
 }
 
+export async function removeStripeRefundsByIds(ids: string[]): Promise<number> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return 0;
+  const state = await ready();
+  const before = state.stripeRefunds.length;
+  const drop = new Set(unique);
+  state.stripeRefunds = state.stripeRefunds.filter((item) => !drop.has(item.id));
+  const removed = before - state.stripeRefunds.length;
+  if (removed > 0) await persist(state);
+  return removed;
+}
+
 export async function commitStripeProcessing(input: {
   eventId: string;
   subscription?: StripeSubscriptionRecord | null;
   payment?: StripePaymentRecord | null;
   refund?: StripeRefundRecord | null;
+  removeRefundIds?: string[];
   dispute?: StripeDisputeRecord | null;
   vendorId?: string;
   vendorPatch?: Partial<Vendor>;
@@ -1251,6 +1265,11 @@ export async function commitStripeProcessing(input: {
     } else {
       state.stripePayments.unshift(incoming);
     }
+  }
+
+  if (input.removeRefundIds?.length) {
+    const drop = new Set(input.removeRefundIds.filter(Boolean));
+    state.stripeRefunds = state.stripeRefunds.filter((item) => !drop.has(item.id));
   }
 
   if (input.refund) {
@@ -1332,10 +1351,16 @@ export async function revenueSummary() {
     live.map((item) => item.customerId || item.vendorId || item.id),
   ).size;
   const oneTimeGrossCents = payments.reduce((sum, item) => sum + item.amountCents, 0);
-  const oneTimeRefundedCents = payments.reduce(
+  // Prefer per-payment refunded amounts (already cumulative). Fall back to a
+  // charge-deduped refund ledger so Studio never double-counts a synthesized
+  // charge-refunded row alongside a real re_ row for the same charge.
+  const paymentRefundedCents = payments.reduce(
     (sum, item) => sum + item.amountRefundedCents,
     0,
   );
+  const ledgerRefundedCents = sumRefundCentsDedupeByCharge(state.stripeRefunds);
+  const oneTimeRefundedCents =
+    paymentRefundedCents > 0 ? paymentRefundedCents : ledgerRefundedCents;
   return {
     mrr,
     atRiskMrr,

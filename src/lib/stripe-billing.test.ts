@@ -6,6 +6,11 @@ import {
   setBillingDedupeStoreForTests,
 } from "@/lib/stripe-billing-store";
 import { LIVE_STRIPE_PRICE_MAP } from "@/lib/stripe-price-map";
+import { cleanupSupersededSynthesizedRefunds } from "@/lib/stripe-reconcile";
+import {
+  sumRefundCentsDedupeByCharge,
+  synthesizedChargeRefundId,
+} from "@/lib/stripe-refund-dedupe";
 import {
   LIVE_ENDPOINT_EVENT_TYPES,
   processStripeEvent,
@@ -17,6 +22,7 @@ import {
 } from "@/lib/lead-alerts";
 import { signStripePayload, verifyStripeSignature } from "@/lib/stripe-signature";
 import {
+  commitStripeProcessing,
   listExceptions,
   listStripePayments,
   listStripeRefunds,
@@ -858,5 +864,181 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
       LIVE_ENDPOINT_EVENT_TYPES.includes("checkout.session.async_payment_failed"),
       true,
     );
+  });
+
+  it("charge.refunded then refund keeps one row and stays idempotent", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await processStripeEvent({
+      id: "evt_pay_charge_first",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_charge_first",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 100,
+          payment_intent: "pi_charge_first",
+        },
+      },
+    });
+
+    const chargeEvent = {
+      id: "evt_charge_refunded_first",
+      type: "charge.refunded",
+      livemode: false,
+      data: {
+        object: {
+          id: "ch_charge_first",
+          amount_refunded: 100,
+          refunded: true,
+          payment_intent: "pi_charge_first",
+          status: "succeeded",
+        },
+      },
+    };
+    await processStripeEvent(chargeEvent);
+    assert.equal((await listStripeRefunds()).length, 1);
+    assert.equal(
+      (await listStripeRefunds())[0]?.id,
+      synthesizedChargeRefundId("ch_charge_first"),
+    );
+
+    const refundEvent = {
+      id: "evt_re_after_charge",
+      type: "refund.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "re_charge_first",
+          amount: 100,
+          status: "succeeded",
+          charge: "ch_charge_first",
+          payment_intent: "pi_charge_first",
+        },
+      },
+    };
+    await processStripeEvent(refundEvent);
+    let refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_charge_first");
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+    assert.equal((await listStripePayments())[0]?.amountRefundedCents, 100);
+    assert.equal((await revenueSummary()).oneTimeRefunded, 1);
+
+    // Idempotent replays must not reintroduce the synthesized row or double totals.
+    await processStripeEvent(chargeEvent);
+    await processStripeEvent(refundEvent);
+    refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_charge_first");
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+    assert.equal((await revenueSummary()).oneTimeNet, 0);
+  });
+
+  it("refund then charge.refunded keeps one row and stays idempotent", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await processStripeEvent({
+      id: "evt_pay_refund_first",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_refund_first",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 100,
+          payment_intent: "pi_refund_first",
+        },
+      },
+    });
+
+    const refundEvent = {
+      id: "evt_re_before_charge",
+      type: "refund.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "re_refund_first",
+          amount: 100,
+          status: "succeeded",
+          charge: "ch_refund_first",
+          payment_intent: "pi_refund_first",
+        },
+      },
+    };
+    await processStripeEvent(refundEvent);
+    assert.equal((await listStripeRefunds()).length, 1);
+
+    const chargeEvent = {
+      id: "evt_charge_after_refund",
+      type: "charge.refunded",
+      livemode: false,
+      data: {
+        object: {
+          id: "ch_refund_first",
+          amount_refunded: 100,
+          refunded: true,
+          payment_intent: "pi_refund_first",
+          status: "succeeded",
+        },
+      },
+    };
+    await processStripeEvent(chargeEvent);
+    let refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_refund_first");
+    assert.equal(
+      refunds.some((row) => row.id === synthesizedChargeRefundId("ch_refund_first")),
+      false,
+    );
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+    assert.equal((await listStripePayments())[0]?.amountRefundedCents, 100);
+
+    await processStripeEvent(refundEvent);
+    await processStripeEvent(chargeEvent);
+    refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_refund_first");
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+    assert.equal((await revenueSummary()).oneTimeNet, 0);
+  });
+
+  it("reconcile cleanup drops synthesized rows superseded by a real refund", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await commitStripeProcessing({
+      eventId: "evt_seed_synth",
+      refund: {
+        id: synthesizedChargeRefundId("ch_cleanup"),
+        paymentId: "pay:cs:cleanup",
+        chargeId: "ch_cleanup",
+        paymentIntentId: "pi_cleanup",
+        amountCents: 100,
+        status: "succeeded",
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    await commitStripeProcessing({
+      eventId: "evt_seed_real",
+      refund: {
+        id: "re_cleanup",
+        paymentId: "pay:cs:cleanup",
+        chargeId: "ch_cleanup",
+        paymentIntentId: "pi_cleanup",
+        amountCents: 100,
+        status: "succeeded",
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    let refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 2);
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+
+    const removed = await cleanupSupersededSynthesizedRefunds();
+    assert.equal(removed, 1);
+    refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_cleanup");
+    assert.equal(await cleanupSupersededSynthesizedRefunds(), 0);
   });
 });
