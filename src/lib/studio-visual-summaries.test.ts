@@ -108,10 +108,12 @@ describe("pipeline distribution", () => {
     assert.equal(distribution.contactReadiness.provenance, "Observed");
     assert.equal(distribution.contactReadiness.total, seedVendors.length);
     assert.equal(distribution.contactReadiness.directEmailReady >= 0, true);
+    assert.equal(distribution.contactReadiness.officeEmailReady >= 0, true);
     assert.equal(distribution.contactReadiness.phoneOnlyQuoReady >= 0, true);
     assert.equal(distribution.contactReadiness.needsDecisionMaker >= 0, true);
     assert.equal(
       distribution.contactReadiness.directEmailReady +
+        distribution.contactReadiness.officeEmailReady +
         distribution.contactReadiness.phoneOnlyQuoReady <=
         distribution.contactReadiness.total,
       true,

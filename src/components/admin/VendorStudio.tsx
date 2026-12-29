@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
@@ -20,6 +21,7 @@ import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
 import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
   PIPELINE_STAGES,
@@ -837,10 +839,16 @@ function OverviewTab({
   onConfirm: (kind: ConfirmKind) => void;
   onOpenReceipt: () => void;
 }) {
+  const { forVendor } = useDecisionMakers();
+  const enrichment = forVendor(vendor);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
-        model={decisionMakerFromVendor(vendor)}
+        model={
+          enrichment
+            ? decisionMakerCardFromRecord(enrichment, vendor)
+            : decisionMakerFromVendor(vendor)
+        }
         testId="vendor-decision-maker-card"
       />
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
@@ -935,10 +943,16 @@ function DraftsTab({
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
 }) {
+  const { forVendor } = useDecisionMakers();
+  const enrichment = forVendor(vendor);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
-        model={decisionMakerFromVendor(vendor)}
+        model={
+          enrichment
+            ? decisionMakerCardFromRecord(enrichment, vendor)
+            : decisionMakerFromVendor(vendor)
+        }
         testId="vendor-drafts-decision-maker-card"
       />
       <div>
@@ -949,6 +963,7 @@ function DraftsTab({
         <div className="mt-4">
           <OutreachComposer
             vendor={vendor}
+            enrichment={enrichment}
             showProgressActions={false}
             testIdPrefix="vendor-outreach"
           />

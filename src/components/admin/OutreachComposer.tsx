@@ -9,13 +9,17 @@ import {
   buildChannelDraft,
   channelSupportsSubject,
   countSmsSegments,
-  defaultOutreachChannel,
   isValidEmail,
   normalizeOutreachChannel,
   resolveContact,
   type OutreachChannel,
 } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
+import {
+  defaultChannelFromDecisionMaker,
+  firstNameFromContact,
+  type VendorDecisionMakerRecord,
+} from "@/lib/vendor-decision-makers";
 import type { InteractionOutcome, Vendor } from "@/lib/types";
 
 const CHANNELS: Array<{ id: OutreachChannel; label: string }> = [
@@ -43,6 +47,7 @@ export type OutreachComposerValue = {
 
 export function OutreachComposer({
   vendor,
+  enrichment = null,
   initial,
   onSaveHeyDraft,
   onApproveSms,
@@ -56,6 +61,7 @@ export function OutreachComposer({
   testIdPrefix = "outreach",
 }: {
   vendor: Vendor | null | undefined;
+  enrichment?: VendorDecisionMakerRecord | null;
   initial?: Partial<OutreachComposerValue> | null;
   onSaveHeyDraft?: (value: OutreachComposerValue) => void;
   onApproveSms?: (value: OutreachComposerValue) => void;
@@ -68,18 +74,43 @@ export function OutreachComposer({
   showProgressActions?: boolean;
   testIdPrefix?: string;
 }) {
+  const draftOptions = useMemo(
+    () => ({
+      greetFirstName:
+        enrichment &&
+        (enrichment.emailType === "office" || enrichment.emailType === "direct") &&
+        enrichment.contactName
+          ? firstNameFromContact(enrichment.contactName)
+          : null,
+      toEmail:
+        enrichment && enrichment.emailType !== "none" ? enrichment.email : null,
+      phoneOverride: enrichment?.phone ?? null,
+    }),
+    [enrichment],
+  );
+
   const contact = useMemo(
     () =>
       resolveContact({
-        email: vendor?.email,
-        phone: vendor?.phone,
+        email: draftOptions.toEmail ?? vendor?.email,
+        phone: draftOptions.phoneOverride ?? vendor?.phone,
         phoneHref: vendor?.phoneHref,
       }),
-    [vendor?.email, vendor?.phone, vendor?.phoneHref],
+    [
+      draftOptions.toEmail,
+      draftOptions.phoneOverride,
+      vendor?.email,
+      vendor?.phone,
+      vendor?.phoneHref,
+    ],
   );
 
+  const resolvedDefault = vendor
+    ? defaultChannelFromDecisionMaker(enrichment, vendor)
+    : "email";
+
   const initialChannel = normalizeOutreachChannel(
-    initial?.channel ?? (vendor ? defaultOutreachChannel(vendor) : "email"),
+    initial?.channel ?? resolvedDefault,
     initial?.to ?? contact.email ?? contact.phone,
   );
 
@@ -93,15 +124,16 @@ export function OutreachComposer({
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Seed draft when vendor / initial channel changes.
+  // Seed draft when vendor / enrichment / initial channel changes.
   useEffect(() => {
     const nextChannel = normalizeOutreachChannel(
-      initial?.channel ?? (vendor ? defaultOutreachChannel(vendor) : "email"),
+      initial?.channel ??
+        (vendor ? defaultChannelFromDecisionMaker(enrichment, vendor) : "email"),
       initial?.to,
     );
     setChannel(nextChannel);
     if (vendor && (!initial?.body || !initial?.to)) {
-      const draft = buildChannelDraft(nextChannel, vendor);
+      const draft = buildChannelDraft(nextChannel, vendor, draftOptions);
       setTo(initial?.to || draft.to);
       setSubject(nextChannel === "email" ? initial?.subject || draft.subject : "");
       setBody(initial?.body || draft.body);
@@ -110,8 +142,20 @@ export function OutreachComposer({
       setSubject(nextChannel === "email" ? (initial?.subject ?? "") : "");
       setBody(initial?.body ?? "");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor identity / initial payload
-  }, [vendor?.id, initial?.channel, initial?.to, initial?.subject, initial?.body]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor identity / enrichment / initial payload
+  }, [
+    vendor?.id,
+    enrichment?.vendorSlug,
+    enrichment?.companyName,
+    enrichment?.emailType,
+    enrichment?.contactName,
+    enrichment?.email,
+    enrichment?.phone,
+    initial?.channel,
+    initial?.to,
+    initial?.subject,
+    initial?.body,
+  ]);
 
   const value = useMemo<OutreachComposerValue>(
     () => ({
@@ -137,7 +181,7 @@ export function OutreachComposer({
       if (!channelSupportsSubject(next)) setSubject("");
       return;
     }
-    const draft = buildChannelDraft(next, vendor);
+    const draft = buildChannelDraft(next, vendor, draftOptions);
     setTo(draft.to);
     setSubject(draft.subject);
     setBody(draft.body);

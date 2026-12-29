@@ -79,8 +79,8 @@ const rawSeedVendors: Vendor[] = [
       "Annual Maintenance Plan"
     ],
     "website": "https://www.outdoorlights.com/naples/",
-    "phone": "239-263-9975",
-    "phoneHref": "tel:+12392639975",
+    "phone": "(239) 970-9554",
+    "phoneHref": "tel:+12399709554",
     "email": "naples@outdoorlights.com",
     "address": "5850 Shirley St Unit #103, Naples, FL 34109",
     "serviceArea": "Southwest Florida, Estero to Marco Island",
@@ -235,8 +235,8 @@ const rawSeedVendors: Vendor[] = [
       "Maintenance Plans"
     ],
     "website": "https://www.conditionedair.com",
-    "phone": "888-COLD-AIR",
-    "phoneHref": "tel:+18882653247",
+    "phone": "239-643-2445",
+    "phoneHref": "tel:+12396432445",
     "email": null,
     "address": "3786 Mercantile Ave, Naples, FL 34104",
     "serviceArea": "Naples, Fort Myers, Port Charlotte, Sarasota",

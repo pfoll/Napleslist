@@ -246,7 +246,8 @@ describe("outreach channel resolution", () => {
   it("builds observed contact readiness counts", () => {
     const summary = buildContactReadiness([phoneOnlyVendor(), emailVendor()]);
     assert.equal(summary.provenance, "Observed");
-    assert.equal(summary.directEmailReady, 1);
+    assert.equal(summary.directEmailReady, 0);
+    assert.equal(summary.officeEmailReady, 1);
     assert.equal(summary.phoneOnlyQuoReady, 1);
     assert.equal(summary.needsDecisionMaker, 2);
     assert.equal(summary.total, 2);

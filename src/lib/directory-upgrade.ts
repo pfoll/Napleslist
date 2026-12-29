@@ -22,6 +22,10 @@ export const FLAGGED_PHONE_UPDATES: Record<
     phone: "239-643-2445",
     phoneHref: "tel:+12396432445",
   },
+  "outdoor-lighting-perspectives-olp-naples": {
+    phone: "(239) 970-9554",
+    phoneHref: "tel:+12399709554",
+  },
   "mr-handyman-naples-neighborly-franchise": {
     phone: "(239) 467-4331",
     phoneHref: "tel:+12394674331",

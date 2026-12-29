@@ -40,6 +40,8 @@ export type ResolvedContact = {
   phoneOnly: boolean;
 };
 
+export type EmailTypeBadge = "Direct Email" | "Office Email" | "Phone-only · Quo";
+
 export type DecisionMakerCardModel = {
   badge: "Verified decision maker" | "Generic company line";
   verified: boolean;
@@ -48,6 +50,9 @@ export type DecisionMakerCardModel = {
   email: string | null;
   phone: string | null;
   enrichNote: string | null;
+  /** Private enrichment badge when a decision-maker record is present. */
+  emailTypeBadge?: EmailTypeBadge | null;
+  personalizationHook?: string | null;
 };
 
 export type SmsMetrics = {
@@ -291,6 +296,8 @@ export function resolveDecisionMaker(fields: ContactFields): DecisionMakerCardMo
       email: directEmail ?? company.email,
       phone: directPhone ?? company.phone,
       enrichNote: null,
+      emailTypeBadge: null,
+      personalizationHook: null,
     };
   }
 
@@ -302,6 +309,8 @@ export function resolveDecisionMaker(fields: ContactFields): DecisionMakerCardMo
     email: company.email,
     phone: company.phone,
     enrichNote: "Enrich owner contact",
+    emailTypeBadge: company.hasEmail ? "Office Email" : company.hasPhone ? "Phone-only · Quo" : null,
+    personalizationHook: null,
   };
 }
 
@@ -319,6 +328,7 @@ export function decisionMakerFromVendor(vendor: Vendor): DecisionMakerCardModel 
 
 export type ContactReadinessSummary = {
   directEmailReady: number;
+  officeEmailReady: number;
   phoneOnlyQuoReady: number;
   needsDecisionMaker: number;
   total: number;
@@ -327,18 +337,21 @@ export type ContactReadinessSummary = {
 
 /** Observed contact readiness counts for the Focus Pipeline Distribution card. */
 export function buildContactReadiness(vendors: Vendor[]): ContactReadinessSummary {
-  let directEmailReady = 0;
+  const directEmailReady = 0;
+  let officeEmailReady = 0;
   let phoneOnlyQuoReady = 0;
   let needsDecisionMaker = 0;
   for (const vendor of vendors) {
     const contact = resolveContact(vendor);
     const dm = decisionMakerFromVendor(vendor);
-    if (contact.hasEmail) directEmailReady += 1;
+    // Without private enrichment, a company email counts as office-ready.
+    if (contact.hasEmail) officeEmailReady += 1;
     else if (contact.hasPhone) phoneOnlyQuoReady += 1;
     if (!dm.verified) needsDecisionMaker += 1;
   }
   return {
     directEmailReady,
+    officeEmailReady,
     phoneOnlyQuoReady,
     needsDecisionMaker,
     total: vendors.length,
@@ -380,7 +393,17 @@ export function buildQuoCallScript(vendor: Pick<Vendor, "displayName" | "categor
   );
 }
 
-export function buildFoundingEmailFields(vendor: Pick<Vendor, "displayName" | "category" | "slug" | "email">): {
+export type FoundingEmailOptions = {
+  /** First name for office/direct email greetings (e.g. "Carlos"). */
+  greetFirstName?: string | null;
+  /** Override To: when private enrichment supplies a mailbox. */
+  toEmail?: string | null;
+};
+
+export function buildFoundingEmailFields(
+  vendor: Pick<Vendor, "displayName" | "category" | "slug" | "email">,
+  options?: FoundingEmailOptions,
+): {
   from: string;
   to: string;
   subject: string;
@@ -389,8 +412,10 @@ export function buildFoundingEmailFields(vendor: Pick<Vendor, "displayName" | "c
   const subject = sanitizeStaleDeadlineCopy(
     `A quieter way for ${vendor.displayName} to reach Naples homeowners`,
   );
+  const greetingName = trimOrNull(options?.greetFirstName);
+  const opener = greetingName ? `Hi ${greetingName},` : `${vendor.displayName},`;
   const body = sanitizeStaleDeadlineCopy(
-    `${vendor.displayName},
+    `${opener}
 
 Naples List is the locals' guide for homeowners who do not shop on price. We do not auction leads, and we do not run a race to the bottom.
 
@@ -404,22 +429,31 @@ If you want the seat, reply and we will send the Roman laurel badge kit and the 
 Patrick
 Naples List`,
   );
+  const toOverride = isValidEmail(options?.toEmail) ? trimOrNull(options?.toEmail) : null;
   return {
     from: STUDIO_FOUNDER_FROM,
-    to: isValidEmail(vendor.email) ? String(vendor.email).trim() : "",
+    to: toOverride ?? (isValidEmail(vendor.email) ? String(vendor.email).trim() : ""),
     subject,
     body,
   };
 }
 
+export type ChannelDraftOptions = FoundingEmailOptions & {
+  phoneOverride?: string | null;
+};
+
 export function buildChannelDraft(
   channel: OutreachChannel,
   vendor: Vendor,
+  options?: ChannelDraftOptions,
 ): { to: string; subject: string; body: string; from: string } {
-  const contact = resolveContact(vendor);
+  const contact = resolveContact({
+    email: options?.toEmail ?? vendor.email,
+    phone: options?.phoneOverride ?? vendor.phone,
+    phoneHref: vendor.phoneHref,
+  });
   if (channel === "email") {
-    const fields = buildFoundingEmailFields(vendor);
-    return fields;
+    return buildFoundingEmailFields(vendor, options);
   }
   if (channel === "sms") {
     return {

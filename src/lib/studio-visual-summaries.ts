@@ -122,7 +122,10 @@ export type PipelineDistribution = {
  * Active Paid drills to the paid filter; other stages drill to ?stage=.
  * Includes Contact Readiness so the card fills height next to Conversion Funnel.
  */
-export function buildPipelineDistribution(vendors: Vendor[]): PipelineDistribution {
+export function buildPipelineDistribution(
+  vendors: Vendor[],
+  contactReadiness?: ContactReadinessSummary,
+): PipelineDistribution {
   const total = vendors.length;
   const segments = PIPELINE_STAGES.map((stage) => {
     const count =
@@ -143,6 +146,6 @@ export function buildPipelineDistribution(vendors: Vendor[]): PipelineDistributi
     segments,
     total,
     provenance: "Observed",
-    contactReadiness: buildContactReadiness(vendors),
+    contactReadiness: contactReadiness ?? buildContactReadiness(vendors),
   };
 }

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import { TriageQueue, type QueueView } from "@/components/admin/TriageQueue";
 import type { EnrichedDemandRadarCategory } from "@/lib/demand-radar";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type { LaunchReadinessSnapshot } from "@/lib/launch-readiness";
+import { buildContactReadinessWithEnrichment } from "@/lib/vendor-decision-makers";
 import {
   formatAnnualRunRate,
   formatMonthlyTarget,
@@ -140,7 +142,15 @@ export function FocusStudio({
     [funnelAnalytics, metric.paidVendors],
   );
 
-  const pipeline = useMemo(() => buildPipelineDistribution(vendors), [vendors]);
+  const { records: decisionMakerRecords } = useDecisionMakers();
+  const pipeline = useMemo(
+    () =>
+      buildPipelineDistribution(
+        vendors,
+        buildContactReadinessWithEnrichment(vendors, decisionMakerRecords),
+      ),
+    [vendors, decisionMakerRecords],
+  );
   const funnelMax = Math.max(1, ...funnel.steps.map((step) => step.count));
 
   function openQueue(next: QueueView, tile: FocusTile) {
@@ -493,13 +503,19 @@ export function FocusStudio({
             </div>
             <dl className="mt-2 space-y-1.5 text-[12.5px]">
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[var(--nl-ink-2)]">Direct email ready</dt>
+                <dt className="text-[var(--nl-ink-2)]">Direct Email</dt>
                 <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-email">
                   {pipeline.contactReadiness.directEmailReady}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[var(--nl-ink-2)]">Phone-only · Quo ready</dt>
+                <dt className="text-[var(--nl-ink-2)]">Office Email</dt>
+                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-office-email">
+                  {pipeline.contactReadiness.officeEmailReady}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[var(--nl-ink-2)]">Phone-only · Quo</dt>
                 <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-phone">
                   {pipeline.contactReadiness.phoneOnlyQuoReady}
                 </dd>
