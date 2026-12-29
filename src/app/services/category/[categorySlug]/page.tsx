@@ -21,13 +21,13 @@ import {
   categoryPageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   const slugs = new Set([
     ...activeServiceCategories(vendors as Vendor[]).map((category) => categoryToSlug(category)),
     ...listCategoryGuides().map((guide) => guide.slug),
@@ -36,7 +36,7 @@ export async function generateStaticParams() {
 }
 
 async function resolveCategory(categorySlug: string) {
-  const vendors = (await listPublicVendors()) as Vendor[];
+  const vendors = (await getCachedPublicVendors()) as Vendor[];
   const category =
     slugToCategory(categorySlug, activeServiceCategories(vendors)) ??
     getCategoryGuide(categoryToSlug(categorySlug))?.category;

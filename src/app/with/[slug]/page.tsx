@@ -19,7 +19,7 @@ import {
   type RealtorShortListSection,
 } from "@/lib/realtor-partners";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 
 export const dynamic = "force-dynamic";
 
@@ -180,7 +180,7 @@ export default async function RealtorConciergePage({
   const partner = getRealtorPartner(slug);
   if (!partner) notFound();
 
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   const shortList = getRealtorShortList(partner, vendors);
 
   return (

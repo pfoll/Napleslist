@@ -93,9 +93,50 @@ export type Vendor = {
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+  /** Manual review flags from refunds/disputes; never auto-unclaim. */
+  billingReviewFlags?: string[];
   rating?: number | null;
   reviewCount?: number | null;
   updatedAt?: string;
+};
+
+export type StripePaymentRecord = {
+  id: string;
+  kind: "checkout" | "invoice";
+  checkoutSessionId: string | null;
+  invoiceId: string | null;
+  paymentIntentId: string | null;
+  chargeId: string | null;
+  customerId: string | null;
+  customerEmail: string | null;
+  businessName: string | null;
+  amountCents: number;
+  amountRefundedCents: number;
+  currency: string;
+  status: "paid" | "refunded" | "partially_refunded" | "open_dispute" | "lost_dispute";
+  vendorId: string | null;
+  updatedAt: string;
+};
+
+export type StripeRefundRecord = {
+  id: string;
+  paymentId: string | null;
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  amountCents: number;
+  status: string;
+  updatedAt: string;
+};
+
+export type StripeDisputeRecord = {
+  id: string;
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  amountCents: number;
+  status: string;
+  reason: string | null;
+  evidenceDueBy: string | null;
+  updatedAt: string;
 };
 
 export type DirectoryCategory =
@@ -208,7 +249,8 @@ export type ExceptionType =
   | "founding-pitch"
   | "reputation"
   | "editorial"
-  | "renewal";
+  | "renewal"
+  | "billing";
 
 export type ExceptionStatus = "open" | "approved" | "modified" | "deferred" | "rejected";
 
@@ -447,6 +489,8 @@ export type GrokEventType =
   | "interaction_logged"
   | "stripe_payment_received"
   | "stripe_payment_failed"
+  | "stripe_refund_updated"
+  | "stripe_dispute_updated"
   | "save_hey_draft"
   | "ping"
   | "lead_submitted"

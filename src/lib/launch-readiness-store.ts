@@ -1,4 +1,14 @@
-import { get, put } from "@vercel/blob";
+import {
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import {
   LAUNCH_READINESS_BLOB_PATH,
   applyLaunchReadinessToggle,
@@ -18,28 +28,21 @@ const globalLaunchReadiness = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 async function readBlobState(): Promise<LaunchReadinessPersistedState | null> {
-  const result = await get(LAUNCH_READINESS_BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  return parseLaunchReadinessState(JSON.parse(text) as unknown);
+  const outcome = await readPrivateBlobText(LAUNCH_READINESS_BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  return parseLaunchReadinessState(JSON.parse(outcome.text) as unknown);
 }
 
 async function writeBlobState(state: LaunchReadinessPersistedState): Promise<void> {
-  await put(LAUNCH_READINESS_BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(LAUNCH_READINESS_BLOB_PATH, JSON.stringify(state));
+  invalidateBlobTextCache(LAUNCH_READINESS_BLOB_PATH);
 }
 
 function memoryState(): LaunchReadinessPersistedState {
@@ -51,24 +54,29 @@ function memoryState(): LaunchReadinessPersistedState {
 
 export async function loadLaunchReadinessState(): Promise<LaunchReadinessPersistedState> {
   if (!blobEnabled()) return memoryState();
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      globalLaunchReadiness.__naplesLaunchReadiness = remote;
-      return remote;
-    }
-    const seeded = emptyLaunchReadinessState();
-    globalLaunchReadiness.__naplesLaunchReadiness = seeded;
-    await writeBlobState(seeded);
-    return seeded;
-  } catch {
-    return memoryState();
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
+    globalLaunchReadiness.__naplesLaunchReadiness = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+    );
   }
+  const remote = await readBlobState();
+  if (remote) {
+    globalLaunchReadiness.__naplesLaunchReadiness = remote;
+    return remote;
+  }
+  // Clean missing: ephemeral empty. Never seed-write on read.
+  return emptyLaunchReadinessState();
 }
 
 async function persistLaunchReadinessState(
   state: LaunchReadinessPersistedState,
 ): Promise<LaunchReadinessPersistedState> {
+  if (blobEnabled()) assertStorageWritable();
   globalLaunchReadiness.__naplesLaunchReadiness = state;
   if (blobEnabled()) {
     await writeBlobState(state);

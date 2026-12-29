@@ -215,4 +215,33 @@ describe("for-vendors AI search copy", () => {
     assert.equal(page.includes("forVendorsServiceJsonLd"), true);
     assert.equal(page.includes("categoryFaqJsonLd"), true);
   });
+
+  it("locks Exclusive Category Anchor founding copy at $349/mo for 12 months", () => {
+    const phrase = "$349/mo Founding Rate, locked 12 months";
+    const page = readFileSync(
+      new URL("../app/for-vendors/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const pricing = readFileSync(
+      new URL("../config/pricing.ts", import.meta.url),
+      "utf8",
+    );
+    const seo = readFileSync(new URL("./seo.ts", import.meta.url), "utf8");
+    const stripeLinks = readFileSync(
+      new URL("./stripe-links.ts", import.meta.url),
+      "utf8",
+    );
+    const llms = readFileSync(new URL("./llms.ts", import.meta.url), "utf8");
+    for (const [label, source] of [
+      ["for-vendors", page],
+      ["pricing", pricing],
+      ["seo FAQ/JSON-LD", seo],
+      ["stripe-links", stripeLinks],
+      ["llms generators", llms],
+    ] as const) {
+      assert.equal(source.includes(phrase), true, `${label} missing ${phrase}`);
+      assert.equal(source.includes("—"), false, `${label} em dash`);
+    }
+    assert.equal(pricing.includes('foundingLabel: "$349/mo Founding Rate, locked 12 months"'), true);
+  });
 });

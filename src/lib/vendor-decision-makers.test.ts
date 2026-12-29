@@ -722,7 +722,11 @@ describe("private vendor decision makers", () => {
       lib.includes('VENDOR_DECISION_MAKERS_BLOB_PATH = "ops/vendor-decision-makers.json"'),
       true,
     );
-    assert.equal(lib.includes('access: "private"'), true);
+    const blobAccess = readFileSync(
+      join(process.cwd(), "src/lib/ops-backend-vercel-blob.ts"),
+      "utf8",
+    );
+    assert.equal(blobAccess.includes('access: "private"'), true);
     assert.equal(lib.includes("company_name"), true);
     assert.equal(lib.includes("studio_display_name"), true);
   });

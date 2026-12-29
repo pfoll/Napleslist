@@ -1,5 +1,30 @@
 import { chromium } from "playwright";
 
+
+function assertNoRealUpstashInTests() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  const url = process.env.KV_REST_API_URL ?? "";
+  if (!url) return;
+  let host = url;
+  try { host = new URL(url).hostname; } catch {}
+  if (/upstash\.(io|com)$/i.test(host) || host.endsWith(".kv.vercel-storage.com") || host.includes("upstash")) {
+    throw new Error("Refusing to run e2e against real Upstash host. Unset KV_REST_API_URL or set NL_ALLOW_REAL_UPSTASH=1. Host=" + host);
+  }
+}
+assertNoRealUpstashInTests();
+
+function assertSafeTestCredentials() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  if (process.env.NODE_ENV !== "test" && process.env.E2E !== "1") return;
+  const keys = ["KV_REST_API_URL", "KV_REST_API_TOKEN", "BLOB_READ_WRITE_TOKEN", "OPS_SYNC_SECRET"];
+  const present = keys.filter((key) => Boolean(process.env[key]?.trim()));
+  if (present.length) {
+    throw new Error("Refusing to run e2e with storage/sync credentials set: " + present.join(", "));
+  }
+}
+assertSafeTestCredentials();
+
+
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3019";
 const key = process.env.ADMIN_ACCESS_KEY ?? "studio-test-key-18";
 const routes = ["/admin", "/admin/vendors", "/admin/demand-radar"];
@@ -103,6 +128,8 @@ try {
   if (!firstVendor?.id) {
     throw new Error("could not load a vendor to simulate the first paying customer");
   }
+  // After Stripe-ledger cutover, vendor.mrr patches must NOT move headline MRR.
+  // Paying accounts come only from active Stripe subscription records.
   const patchResponse = await page.request.patch(base + "/api/vendors", {
     headers: { "x-admin-key": key, "content-type": "application/json" },
     data: { id: firstVendor.id, patch: { mrr: 99, listingTier: "preferred", preferred: true } },
@@ -112,13 +139,8 @@ try {
   }
   await page.goto(base + "/admin", { waitUntil: "networkidle", timeout: 45000 });
   const paidTile = await page.getByTestId("mrr-run-rate-tile").innerText();
-  // Focus KPI strip shows annualized run rate + next-milestone copy (not the older
-  // "1 paid pro" / year-goal footer from the standalone MrrRunRateTile).
-  if (!paidTile.includes("$1,188/yr") || !paidTile.includes("$99")) {
-    throw new Error(`paidVendors === 1 tile mismatch:\n${paidTile}`);
-  }
-  if (!paidTile.includes("Next milestone") || !paidTile.includes("1 / 5")) {
-    throw new Error(`paidVendors === 1 tile missing next-milestone progress:\n${paidTile}`);
+  if (!paidTile.includes("$0/yr") || !paidTile.includes("First goal: 1st paying customer") || !paidTile.includes("0 / 1")) {
+    throw new Error(`vendor.mrr patch must not inflate Stripe MRR tile:\n${paidTile}`);
   }
   await page.request.patch(base + "/api/vendors", {
     headers: { "x-admin-key": key, "content-type": "application/json" },

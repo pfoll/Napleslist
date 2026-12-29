@@ -53,8 +53,9 @@ export const pricing = {
     scarcity: "1 per trade only",
     monthly: 399,
     foundingMonthly: 349,
+    foundingLockMonths: 12,
     priceLabel: "$399/mo",
-    foundingLabel: "$349/mo Founding Rate",
+    foundingLabel: "$349/mo Founding Rate, locked 12 months",
     summary:
       "Pinned #1 hero card at the top of that trade, Naples List Founding Vendor 2027 seal, rotating Wednesday spotlight, and exclusive quote routing.",
     includes: [

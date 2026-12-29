@@ -1,7 +1,17 @@
 import { sendGrokWebhook } from "@/lib/grok-webhook";
 import {
+  getBillingDedupeStore,
+  type BillingEventRecord,
+} from "@/lib/stripe-billing-store";
+import {
+  monthlyFromUnitAmountCents,
+  resolvePricePlan,
+} from "@/lib/stripe-price-map";
+import {
   commitStripeProcessing,
   listExceptions,
+  listStripePayments,
+  listStripeRefunds,
   listStripeSubscriptions,
   listVendors,
 } from "@/lib/store";
@@ -10,19 +20,53 @@ import type {
   DealKind,
   ExceptionItem,
   ListingTier,
+  StripeDisputeRecord,
+  StripePaymentRecord,
   StripePlanInterval,
+  StripeRefundRecord,
   StripeSubscriptionRecord,
   Vendor,
 } from "@/lib/types";
 
+/** Events this codebase can handle. Live Stripe endpoint subscriptions are separate. */
 const HANDLED_EVENTS = new Set([
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "invoice.paid",
+  "invoice.payment_failed",
+  "charge.refunded",
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
+]);
+
+/** All event types the live endpoint currently delivers (for docs/tests). */
+export const LIVE_ENDPOINT_EVENT_TYPES = [
   "checkout.session.completed",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
   "invoice.paid",
   "invoice.payment_failed",
-]);
+  "charge.refunded",
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
+] as const;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -32,6 +76,7 @@ export type StripeProcessResult = {
   eventType: string;
   vendorId: string | null;
   createdExceptionId: string | null;
+  storageUnavailable?: boolean;
 };
 
 function asRecord(value: unknown): JsonRecord | null {
@@ -61,33 +106,15 @@ function dollarsFromCents(cents: number | null): number {
   return Math.round(cents) / 100;
 }
 
-function monthlyEquivalent(amount: number, interval: StripePlanInterval | null): number {
-  if (interval === "year") return Math.round((amount / 12) * 100) / 100;
-  return amount;
-}
-
-function classifyPlan(
-  amount: number,
-  interval: StripePlanInterval | null,
-): {
-  listingTier: ListingTier | null;
-  dealKind: DealKind;
-} {
-  if (interval === "year" && amount >= 999) {
-    return { listingTier: "preferred", dealKind: "founding-annual" };
-  }
-  if (amount >= 750) return { listingTier: null, dealKind: "sponsor" };
-  if (amount >= 349) return { listingTier: "anchor", dealKind: "anchor" };
-  if (amount >= 99) return { listingTier: "preferred", dealKind: "preferred" };
-  return { listingTier: null, dealKind: "none" };
-}
-
 function billingStatusFromStripe(status: string | null): BillingStatus {
   if (status === "past_due" || status === "unpaid") return "past_due";
   if (
     status === "canceled" ||
     status === "cancelled" ||
-    status === "incomplete_expired"
+    status === "incomplete_expired" ||
+    status === "incomplete" ||
+    status === "paused" ||
+    status === "trialing"
   ) {
     return "canceled";
   }
@@ -134,26 +161,61 @@ function subscriptionPrice(subscription: JsonRecord): {
   amount: number;
   interval: StripePlanInterval | null;
   priceId: string | null;
+  monthlyAmount: number;
+  planKnown: boolean;
+  listingTier: ListingTier | null;
+  dealKind: DealKind;
 } {
   const items = asRecord(subscription.items);
   const data = Array.isArray(items?.data) ? items.data : [];
-  const first = asRecord(data[0]);
-  const price = asRecord(first?.price) ?? asRecord(first?.plan);
-  const unitAmount =
-    asNumber(price?.unit_amount) ??
-    asNumber(price?.amount) ??
-    asNumber(first?.quantity) ??
-    null;
-  const recurring = asRecord(price?.recurring);
-  const intervalRaw =
-    asString(recurring?.interval) ?? asString(price?.interval) ?? null;
-  const interval: StripePlanInterval | null =
-    intervalRaw === "year" || intervalRaw === "month" ? intervalRaw : "month";
-  const quantity = asNumber(first?.quantity) ?? 1;
+  let monthlyAmount = 0;
+  let amount = 0;
+  let interval: StripePlanInterval | null = "month";
+  let priceId: string | null = null;
+  let listingTier: ListingTier | null = null;
+  let dealKind: DealKind = "none";
+  let planKnown = false;
+
+  for (const row of data) {
+    const first = asRecord(row);
+    const price = asRecord(first?.price) ?? asRecord(first?.plan);
+    const unitAmount =
+      asNumber(price?.unit_amount) ?? asNumber(price?.amount) ?? null;
+    const recurring = asRecord(price?.recurring);
+    const intervalRaw =
+      asString(recurring?.interval) ?? asString(price?.interval) ?? null;
+    const itemInterval: StripePlanInterval | null =
+      intervalRaw === "year" || intervalRaw === "month" ? intervalRaw : "month";
+    const intervalCount = asNumber(recurring?.interval_count) ?? 1;
+    const quantity = asNumber(first?.quantity) ?? 1;
+    const id = asString(price?.id);
+    if (!priceId) priceId = id;
+    interval = itemInterval;
+    amount += dollarsFromCents(unitAmount) * quantity;
+    const mapped = resolvePricePlan(id);
+    if (mapped) {
+      planKnown = true;
+      listingTier = mapped.listingTier;
+      dealKind = mapped.dealKind;
+      monthlyAmount += mapped.monthlyAmount * quantity;
+    } else if (unitAmount != null) {
+      monthlyAmount += monthlyFromUnitAmountCents(
+        unitAmount,
+        itemInterval,
+        intervalCount,
+        quantity,
+      );
+    }
+  }
+
   return {
-    amount: dollarsFromCents(unitAmount) * quantity,
+    amount,
     interval,
-    priceId: asString(price?.id),
+    priceId,
+    monthlyAmount: Math.round(monthlyAmount * 100) / 100,
+    planKnown,
+    listingTier,
+    dealKind,
   };
 }
 
@@ -165,26 +227,6 @@ function invoiceSubscriptionId(invoice: JsonRecord): string | null {
   return nestedId(details?.subscription);
 }
 
-function invoiceAmount(invoice: JsonRecord): {
-  amount: number;
-  interval: StripePlanInterval | null;
-} {
-  const lines = asRecord(invoice.lines);
-  const data = Array.isArray(lines?.data) ? lines.data : [];
-  const first = asRecord(data[0]);
-  const price = asRecord(first?.price) ?? asRecord(first?.pricing);
-  const recurring = asRecord(price?.recurring);
-  const intervalRaw = asString(recurring?.interval);
-  const interval: StripePlanInterval | null =
-    intervalRaw === "year" || intervalRaw === "month" ? intervalRaw : "month";
-  const cents =
-    asNumber(invoice.amount_paid) ??
-    asNumber(invoice.amount_due) ??
-    asNumber(first?.amount) ??
-    asNumber(price?.unit_amount);
-  return { amount: dollarsFromCents(cents), interval };
-}
-
 export function matchVendor(
   vendors: Vendor[],
   input: {
@@ -192,86 +234,75 @@ export function matchVendor(
     customerId?: string | null;
     businessName?: string | null;
   },
-): Vendor | undefined {
+): { vendor?: Vendor; fuzzyOnly?: boolean } {
   const email = input.email?.trim().toLowerCase();
   const customerId = input.customerId?.trim();
   const businessName = input.businessName ? normalizeName(input.businessName) : "";
 
   if (customerId) {
     const byCustomer = vendors.find((vendor) => vendor.stripeCustomerId === customerId);
-    if (byCustomer) return byCustomer;
+    if (byCustomer) return { vendor: byCustomer };
   }
   if (email) {
     const byEmail = vendors.find(
       (vendor) => vendor.email?.trim().toLowerCase() === email,
     );
-    if (byEmail) return byEmail;
+    if (byEmail) return { vendor: byEmail };
   }
   if (businessName) {
-    return vendors.find((vendor) => {
+    const exact = vendors.find((vendor) => {
+      const names = [vendor.displayName, vendor.name].map(normalizeName);
+      return names.some((name) => name === businessName);
+    });
+    if (exact) return { vendor: exact };
+    const fuzzy = vendors.find((vendor) => {
       const names = [vendor.displayName, vendor.name].map(normalizeName);
       return names.some(
-        (name) =>
-          name === businessName ||
-          name.includes(businessName) ||
-          businessName.includes(name),
+        (name) => name.includes(businessName) || businessName.includes(name),
       );
     });
+    if (fuzzy) return { vendor: fuzzy, fuzzyOnly: true };
   }
-  return undefined;
+  return {};
 }
 
-function onboardingException(input: {
-  customerId: string | null;
-  email: string | null;
+function unknownPriceException(input: {
+  subscriptionId: string | null;
+  priceId: string | null;
   businessName: string | null;
-  amount: number;
-  monthlyAmount: number;
-  dealKind: DealKind;
-  listingTier: ListingTier | null;
 }): ExceptionItem {
-  const label =
-    input.businessName || input.email || input.customerId || "New Stripe customer";
-  const entityKey = input.customerId || input.email || label;
-  const annual = input.dealKind === "founding-annual";
+  const label = input.businessName || input.subscriptionId || "Unknown price";
   return {
-    id: `ex-stripe-onboard-${normalizeName(entityKey).replace(/\s+/g, "-")}`,
-    type: "founding-pitch",
-    entityId: `stripe-${entityKey}`,
+    id: `ex-stripe-unknown-price-${input.subscriptionId ?? input.priceId ?? "x"}`,
+    type: "billing",
+    entityId: input.subscriptionId ?? `price-${input.priceId}`,
     entityLabel: label,
-    title: `${label} paid and needs a published listing`,
-    why: `${label} completed Stripe Checkout${
-      input.email ? ` (${input.email})` : ""
-    } but is not in the Naples List directory yet. The paid seat should go live while the payment is fresh.`,
-    confidence: 0.96,
-    evidence: [
-      { label: "Vendor enrollment", href: "/for-vendors?enrolled=true" },
-      { label: "Studio vendor desk", href: "/admin/vendors" },
-    ],
-    impact: "Paid onboarding · listing unpublished",
-    revenueImpact: annual ? input.amount : input.monthlyAmount,
-    recommendation:
-      "Publish the listing today, confirm trade category and contact details, then send the Preferred or Anchor welcome with the embed seal.",
+    title: `Unknown Stripe price ${input.priceId ?? "(missing)"}`,
+    why: "Subscription arrived with a price ID that is not in the Studio price map. No access granted and MRR excluded until mapped.",
+    confidence: 0.99,
+    evidence: [{ label: "Studio vendors", href: "/admin/vendors" }],
+    impact: "Billing review · unknown price",
+    revenueImpact: 0,
+    recommendation: "Map the price ID or refund/correct the subscription in Stripe.",
     status: "open",
-    reasonCode:
-      input.listingTier === "anchor" ? "REV_ANCHOR_READY" : "REV_FOUNDING_BATCH",
+    reasonCode: "DATA_DOMAIN_PARKED",
     scoring: {
-      mrrAtStake: annual ? input.amount : Math.max(input.monthlyAmount, 99),
-      dealKind: input.dealKind === "none" ? "preferred" : input.dealKind,
+      mrrAtStake: 0,
+      dealKind: "none",
       inactiveEntity: false,
       wrongContact: false,
       parkedUrl: false,
       lowReview: false,
-      preferredListing: true,
-      hoursToDeadline: 4,
-      ownerOperated: true,
-      liveProfile: true,
-      unverified: false,
-      anchorsOpen: 1,
-      preferredOpen: 2,
+      preferredListing: false,
+      hoursToDeadline: 24,
+      ownerOperated: false,
+      liveProfile: false,
+      unverified: true,
+      anchorsOpen: 0,
+      preferredOpen: 0,
       lastPreferredSeat: false,
-      effortMinutes: 15,
-      listingTier: input.listingTier ?? "preferred",
+      effortMinutes: 20,
+      listingTier: "basic",
     },
     agentStatus: "idle",
   };
@@ -284,7 +315,16 @@ function vendorPatchForPayment(input: {
   billingStatus: BillingStatus;
   customerId: string | null;
   subscriptionId: string | null;
+  grantAccess: boolean;
 }): Partial<Vendor> {
+  if (!input.grantAccess) {
+    return {
+      billingStatus: input.billingStatus,
+      stripeCustomerId: input.customerId ?? input.vendor.stripeCustomerId ?? null,
+      stripeSubscriptionId:
+        input.subscriptionId ?? input.vendor.stripeSubscriptionId ?? null,
+    };
+  }
   const nextTier = input.listingTier ?? input.vendor.listingTier;
   return {
     listingTier: nextTier,
@@ -311,6 +351,21 @@ async function existingOnboardingException(entityId: string) {
   );
 }
 
+function findPaymentForRefund(
+  payments: StripePaymentRecord[],
+  chargeId: string | null,
+  paymentIntentId: string | null,
+): StripePaymentRecord | undefined {
+  if (chargeId) {
+    const byCharge = payments.find((item) => item.chargeId === chargeId);
+    if (byCharge) return byCharge;
+  }
+  if (paymentIntentId) {
+    return payments.find((item) => item.paymentIntentId === paymentIntentId);
+  }
+  return undefined;
+}
+
 export async function processStripeEvent(
   event: JsonRecord,
 ): Promise<StripeProcessResult> {
@@ -325,7 +380,53 @@ export async function processStripeEvent(
       createdExceptionId: null,
     };
   }
+
+  const dedupe = getBillingDedupeStore();
+  if (!dedupe) {
+    return {
+      handled: false,
+      duplicate: false,
+      eventType,
+      vendorId: null,
+      createdExceptionId: null,
+      storageUnavailable: true,
+    };
+  }
+
+  const claimRecord: BillingEventRecord = {
+    id: eventId,
+    type: eventType,
+    created: asNumber(event.created),
+    livemode: typeof event.livemode === "boolean" ? event.livemode : null,
+    state: "pending",
+    receivedAt: new Date().toISOString(),
+  };
+  const claim = await dedupe.claimEvent(eventId, claimRecord);
+  if (claim === "unavailable") {
+    return {
+      handled: false,
+      duplicate: false,
+      eventType,
+      vendorId: null,
+      createdExceptionId: null,
+      storageUnavailable: true,
+    };
+  }
+  if (claim === "duplicate") {
+    const existing = await dedupe.getEvent(eventId);
+    return {
+      handled: true,
+      duplicate: true,
+      eventType,
+      vendorId: null,
+      createdExceptionId: null,
+      // Already processed or pending — acknowledge duplicates with 200.
+      ...(existing?.state === "pending" ? {} : {}),
+    };
+  }
+
   if (!HANDLED_EVENTS.has(eventType)) {
+    await dedupe.markProcessed(eventId);
     return {
       handled: false,
       duplicate: false,
@@ -335,178 +436,648 @@ export async function processStripeEvent(
     };
   }
 
-  const object = asRecord(asRecord(event.data)?.object) ?? {};
-  const vendors = await listVendors();
-  const ledger = await listStripeSubscriptions();
+  try {
+    const object = asRecord(asRecord(event.data)?.object) ?? {};
+    const vendors = await listVendors();
+    const ledger = await listStripeSubscriptions();
+    const payments = await listStripePayments();
 
-  let customerId: string | null = nestedId(object.customer);
-  let email =
-    asString(object.customer_email) ??
-    asString(asRecord(object.customer_details)?.email) ??
-    asString(object.receipt_email);
-  let businessName =
-    customFieldValue(object.custom_fields, /business|company|vendor/i) ??
-    metadataValue(object.metadata, ["businessName", "business_name", "company"]) ??
-    asString(asRecord(object.customer_details)?.name) ??
-    asString(object.customer_name);
-  let subscriptionId =
-    eventType.startsWith("customer.subscription.")
-      ? asString(object.id)
-      : nestedId(object.subscription) ?? invoiceSubscriptionId(object);
-  const checkoutSessionId = eventType === "checkout.session.completed" ? asString(object.id) : null;
-  let amount = 0;
-  let interval: StripePlanInterval | null = "month";
-  let priceId: string | null = null;
-  let status = "active";
-
-  if (eventType === "checkout.session.completed") {
-    amount = dollarsFromCents(asNumber(object.amount_total));
-    const guessed = classifyPlan(amount, amount >= 999 ? "year" : "month");
-    interval = guessed.dealKind === "founding-annual" ? "year" : "month";
-    status = asString(object.payment_status) === "unpaid" ? "incomplete" : "active";
-  } else if (eventType.startsWith("customer.subscription.")) {
-    const price = subscriptionPrice(object);
-    amount = price.amount;
-    interval = price.interval;
-    priceId = price.priceId;
-    status =
-      eventType === "customer.subscription.deleted"
-        ? "canceled"
-        : asString(object.status) ?? "active";
-    email =
-      email ??
-      metadataValue(object.metadata, ["email", "customer_email"]) ??
-      null;
-    businessName =
-      businessName ??
-      metadataValue(object.metadata, ["businessName", "business_name", "company"]);
-  } else {
-    const prior = ledger.find(
-      (item) =>
-        item.id === subscriptionId ||
-        (customerId != null && item.customerId === customerId),
-    );
-    const invoice = invoiceAmount(object);
-    amount = prior?.amount || invoice.amount;
-    interval = prior?.interval ?? invoice.interval;
-    priceId = prior?.priceId ?? null;
-    status = eventType === "invoice.payment_failed" ? "past_due" : prior?.status ?? "active";
-    email = email ?? prior?.customerEmail ?? null;
-    businessName = businessName ?? prior?.businessName ?? asString(object.customer_name);
-    subscriptionId = subscriptionId ?? prior?.id ?? null;
-    customerId = customerId ?? prior?.customerId ?? null;
-  }
-
-  if ((!amount || amount <= 0) && subscriptionId) {
-    const prior = ledger.find((item) => item.id === subscriptionId);
-    if (prior) {
-      amount = prior.amount;
-      interval = prior.interval;
-      priceId = priceId ?? prior.priceId;
+    // --- Refunds ---
+    if (
+      eventType === "refund.created" ||
+      eventType === "refund.updated" ||
+      eventType === "refund.failed" ||
+      eventType === "charge.refunded"
+    ) {
+      const refundId =
+        eventType === "charge.refunded"
+          ? `charge-refunded:${asString(object.id)}`
+          : asString(object.id);
+      const chargeId =
+        eventType === "charge.refunded"
+          ? asString(object.id)
+          : nestedId(object.charge);
+      const paymentIntentId = nestedId(object.payment_intent);
+      const amountCents =
+        eventType === "charge.refunded"
+          ? asNumber(object.amount_refunded) ?? 0
+          : asNumber(object.amount) ?? 0;
+      const status =
+        eventType === "refund.failed"
+          ? "failed"
+          : asString(object.status) ?? "succeeded";
+      const payment = findPaymentForRefund(payments, chargeId, paymentIntentId);
+      const refund: StripeRefundRecord = {
+        id: refundId ?? eventId,
+        paymentId: payment?.id ?? null,
+        chargeId,
+        paymentIntentId,
+        amountCents,
+        status,
+        updatedAt: new Date().toISOString(),
+      };
+      let paymentPatch: StripePaymentRecord | null = null;
+      let vendorPatch: Partial<Vendor> | undefined;
+      let vendorId: string | undefined;
+      if (payment) {
+        const priorRefunds = await listStripeRefunds();
+        const byId = new Map<string, StripeRefundRecord>();
+        for (const row of priorRefunds) {
+          if (
+            row.paymentId === payment.id ||
+            (chargeId && row.chargeId === chargeId) ||
+            (paymentIntentId && row.paymentIntentId === paymentIntentId)
+          ) {
+            byId.set(row.id, row);
+          }
+        }
+        byId.set(refund.id, refund);
+        let refundedCents = 0;
+        if (eventType === "charge.refunded") {
+          // Stripe's amount_refunded is cumulative — never add it as an extra row.
+          refundedCents = Math.min(payment.amountCents, amountCents);
+        } else {
+          for (const row of byId.values()) {
+            if (row.id.startsWith("charge-refunded:")) continue;
+            if (row.status === "failed" || row.status === "canceled") continue;
+            refundedCents += row.amountCents;
+          }
+          refundedCents = Math.min(payment.amountCents, refundedCents);
+        }
+        paymentPatch = {
+          ...payment,
+          amountRefundedCents: refundedCents,
+          status:
+            refundedCents <= 0
+              ? "paid"
+              : refundedCents >= payment.amountCents
+                ? "refunded"
+                : "partially_refunded",
+          updatedAt: new Date().toISOString(),
+        };
+        if (payment.vendorId && status !== "failed") {
+          vendorId = payment.vendorId;
+          const vendor = vendors.find((item) => item.id === payment.vendorId);
+          if (vendor) {
+            vendorPatch = {
+              billingReviewFlags: Array.from(
+                new Set([...(vendor.billingReviewFlags ?? []), `refund:${refund.id}`]),
+              ),
+            };
+          }
+        }
+      }
+      const committed = await commitStripeProcessing({
+        eventId,
+        refund,
+        payment: paymentPatch,
+        vendorId,
+        vendorPatch,
+      });
+      if (!committed.duplicate) {
+        await sendGrokWebhook({
+          eventType: "stripe_refund_updated",
+          vendorId: vendorId ?? null,
+          vendorName: null,
+          category: null,
+          actionTaken: eventType,
+          note: `Refund ${refund.id} status=${status} amount_cents=${amountCents}`,
+          recommendedAction: "Review refund impact; MRR changes only with subscription state.",
+        });
+      }
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: committed.duplicate,
+        eventType,
+        vendorId: vendorId ?? null,
+        createdExceptionId: null,
+      };
     }
-  }
 
-  const plan = classifyPlan(amount, interval);
-  const monthlyAmount = monthlyEquivalent(amount, interval);
-  const billingStatus = billingStatusFromStripe(status);
-  const vendor = matchVendor(vendors, { email, customerId, businessName });
-  const recordId = subscriptionId ?? (checkoutSessionId ? `cs:${checkoutSessionId}` : eventId);
+    // --- Disputes ---
+    if (eventType.startsWith("charge.dispute.")) {
+      const disputeId = asString(object.id) ?? eventId;
+      const chargeId = nestedId(object.charge);
+      const paymentIntentId = nestedId(object.payment_intent);
+      const amountCents = asNumber(object.amount) ?? 0;
+      const status = asString(object.status) ?? eventType;
+      const reason = asString(object.reason);
+      const evidence = asRecord(object.evidence_details);
+      const evidenceDueBy = evidence
+        ? asString(evidence.due_by) ??
+          (asNumber(evidence.due_by)
+            ? new Date((asNumber(evidence.due_by) as number) * 1000).toISOString()
+            : null)
+        : null;
+      const payment = findPaymentForRefund(payments, chargeId, paymentIntentId);
+      const dispute: StripeDisputeRecord = {
+        id: disputeId,
+        chargeId,
+        paymentIntentId,
+        amountCents,
+        status,
+        reason,
+        evidenceDueBy,
+        updatedAt: new Date().toISOString(),
+      };
+      let paymentPatch: StripePaymentRecord | null = null;
+      let vendorPatch: Partial<Vendor> | undefined;
+      let vendorId: string | undefined;
+      if (payment) {
+        paymentPatch = {
+          ...payment,
+          status:
+            eventType === "charge.dispute.closed" && status === "won"
+              ? payment.amountRefundedCents > 0
+                ? "partially_refunded"
+                : "paid"
+              : eventType === "charge.dispute.closed" && status === "lost"
+                ? "lost_dispute"
+                : "open_dispute",
+          updatedAt: new Date().toISOString(),
+        };
+        if (payment.vendorId) {
+          vendorId = payment.vendorId;
+          const vendor = vendors.find((item) => item.id === payment.vendorId);
+          if (vendor) {
+            vendorPatch = {
+              billingReviewFlags: Array.from(
+                new Set([...(vendor.billingReviewFlags ?? []), `dispute:${dispute.id}`]),
+              ),
+            };
+          }
+        }
+      }
+      const committed = await commitStripeProcessing({
+        eventId,
+        dispute,
+        payment: paymentPatch,
+        vendorId,
+        vendorPatch,
+        exception: !payment
+          ? {
+              id: `ex-stripe-dispute-${disputeId}`,
+              type: "billing",
+              entityId: disputeId,
+              entityLabel: "Unmatched dispute",
+              title: "Stripe dispute with no matched payment",
+              why: "A dispute arrived before/without a matching Studio payment record.",
+              confidence: 0.9,
+              evidence: [],
+              impact: "Billing review",
+              revenueImpact: dollarsFromCents(amountCents),
+              recommendation: "Match the charge to a payment and review evidence deadline.",
+              status: "open",
+              reasonCode: "DATA_DOMAIN_PARKED",
+              scoring: {
+                mrrAtStake: 0,
+                dealKind: "none",
+                inactiveEntity: false,
+                wrongContact: false,
+                parkedUrl: false,
+                lowReview: false,
+                preferredListing: false,
+                hoursToDeadline: 48,
+                ownerOperated: false,
+                liveProfile: false,
+                unverified: true,
+                anchorsOpen: 0,
+                preferredOpen: 0,
+                lastPreferredSeat: false,
+                effortMinutes: 30,
+                listingTier: "basic",
+              },
+              agentStatus: "idle",
+            }
+          : undefined,
+      });
+      if (!committed.duplicate) {
+        await sendGrokWebhook({
+          eventType: "stripe_dispute_updated",
+          vendorId: vendorId ?? null,
+          vendorName: null,
+          category: null,
+          actionTaken: eventType,
+          note: `Dispute ${disputeId} status=${status}${
+            evidenceDueBy ? ` evidence_due=${evidenceDueBy}` : ""
+          }`,
+          recommendedAction: "Review dispute; do not auto-unclaim.",
+        });
+      }
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: committed.duplicate,
+        eventType,
+        vendorId: vendorId ?? null,
+        createdExceptionId: null,
+      };
+    }
 
-  const subscription: StripeSubscriptionRecord = {
-    id: recordId,
-    customerId,
-    customerEmail: email,
-    businessName,
-    status: billingStatus === "canceled" ? "canceled" : status,
-    amount,
-    interval,
-    monthlyAmount: billingStatus === "canceled" ? 0 : monthlyAmount,
-    listingTier: plan.listingTier,
-    dealKind: plan.dealKind,
-    vendorId: vendor?.id ?? null,
-    checkoutSessionId,
-    priceId,
-    updatedAt: new Date().toISOString(),
-  };
+    // --- Checkout / subscription / invoice ---
+    let customerId: string | null = nestedId(object.customer);
+    let email =
+      asString(object.customer_email) ??
+      asString(asRecord(object.customer_details)?.email) ??
+      asString(object.receipt_email);
+    let businessName =
+      customFieldValue(object.custom_fields, /business|company|vendor/i) ??
+      metadataValue(object.metadata, ["businessName", "business_name", "company"]) ??
+      asString(asRecord(object.customer_details)?.name) ??
+      asString(object.customer_name);
+    let subscriptionId =
+      eventType.startsWith("customer.subscription.")
+        ? asString(object.id)
+        : nestedId(object.subscription) ?? invoiceSubscriptionId(object);
+    const checkoutSessionId =
+      eventType.startsWith("checkout.session.") ? asString(object.id) : null;
+    const mode = asString(object.mode);
+    const paymentStatus = asString(object.payment_status);
 
-  let exception: ExceptionItem | undefined;
-  if (
-    !vendor &&
-    (eventType === "checkout.session.completed" ||
-      eventType === "customer.subscription.created")
-  ) {
-    const draft = onboardingException({
-      customerId,
-      email,
-      businessName,
-      amount,
-      monthlyAmount,
-      dealKind: plan.dealKind,
-      listingTier: plan.listingTier,
-    });
-    const alreadyOpen = await existingOnboardingException(draft.entityId);
-    if (!alreadyOpen) exception = draft;
-  }
-
-  const vendorPatch = vendor
-    ? vendorPatchForPayment({
-        vendor,
-        listingTier: plan.listingTier,
-        monthlyAmount,
-        billingStatus:
-          eventType === "invoice.payment_failed" ? "past_due" : billingStatus,
+    // One-time payment checkout: payments ledger only, never MRR / activation.
+    if (
+      (eventType === "checkout.session.completed" ||
+        eventType === "checkout.session.async_payment_succeeded") &&
+      mode === "payment"
+    ) {
+      if (paymentStatus && paymentStatus !== "paid") {
+        await dedupe.markProcessed(eventId);
+        return {
+          handled: true,
+          duplicate: false,
+          eventType,
+          vendorId: null,
+          createdExceptionId: null,
+        };
+      }
+      const amountCents = asNumber(object.amount_total) ?? 0;
+      const matched = matchVendor(vendors, { email, customerId, businessName });
+      const paymentIntentId = nestedId(object.payment_intent);
+      const priorRefunds = await listStripeRefunds();
+      const pendingRefundCents = priorRefunds
+        .filter(
+          (row) =>
+            !row.id.startsWith("charge-refunded:") &&
+            row.status !== "failed" &&
+            row.status !== "canceled" &&
+            ((paymentIntentId && row.paymentIntentId === paymentIntentId) ||
+              row.paymentId === `pay:cs:${checkoutSessionId}`),
+        )
+        .reduce((sum, row) => sum + row.amountCents, 0);
+      const refundedCents = Math.min(amountCents, pendingRefundCents);
+      const payment: StripePaymentRecord = {
+        id: `pay:cs:${checkoutSessionId}`,
+        kind: "checkout",
+        checkoutSessionId,
+        invoiceId: null,
+        paymentIntentId,
+        chargeId: null,
         customerId,
-        subscriptionId: subscriptionId ?? vendor.stripeSubscriptionId ?? null,
-      })
-    : undefined;
-
-  const committed = await commitStripeProcessing({
-    eventId,
-    subscription,
-    vendorId: vendor?.id,
-    vendorPatch,
-    exception,
-  });
-
-  if (!committed.duplicate) {
-    if (eventType === "checkout.session.completed") {
-      await sendGrokWebhook({
-        eventType: "stripe_payment_received",
-        exceptionId: exception?.id ?? null,
-        vendorId: vendor?.id ?? exception?.entityId ?? null,
-        vendorName: vendor?.displayName ?? businessName ?? email,
-        category: vendor?.category ?? null,
-        reasonCode: exception?.reasonCode ?? null,
-        actionTaken: "checkout.session.completed",
-        note: `${vendor?.displayName ?? businessName ?? email ?? "A vendor"} completed Stripe Checkout for ${
-          interval === "year" ? `$${amount}/yr` : `$${monthlyAmount}/mo`
-        }.`,
-        recommendedAction:
-          exception?.recommendation ??
-          "Confirm the live listing, badge, and welcome note.",
+        customerEmail: email,
+        businessName,
+        amountCents,
+        amountRefundedCents: refundedCents,
+        currency: asString(object.currency) ?? "usd",
+        status:
+          refundedCents <= 0
+            ? "paid"
+            : refundedCents >= amountCents
+              ? "refunded"
+              : "partially_refunded",
+        vendorId: matched.fuzzyOnly ? null : matched.vendor?.id ?? null,
+        updatedAt: new Date().toISOString(),
+      };
+      const committed = await commitStripeProcessing({
+        eventId,
+        payment,
+        skipVendorActivation: true,
       });
+      if (!committed.duplicate) {
+        await sendGrokWebhook({
+          eventType: "stripe_payment_received",
+          vendorId: payment.vendorId,
+          vendorName: businessName ?? email,
+          category: null,
+          actionTaken: eventType,
+          note: `One-time Stripe payment of $${(amountCents / 100).toFixed(2)} (not MRR).`,
+          recommendedAction: "Review one-time payment; no subscription seat granted.",
+        });
+      }
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: committed.duplicate,
+        eventType,
+        vendorId: payment.vendorId,
+        createdExceptionId: null,
+      };
     }
-    if (eventType === "invoice.payment_failed") {
-      await sendGrokWebhook({
-        eventType: "stripe_payment_failed",
-        vendorId: vendor?.id ?? null,
-        vendorName: vendor?.displayName ?? businessName ?? email,
-        category: vendor?.category ?? null,
-        actionTaken: "invoice.payment_failed",
-        note: `Stripe invoice payment failed for ${
-          vendor?.displayName ?? businessName ?? email ?? "a subscriber"
-        }.`,
-        recommendedAction:
-          "Call or email the vendor, keep the listing in a past-due watch, and pause Preferred placement if the seat stays unpaid.",
+
+    if (eventType === "checkout.session.completed" && mode === "setup") {
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: false,
+        eventType,
+        vendorId: null,
+        createdExceptionId: null,
+      };
+    }
+
+    // Unpaid subscription checkout: no activation.
+    if (
+      eventType === "checkout.session.completed" &&
+      mode === "subscription" &&
+      paymentStatus !== "paid"
+    ) {
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: false,
+        eventType,
+        vendorId: null,
+        createdExceptionId: null,
+      };
+    }
+
+    let price = {
+      amount: 0,
+      interval: "month" as StripePlanInterval | null,
+      priceId: null as string | null,
+      monthlyAmount: 0,
+      planKnown: false,
+      listingTier: null as ListingTier | null,
+      dealKind: "none" as DealKind,
+    };
+    let status = "active";
+
+    if (eventType.startsWith("customer.subscription.")) {
+      price = subscriptionPrice(object);
+      status =
+        eventType === "customer.subscription.deleted"
+          ? "canceled"
+          : asString(object.status) ?? "active";
+      email =
+        email ??
+        metadataValue(object.metadata, ["email", "customer_email"]) ??
+        null;
+      businessName =
+        businessName ??
+        metadataValue(object.metadata, ["businessName", "business_name", "company"]);
+    } else if (eventType === "checkout.session.completed" || eventType === "checkout.session.async_payment_succeeded") {
+      // Prefer linked subscription price when present; otherwise leave unknown.
+      const prior = ledger.find((item) => item.id === subscriptionId);
+      if (prior) {
+        price = {
+          amount: prior.amount,
+          interval: prior.interval,
+          priceId: prior.priceId,
+          monthlyAmount: prior.monthlyAmount,
+          planKnown: Boolean(resolvePricePlan(prior.priceId)),
+          listingTier: prior.listingTier,
+          dealKind: prior.dealKind,
+        };
+        status = prior.status;
+      }
+      if (paymentStatus === "paid") status = "active";
+    } else if (eventType === "invoice.paid" || eventType === "invoice.payment_failed") {
+      const prior = ledger.find((item) => item.id === subscriptionId);
+      if (prior) {
+        // Invoices never overwrite subscription price/tier; only status follow-up.
+        price = {
+          amount: prior.amount,
+          interval: prior.interval,
+          priceId: prior.priceId,
+          monthlyAmount: prior.monthlyAmount,
+          planKnown: Boolean(resolvePricePlan(prior.priceId)),
+          listingTier: prior.listingTier,
+          dealKind: prior.dealKind,
+        };
+        status =
+          eventType === "invoice.payment_failed" ? "past_due" : prior.status;
+        email = email ?? prior.customerEmail;
+        businessName = businessName ?? prior.businessName;
+        customerId = customerId ?? prior.customerId;
+        subscriptionId = subscriptionId ?? prior.id;
+      } else if (eventType === "invoice.payment_failed") {
+        status = "past_due";
+      } else {
+        // Standalone invoice with no known subscription: payment ledger only.
+        const amountPaid = asNumber(object.amount_paid) ?? asNumber(object.total) ?? 0;
+        const invoiceId = asString(object.id);
+        const payment: StripePaymentRecord = {
+          id: `pay:in:${invoiceId}`,
+          kind: "invoice",
+          checkoutSessionId: null,
+          invoiceId,
+          paymentIntentId: nestedId(object.payment_intent),
+          chargeId: nestedId(object.charge),
+          customerId,
+          customerEmail: email,
+          businessName,
+          amountCents: amountPaid,
+          amountRefundedCents: 0,
+          currency: asString(object.currency) ?? "usd",
+          status: "paid",
+          vendorId: null,
+          updatedAt: new Date().toISOString(),
+        };
+        const committed = await commitStripeProcessing({
+          eventId,
+          payment,
+          skipVendorActivation: true,
+        });
+        await dedupe.markProcessed(eventId);
+        return {
+          handled: true,
+          duplicate: committed.duplicate,
+          eventType,
+          vendorId: null,
+          createdExceptionId: null,
+        };
+      }
+    }
+
+    const mapped = resolvePricePlan(price.priceId);
+    if (mapped) {
+      price = {
+        ...price,
+        planKnown: true,
+        listingTier: mapped.listingTier,
+        dealKind: mapped.dealKind,
+        monthlyAmount: mapped.monthlyAmount,
+        interval: mapped.interval,
+      };
+    }
+
+    const billingStatus = billingStatusFromStripe(status);
+    const matched = matchVendor(vendors, { email, customerId, businessName });
+    const vendor = matched.fuzzyOnly ? undefined : matched.vendor;
+    const recordId = subscriptionId ?? eventId;
+    const grantAccess =
+      price.planKnown &&
+      billingStatus === "active" &&
+      Boolean(subscriptionId) &&
+      (eventType.startsWith("customer.subscription.") ||
+        paymentStatus === "paid" ||
+        eventType === "invoice.paid" ||
+        eventType === "checkout.session.async_payment_succeeded");
+
+    const subscription: StripeSubscriptionRecord | null = subscriptionId
+      ? {
+          id: recordId,
+          customerId,
+          customerEmail: email,
+          businessName,
+          status:
+            billingStatus === "canceled"
+              ? "canceled"
+              : billingStatus === "past_due"
+                ? "past_due"
+                : status,
+          amount: price.amount,
+          interval: price.interval,
+          monthlyAmount:
+            billingStatus === "canceled" || !price.planKnown
+              ? 0
+              : price.monthlyAmount,
+          listingTier: price.planKnown ? price.listingTier : null,
+          dealKind: price.planKnown ? price.dealKind : "none",
+          vendorId: vendor?.id ?? null,
+          checkoutSessionId,
+          priceId: price.priceId,
+          updatedAt: new Date().toISOString(),
+        }
+      : null;
+
+    let exception: ExceptionItem | undefined;
+    if (!price.planKnown && subscriptionId && price.priceId) {
+      exception = unknownPriceException({
+        subscriptionId,
+        priceId: price.priceId,
+        businessName,
       });
+    } else if (
+      !vendor &&
+      grantAccess &&
+      (eventType === "checkout.session.completed" ||
+        eventType === "customer.subscription.created")
+    ) {
+      exception = {
+        id: `ex-stripe-onboard-${normalizeName(customerId || email || "x").replace(/\s+/g, "-")}`,
+        type: "founding-pitch",
+        entityId: `stripe-${customerId || email || "x"}`,
+        entityLabel: businessName || email || "New Stripe customer",
+        title: `${businessName || email || "Customer"} paid and needs a published listing`,
+        why: "Paid subscription has no matched vendor row yet.",
+        confidence: 0.95,
+        evidence: [{ label: "Studio vendors", href: "/admin/vendors" }],
+        impact: "Paid onboarding · listing unpublished",
+        revenueImpact: price.monthlyAmount,
+        recommendation: "Match or create the vendor listing.",
+        status: "open",
+        reasonCode: "REV_FOUNDING_BATCH",
+        scoring: {
+          mrrAtStake: price.monthlyAmount,
+          dealKind: price.dealKind === "none" ? "preferred" : price.dealKind,
+          inactiveEntity: false,
+          wrongContact: false,
+          parkedUrl: false,
+          lowReview: false,
+          preferredListing: true,
+          hoursToDeadline: 4,
+          ownerOperated: true,
+          liveProfile: true,
+          unverified: false,
+          anchorsOpen: 1,
+          preferredOpen: 2,
+          lastPreferredSeat: false,
+          effortMinutes: 15,
+          listingTier: price.listingTier ?? "preferred",
+        },
+        agentStatus: "idle",
+      };
+      const alreadyOpen = await existingOnboardingException(exception.entityId);
+      if (alreadyOpen) exception = undefined;
     }
+
+    const vendorPatch = vendor
+      ? vendorPatchForPayment({
+          vendor,
+          listingTier: price.listingTier,
+          monthlyAmount: price.monthlyAmount,
+          billingStatus:
+            eventType === "invoice.payment_failed" ? "past_due" : billingStatus,
+          customerId,
+          subscriptionId: subscriptionId ?? vendor.stripeSubscriptionId ?? null,
+          grantAccess: Boolean(grantAccess && price.planKnown),
+        })
+      : undefined;
+
+    const committed = await commitStripeProcessing({
+      eventId,
+      subscription,
+      vendorId: vendor?.id,
+      vendorPatch,
+      exception,
+      skipVendorActivation: !grantAccess || !price.planKnown,
+    });
+
+    if (!committed.duplicate) {
+      if (
+        (eventType === "checkout.session.completed" ||
+          eventType === "checkout.session.async_payment_succeeded") &&
+        paymentStatus === "paid" &&
+        mode === "subscription"
+      ) {
+        await sendGrokWebhook({
+          eventType: "stripe_payment_received",
+          exceptionId: exception?.id ?? null,
+          vendorId: vendor?.id ?? exception?.entityId ?? null,
+          vendorName: vendor?.displayName ?? businessName ?? email,
+          category: vendor?.category ?? null,
+          reasonCode: exception?.reasonCode ?? null,
+          actionTaken: eventType,
+          note: `${vendor?.displayName ?? businessName ?? email ?? "A vendor"} completed a paid subscription checkout ($${price.monthlyAmount}/mo equivalent).`,
+          recommendedAction:
+            exception?.recommendation ??
+            "Confirm the live listing, badge, and welcome note.",
+        });
+      }
+      if (eventType === "invoice.payment_failed") {
+        await sendGrokWebhook({
+          eventType: "stripe_payment_failed",
+          vendorId: vendor?.id ?? null,
+          vendorName: vendor?.displayName ?? businessName ?? email,
+          category: vendor?.category ?? null,
+          actionTaken: "invoice.payment_failed",
+          note: `Stripe invoice payment failed for ${
+            vendor?.displayName ?? businessName ?? email ?? "a subscriber"
+          }.`,
+          recommendedAction:
+            "Call or email the vendor; MRR moves to at-risk until active again.",
+        });
+      }
+    }
+
+    await dedupe.markProcessed(eventId);
+    return {
+      handled: true,
+      duplicate: committed.duplicate,
+      eventType,
+      vendorId: vendor?.id ?? null,
+      createdExceptionId: committed.duplicate ? null : exception?.id ?? null,
+    };
+  } catch {
+    // Processing failed after durable intake — signal 503 so Stripe retries.
+    return {
+      handled: false,
+      duplicate: false,
+      eventType,
+      vendorId: null,
+      createdExceptionId: null,
+      storageUnavailable: true,
+    };
   }
-
-  return {
-    handled: true,
-    duplicate: committed.duplicate,
-    eventType,
-    vendorId: vendor?.id ?? null,
-    createdExceptionId: committed.duplicate ? null : exception?.id ?? null,
-  };
 }

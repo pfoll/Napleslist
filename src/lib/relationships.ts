@@ -1,4 +1,16 @@
-import { get, put } from "@vercel/blob";
+import {
+  allowSeedOnMissing,
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  markStorageUnavailable,
+  readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import {
   addCalendarDays,
   isCalendarDate,
@@ -79,7 +91,7 @@ const globalRelationships = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 export function isRelationshipRole(value: string): value is RelationshipRole {
@@ -400,24 +412,17 @@ export function relationshipsVisibleCopy(): string {
 }
 
 async function readBlobState(): Promise<RelationshipsState | null> {
-  const result = await get(RELATIONSHIPS_BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  return parseRelationshipsState(JSON.parse(text) as unknown);
+  const outcome = await readPrivateBlobText(RELATIONSHIPS_BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  return parseRelationshipsState(JSON.parse(outcome.text) as unknown);
 }
 
 async function writeBlobState(state: RelationshipsState): Promise<void> {
-  await put(RELATIONSHIPS_BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(RELATIONSHIPS_BLOB_PATH, JSON.stringify(state));
+  invalidateBlobTextCache(RELATIONSHIPS_BLOB_PATH);
 }
 
 function memoryState(): RelationshipsState {
@@ -432,6 +437,7 @@ function memoryState(): RelationshipsState {
 }
 
 async function persist(state: RelationshipsState): Promise<RelationshipsState> {
+  if (blobEnabled()) assertStorageWritable();
   globalRelationships.__naplesRelationships = state;
   if (blobEnabled()) {
     await writeBlobState(state);
@@ -441,36 +447,41 @@ async function persist(state: RelationshipsState): Promise<RelationshipsState> {
 
 async function ready(): Promise<RelationshipsState> {
   if (!blobEnabled()) {
-    const current = memoryState();
-    const seeded = ensureSeededRelationships(current);
-    if (
-      seeded !== current ||
-      seeded.contacts.length !== current.contacts.length
-    ) {
-      return persist(seeded);
-    }
-    return current;
-  }
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      const seeded = ensureSeededRelationships(remote);
-      globalRelationships.__naplesRelationships = seeded;
-      if (
-        !remote.seeded ||
-        seeded.contacts.length !== remote.contacts.length
-      ) {
-        await writeBlobState(seeded);
-      }
-      return seeded;
-    }
-    const seeded = seededRelationshipsState();
-    globalRelationships.__naplesRelationships = seeded;
-    await writeBlobState(seeded);
-    return seeded;
-  } catch {
     return memoryState();
   }
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
+    globalRelationships.__naplesRelationships = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+    );
+  }
+
+  const remote = await readBlobState();
+  if (remote) {
+    // Apply seed merge in memory only. Never write-on-read.
+    const seeded = ensureSeededRelationships(remote);
+    globalRelationships.__naplesRelationships = seeded;
+    return seeded;
+  }
+
+  if (!allowSeedOnMissing()) {
+    globalRelationships.__naplesRelationships = undefined;
+    markStorageUnavailable("missing-key");
+    throw new StorageUnavailableError("missing-key");
+  }
+
+  const seeded = seededRelationshipsState();
+  globalRelationships.__naplesRelationships = seeded;
+  await writeBlobState(seeded);
+  return seeded;
+}
+
+export function resetRelationshipsMemoryForTests(): void {
+  globalRelationships.__naplesRelationships = undefined;
 }
 
 export async function listRelationships(

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { runStorageAware } from "@/lib/storage-http";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import {
@@ -23,37 +24,53 @@ function unauthorized() {
 
 export async function GET(request: Request) {
   if (!requestHasAdminKey(request)) return unauthorized();
-  return NextResponse.json(await loadLaunchReadinessSnapshot());
+  return runStorageAware(async () =>
+    NextResponse.json(await loadLaunchReadinessSnapshot()),
+  );
 }
 
 export async function POST(request: Request) {
   if (!requestHasAdminKey(request)) return unauthorized();
-  const body = await request.json().catch(() => null);
-  const parsed = toggleSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid launch readiness toggle" }, { status: 400 });
-  }
-  if (!isLaunchReadinessGateId(parsed.data.gateId)) {
-    return NextResponse.json({ error: "Unknown launch readiness gate" }, { status: 400 });
-  }
-  if (parsed.data.toolId && !isLaunchReadinessToolId(parsed.data.toolId)) {
-    return NextResponse.json({ error: "Unknown launch readiness tool" }, { status: 400 });
-  }
-  if (parsed.data.gateId !== "connect-tools" && parsed.data.gateId !== "stripe-smoke") {
-    return NextResponse.json(
-      { error: "Directory checks update from live vendor records" },
-      { status: 400 },
-    );
-  }
-  const toolId =
-    parsed.data.toolId && isLaunchReadinessToolId(parsed.data.toolId)
-      ? parsed.data.toolId
-      : undefined;
-  const snapshot = await toggleLaunchReadiness({
-    action: parsed.data.action,
-    gateId: parsed.data.gateId,
-    toolId,
-    note: parsed.data.note,
+  return runStorageAware(async () => {
+    const body = await request.json().catch(() => null);
+    const parsed = toggleSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid launch readiness toggle" },
+        { status: 400 },
+      );
+    }
+    if (!isLaunchReadinessGateId(parsed.data.gateId)) {
+      return NextResponse.json(
+        { error: "Unknown launch readiness gate" },
+        { status: 400 },
+      );
+    }
+    if (parsed.data.toolId && !isLaunchReadinessToolId(parsed.data.toolId)) {
+      return NextResponse.json(
+        { error: "Unknown launch readiness tool" },
+        { status: 400 },
+      );
+    }
+    if (
+      parsed.data.gateId !== "connect-tools" &&
+      parsed.data.gateId !== "stripe-smoke"
+    ) {
+      return NextResponse.json(
+        { error: "Directory checks update from live vendor records" },
+        { status: 400 },
+      );
+    }
+    const toolId =
+      parsed.data.toolId && isLaunchReadinessToolId(parsed.data.toolId)
+        ? parsed.data.toolId
+        : undefined;
+    const snapshot = await toggleLaunchReadiness({
+      action: parsed.data.action,
+      gateId: parsed.data.gateId,
+      toolId,
+      note: parsed.data.note,
+    });
+    return NextResponse.json(snapshot);
   });
-  return NextResponse.json(snapshot);
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { incrementVendorEvent } from "@/lib/store";
+import { runStorageAware } from "@/lib/storage-http";
 import { VENDOR_EVENT_TYPES } from "@/lib/types";
 
 const schema = z
@@ -32,9 +33,11 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid vendor event" }, { status: 400 });
   }
-  const counters = await incrementVendorEvent(parsed.data);
-  if (!counters) {
-    return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
-  }
-  return NextResponse.json({ ok: true });
+  return runStorageAware(async () => {
+    const counters = await incrementVendorEvent(parsed.data);
+    if (!counters) {
+      return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  });
 }

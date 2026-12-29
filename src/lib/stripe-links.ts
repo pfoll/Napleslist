@@ -82,7 +82,7 @@ export function stripeCheckoutLinks(): StripeCheckoutLink[] {
       id: "anchor-monthly",
       envKey: "NEXT_PUBLIC_STRIPE_LINK_ANCHOR_MONTHLY",
       label: "Founding Exclusive Category Anchor",
-      priceLabel: "$349/mo",
+      priceLabel: "$349/mo Founding Rate, locked 12 months",
       ...anchorMonthly,
     },
     {

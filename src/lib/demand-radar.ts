@@ -1,4 +1,14 @@
-import { get, put } from "@vercel/blob";
+import {
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import type { TradeCategory, Vendor } from "@/lib/types";
 import { TRADE_CATEGORIES } from "@/lib/types";
 
@@ -109,7 +119,7 @@ const globalRadar = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 function asNumber(value: unknown, fallback = 0): number {
@@ -369,24 +379,17 @@ export function maxCommercialValue(signals: DemandRadarSignal[]): number {
 }
 
 async function readBlobMatrix(): Promise<DemandRadarMatrix | null> {
-  const result = await get(DEMAND_RADAR_BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  return parseDemandRadarMatrix(JSON.parse(text) as unknown);
+  const outcome = await readPrivateBlobText(DEMAND_RADAR_BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  return parseDemandRadarMatrix(JSON.parse(outcome.text) as unknown);
 }
 
 async function writeBlobMatrix(matrix: DemandRadarMatrix): Promise<void> {
-  await put(DEMAND_RADAR_BLOB_PATH, JSON.stringify(matrix), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(DEMAND_RADAR_BLOB_PATH, JSON.stringify(matrix));
+  invalidateBlobTextCache(DEMAND_RADAR_BLOB_PATH);
 }
 
 function memoryMatrix(): DemandRadarMatrix {
@@ -398,27 +401,38 @@ function memoryMatrix(): DemandRadarMatrix {
 
 export async function loadDemandRadar(): Promise<DemandRadarMatrix> {
   if (!blobEnabled()) return memoryMatrix();
-  try {
-    const remote = await readBlobMatrix();
-    if (remote) {
-      globalRadar.__naplesDemandRadar = remote;
-      return remote;
-    }
-    const empty = emptyDemandRadar();
-    globalRadar.__naplesDemandRadar = empty;
-    return empty;
-  } catch {
-    return memoryMatrix();
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
+    globalRadar.__naplesDemandRadar = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+    );
   }
+  const remote = await readBlobMatrix();
+  if (remote) {
+    globalRadar.__naplesDemandRadar = remote;
+    return remote;
+  }
+  // Clean missing: ephemeral empty for this request only. Never write-on-read
+  // and never latch empty into a warm cache that could later overwrite Blob.
+  return emptyDemandRadar();
 }
 
 export async function saveDemandRadar(matrix: DemandRadarMatrix): Promise<DemandRadarMatrix> {
   const parsed = parseDemandRadarMatrix(matrix);
+  if (blobEnabled()) assertStorageWritable();
   globalRadar.__naplesDemandRadar = parsed;
   if (blobEnabled()) {
     await writeBlobMatrix(parsed);
   }
   return parsed;
+}
+
+export function resetDemandRadarMemoryForTests(): void {
+  globalRadar.__naplesDemandRadar = undefined;
 }
 
 export function slugifyVendorName(name: string): string {

@@ -1,7 +1,20 @@
-import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
+import {
+  allowSeedOnMissing,
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  isStorageUnavailableError,
+  markStorageUnavailable,
+  readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
@@ -14,7 +27,6 @@ import {
   normalizeCategory,
   normalizeVendorRecord,
   sanitizePublicVendor,
-  vendorsChanged,
   type PublicVendor,
 } from "@/lib/vendor-sanitize";
 import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
@@ -33,6 +45,9 @@ import type {
   ScoringWeights,
   StandingRule,
   StorageStatus,
+  StripeDisputeRecord,
+  StripePaymentRecord,
+  StripeRefundRecord,
   StripeSubscriptionRecord,
   Subscriber,
   TriageDecision,
@@ -43,7 +58,8 @@ import type {
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
 
-const BLOB_PATH = "ops/napleslist-state.json";
+export const BLOB_PATH = "ops/napleslist-state.json";
+export { StorageUnavailableError, isStorageUnavailableError };
 const POSITIVE_OUTCOMES = new Set(["interested", "booked_followup", "closed_won"]);
 
 type StoreShape = {
@@ -58,6 +74,9 @@ type StoreShape = {
   interactions: Interaction[];
   ideas: Idea[];
   stripeSubscriptions: StripeSubscriptionRecord[];
+  stripePayments: StripePaymentRecord[];
+  stripeRefunds: StripeRefundRecord[];
+  stripeDisputes: StripeDisputeRecord[];
   processedStripeEvents: string[];
   quoteRequests: Record<string, number>;
   vendorEvents: Record<string, VendorEventCounters>;
@@ -69,14 +88,22 @@ const globalStore = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 export function storageStatus(): StorageStatus {
+  const availability = getStorageAvailability();
   if (blobEnabled()) {
+    if (!availability.available) {
+      return {
+        mode: "persistent",
+        label: "Storage unavailable",
+        path: BLOB_PATH,
+      };
+    }
     return {
       mode: "persistent",
-      label: "Persistent (Vercel Blob)",
+      label: "Persistent (OpsStore)",
       path: BLOB_PATH,
     };
   }
@@ -85,6 +112,11 @@ export function storageStatus(): StorageStatus {
     label: "Local Memory",
     path: BLOB_PATH,
   };
+}
+
+export function storageAvailable(): boolean {
+  if (!blobEnabled()) return true;
+  return getStorageAvailability().available;
 }
 
 function createStore(): StoreShape {
@@ -102,6 +134,9 @@ function createStore(): StoreShape {
     interactions: [],
     ideas: structuredClone(seedIdeas),
     stripeSubscriptions: [],
+    stripePayments: [],
+    stripeRefunds: [],
+    stripeDisputes: [],
     processedStripeEvents: [],
     quoteRequests: {},
     vendorEvents: {},
@@ -179,39 +214,6 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     base.agentSummary = sanitizeStaleDeadlineCopy(base.agentSummary);
   }
   return base;
-}
-
-function foundingPitchExceptionsNeedPersist(
-  before: ExceptionItem[] | undefined,
-  after: ExceptionItem[],
-): boolean {
-  if (!Array.isArray(before)) return after.length > 0;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return (
-      !prior ||
-      prior.status !== item.status ||
-      prior.entityId !== item.entityId ||
-      prior.entityLabel !== item.entityLabel ||
-      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle") ||
-      (prior.snoozedUntil ?? null) !== (item.snoozedUntil ?? null)
-    );
-  });
-}
-
-function queueDecisionsNeedPersist(
-  before: StoreShape["decisions"] | undefined,
-  after: StoreShape["decisions"],
-): boolean {
-  if (!Array.isArray(before)) return false;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return !prior || (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle");
-  });
 }
 
 export function mergeDeliverable(
@@ -306,6 +308,9 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
     stripeSubscriptions: Array.isArray(raw.stripeSubscriptions)
       ? raw.stripeSubscriptions
       : [],
+    stripePayments: Array.isArray(raw.stripePayments) ? raw.stripePayments : [],
+    stripeRefunds: Array.isArray(raw.stripeRefunds) ? raw.stripeRefunds : [],
+    stripeDisputes: Array.isArray(raw.stripeDisputes) ? raw.stripeDisputes : [],
     processedStripeEvents: Array.isArray(raw.processedStripeEvents)
       ? raw.processedStripeEvents
       : [],
@@ -321,43 +326,19 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
 }
 
 async function readBlobState(): Promise<StoreShape | null> {
-  const result = await get(BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    return null;
-  }
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  const parsed = JSON.parse(text) as Partial<StoreShape>;
-  const hydrated = hydrateShape(parsed);
-  const vendorsNeedPersist =
-    Array.isArray(parsed.vendors) &&
-    (parsed.vendors.length !== hydrated.vendors.length ||
-      vendorsChanged(parsed.vendors, hydrated.vendors));
-  const exceptionsChanged = foundingPitchExceptionsNeedPersist(
-    parsed.exceptions,
-    hydrated.exceptions,
-  );
-  const decisionsChanged = queueDecisionsNeedPersist(
-    parsed.decisions,
-    hydrated.decisions,
-  );
-  if (vendorsNeedPersist || exceptionsChanged || decisionsChanged) {
-    await writeBlobState(hydrated);
-  }
-  return hydrated;
+  const outcome = await readPrivateBlobText(BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  const parsed = JSON.parse(outcome.text) as Partial<StoreShape>;
+  // Hydrate in memory only. Never write-on-read (catalog upgrades, park rules,
+  // founding-pitch sync). Those land on the next explicit mutation.
+  return hydrateShape(parsed);
 }
 
 async function writeBlobState(state: StoreShape): Promise<void> {
-  await put(BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(BLOB_PATH, JSON.stringify(state));
 }
 
 function memoryStore(): StoreShape {
@@ -375,6 +356,15 @@ function memoryStore(): StoreShape {
   }
   if (!globalStore.__naplesListStore.stripeSubscriptions) {
     globalStore.__naplesListStore.stripeSubscriptions = [];
+  }
+  if (!globalStore.__naplesListStore.stripePayments) {
+    globalStore.__naplesListStore.stripePayments = [];
+  }
+  if (!globalStore.__naplesListStore.stripeRefunds) {
+    globalStore.__naplesListStore.stripeRefunds = [];
+  }
+  if (!globalStore.__naplesListStore.stripeDisputes) {
+    globalStore.__naplesListStore.stripeDisputes = [];
   }
   if (!globalStore.__naplesListStore.processedStripeEvents) {
     globalStore.__naplesListStore.processedStripeEvents = [];
@@ -398,48 +388,75 @@ function memoryStore(): StoreShape {
 }
 
 async function hydrateFromBlob(): Promise<StoreShape> {
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      globalStore.__naplesListStore = remote;
-      return remote;
-    }
-    const seeded = createStore();
-    globalStore.__naplesListStore = seeded;
-    await writeBlobState(seeded);
-    return seeded;
-  } catch {
-    return memoryStore();
+  const remote = await readBlobState();
+  if (remote) {
+    globalStore.__naplesListStore = remote;
+    return remote;
   }
+
+  // Clean not-found only. Seed write is gated and defaults off in production.
+  if (!allowSeedOnMissing()) {
+    globalStore.__naplesListStore = undefined;
+    markStorageUnavailable("missing-key");
+    throw new StorageUnavailableError("missing-key");
+  }
+
+  const seeded = createStore();
+  globalStore.__naplesListStore = seeded;
+  await writeBlobState(seeded);
+  return seeded;
 }
 
 async function ready(): Promise<StoreShape> {
+  if (
+    blobEnabled() &&
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
+    globalStore.__naplesListStore = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+      availability.lastErrorMessage ?? undefined,
+    );
+  }
+
   const state = !blobEnabled()
     ? memoryStore()
     : await (() => {
         if (!globalStore.__naplesListHydrate) {
-          globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
-            globalStore.__naplesListHydrate = undefined;
-          });
+          globalStore.__naplesListHydrate = hydrateFromBlob()
+            .catch((error) => {
+              globalStore.__naplesListStore = undefined;
+              throw error;
+            })
+            .finally(() => {
+              globalStore.__naplesListHydrate = undefined;
+            });
         }
         return globalStore.__naplesListHydrate;
       })();
-  const foundingPitchChanged = ensureFoundingPitchExceptions(state);
-  const parkChanged = applyDetailingOutreachPark(state, todayIso());
-  const inactiveQueueChanged = clearInactiveQueueAgentWork(
-    state.exceptions,
-    state.decisions,
-  );
-  if (foundingPitchChanged || parkChanged || inactiveQueueChanged) {
-    await persist(state);
-  }
+
+  // Apply derived queue rules in memory for this request. Do not persist on read.
+  ensureFoundingPitchExceptions(state);
+  applyDetailingOutreachPark(state, todayIso());
+  clearInactiveQueueAgentWork(state.exceptions, state.decisions);
   return state;
 }
 
 async function persist(state: StoreShape): Promise<void> {
+  if (blobEnabled()) {
+    assertStorageWritable();
+  }
   globalStore.__naplesListStore = state;
   if (!blobEnabled()) return;
   await writeBlobState(state);
+  invalidateBlobTextCache(BLOB_PATH);
+}
+
+export function resetNaplesListStoreMemoryForTests(): void {
+  globalStore.__naplesListStore = undefined;
+  globalStore.__naplesListHydrate = undefined;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -447,6 +464,8 @@ export async function listVendors(): Promise<Vendor[]> {
 }
 
 export async function listPublicVendors(): Promise<PublicVendor[]> {
+  // Strict: throws StorageUnavailableError. Public pages catch outside
+  // unstable_cache and fall back to the published seed catalog.
   return (await listVendors()).map(sanitizePublicVendor);
 }
 
@@ -500,6 +519,8 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
       state.vendors.splice(idIndex, 1);
     }
     await persist(state);
+    const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+    await revalidatePublicVendors();
     return next;
   }
   if (idIndex >= 0) {
@@ -514,6 +535,8 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
     });
   }
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 
@@ -536,6 +559,8 @@ export async function deleteVendor(id: string): Promise<Vendor | undefined> {
   if (!vendor) return undefined;
   state.vendors = state.vendors.filter((item) => item.id !== id);
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 
@@ -972,8 +997,8 @@ export async function autonomyFor(type: ExceptionType) {
   };
 }
 
-const LIVE_STRIPE_STATUSES = new Set(["active", "trialing"]);
-const PROCESSED_EVENT_LIMIT = 500;
+const LIVE_STRIPE_STATUSES = new Set(["active"]);
+const PROCESSED_EVENT_LIMIT = 5000;
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
@@ -982,11 +1007,30 @@ function roundMoney(value: number): number {
 function liveStripeSubscriptions(
   subscriptions: StripeSubscriptionRecord[],
 ): StripeSubscriptionRecord[] {
+  // Headline MRR: active only (past_due is at-risk, reported separately).
   return subscriptions.filter((item) => LIVE_STRIPE_STATUSES.has(item.status));
+}
+
+function atRiskStripeSubscriptions(
+  subscriptions: StripeSubscriptionRecord[],
+): StripeSubscriptionRecord[] {
+  return subscriptions.filter((item) => item.status === "past_due");
 }
 
 export async function listStripeSubscriptions(): Promise<StripeSubscriptionRecord[]> {
   return (await ready()).stripeSubscriptions;
+}
+
+export async function listStripePayments(): Promise<StripePaymentRecord[]> {
+  return (await ready()).stripePayments;
+}
+
+export async function listStripeRefunds(): Promise<StripeRefundRecord[]> {
+  return (await ready()).stripeRefunds;
+}
+
+export async function listStripeDisputes(): Promise<StripeDisputeRecord[]> {
+  return (await ready()).stripeDisputes;
 }
 
 export async function addException(exception: ExceptionItem): Promise<ExceptionItem> {
@@ -1000,10 +1044,14 @@ export async function addException(exception: ExceptionItem): Promise<ExceptionI
 
 export async function commitStripeProcessing(input: {
   eventId: string;
-  subscription?: StripeSubscriptionRecord;
+  subscription?: StripeSubscriptionRecord | null;
+  payment?: StripePaymentRecord | null;
+  refund?: StripeRefundRecord | null;
+  dispute?: StripeDisputeRecord | null;
   vendorId?: string;
   vendorPatch?: Partial<Vendor>;
   exception?: ExceptionItem;
+  skipVendorActivation?: boolean;
 }): Promise<{ duplicate: boolean }> {
   const state = await ready();
   if (state.processedStripeEvents.includes(input.eventId)) {
@@ -1012,13 +1060,7 @@ export async function commitStripeProcessing(input: {
 
   if (input.subscription) {
     const incoming = input.subscription;
-    let index = state.stripeSubscriptions.findIndex((item) => item.id === incoming.id);
-    if (index < 0 && incoming.customerId) {
-      index = state.stripeSubscriptions.findIndex(
-        (item) =>
-          item.customerId === incoming.customerId && item.id.startsWith("cs:"),
-      );
-    }
+    const index = state.stripeSubscriptions.findIndex((item) => item.id === incoming.id);
     if (index >= 0) {
       state.stripeSubscriptions[index] = {
         ...state.stripeSubscriptions[index],
@@ -1029,7 +1071,37 @@ export async function commitStripeProcessing(input: {
     }
   }
 
-  if (input.vendorId && input.vendorPatch) {
+  if (input.payment) {
+    const incoming = input.payment;
+    const index = state.stripePayments.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripePayments[index] = { ...state.stripePayments[index], ...incoming };
+    } else {
+      state.stripePayments.unshift(incoming);
+    }
+  }
+
+  if (input.refund) {
+    const incoming = input.refund;
+    const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+    } else {
+      state.stripeRefunds.unshift(incoming);
+    }
+  }
+
+  if (input.dispute) {
+    const incoming = input.dispute;
+    const index = state.stripeDisputes.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripeDisputes[index] = { ...state.stripeDisputes[index], ...incoming };
+    } else {
+      state.stripeDisputes.unshift(incoming);
+    }
+  }
+
+  if (input.vendorId && input.vendorPatch && !input.skipVendorActivation) {
     const vendor = state.vendors.find((item) => item.id === input.vendorId);
     if (vendor) {
       Object.assign(vendor, input.vendorPatch, {
@@ -1040,8 +1112,15 @@ export async function commitStripeProcessing(input: {
   }
 
   if (input.exception) {
-    const existing = state.exceptions.find((item) => item.id === input.exception?.id);
-    if (!existing) {
+    const existingIndex = state.exceptions.findIndex(
+      (item) => item.id === input.exception?.id,
+    );
+    if (existingIndex >= 0) {
+      state.exceptions[existingIndex] = normalizeException({
+        ...state.exceptions[existingIndex],
+        ...input.exception,
+      });
+    } else {
       state.exceptions.unshift(normalizeException(input.exception));
     }
   }
@@ -1062,20 +1141,31 @@ export async function revenueSummary() {
   const state = await ready();
   const vendors = state.vendors;
   const stripeLedger = state.stripeSubscriptions;
+  const payments = state.stripePayments;
   const live = liveStripeSubscriptions(stripeLedger);
-  const usingStripe = stripeLedger.length > 0;
-  const paying = vendors.filter((vendor) => vendor.mrr > 0);
-  const mrr = usingStripe
-    ? roundMoney(live.reduce((sum, item) => sum + item.monthlyAmount, 0))
-    : paying.reduce((sum, vendor) => sum + vendor.mrr, 0);
-  const payingAccounts = usingStripe
-    ? new Set(
-        live.map((item) => item.customerId || item.vendorId || item.id),
-      ).size
-    : paying.length;
+  const atRisk = atRiskStripeSubscriptions(stripeLedger);
+  // After cutover: Stripe subscription ledger is the MRR source. Empty means $0
+  // even when vendor.mrr fields still hold legacy values. One-time payments never
+  // contribute to MRR.
+  const mrr = roundMoney(live.reduce((sum, item) => sum + item.monthlyAmount, 0));
+  const atRiskMrr = roundMoney(
+    atRisk.reduce((sum, item) => sum + item.monthlyAmount, 0),
+  );
+  const payingAccounts = new Set(
+    live.map((item) => item.customerId || item.vendorId || item.id),
+  ).size;
+  const oneTimeGrossCents = payments.reduce((sum, item) => sum + item.amountCents, 0);
+  const oneTimeRefundedCents = payments.reduce(
+    (sum, item) => sum + item.amountRefundedCents,
+    0,
+  );
   return {
     mrr,
+    atRiskMrr,
     payingAccounts,
+    oneTimeGross: roundMoney(oneTimeGrossCents / 100),
+    oneTimeRefunded: roundMoney(oneTimeRefundedCents / 100),
+    oneTimeNet: roundMoney((oneTimeGrossCents - oneTimeRefundedCents) / 100),
     vendorCount: vendors.length,
     preferredCount: vendors.filter((vendor) => vendor.listingTier === "preferred")
       .length,
@@ -1090,5 +1180,6 @@ export async function revenueSummary() {
     ideaCount: state.ideas.length,
     stripeSubscriptionCount: stripeLedger.length,
     liveStripeSubscriptions: live.length,
+    stripePaymentCount: payments.length,
   };
 }
