@@ -186,6 +186,66 @@ describe("studio learning loop", () => {
     assert.match(detail, /Terra Garden Solutions|Naples Air Duct Cleaning Pros/);
   });
 
+  it("resolves v10-style vendor IDs and never shows raw IDs for unknown records", () => {
+    const stone = {
+      id: "v10",
+      slug: "stoneexpress",
+      name: "Stone Express, Inc.",
+      displayName: "StoneEXpress",
+    } as Vendor;
+    const known: DecisionRecord[] = [
+      {
+        id: "d-v10",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-v10",
+        exceptionType: "founding-pitch",
+        entityId: "v10",
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+    ];
+    const knownInsights = buildLearningLoopInsights({
+      exceptions: [],
+      vendors: [stone],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions: known,
+    });
+    const knownDetail =
+      knownInsights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(knownDetail.includes("v10"), false);
+    assert.match(knownDetail, /Approved StoneEXpress/);
+
+    const unknown: DecisionRecord[] = [
+      {
+        id: "d-orphan",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-orphan",
+        exceptionType: "editorial",
+        entityId: "v99",
+        aiRecommendation: "Defer",
+        patrickDecision: "defer",
+        reason: "Unknown",
+        promotedToRule: false,
+      },
+    ];
+    const unknownInsights = buildLearningLoopInsights({
+      exceptions: [],
+      vendors: [stone],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions: unknown,
+    });
+    const unknownDetail =
+      unknownInsights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(unknownDetail.includes("v99"), false);
+    assert.match(unknownDetail, /Skipped a Studio action/);
+  });
+
   it("reacts when paid vendors and review count change", () => {
     const empty = buildLearningLoopInsights({
       exceptions: [],

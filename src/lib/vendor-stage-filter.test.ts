@@ -100,7 +100,7 @@ describe("vendor stage URL filter", () => {
     assert.equal(containsRawStageSlug(raw), true);
   });
 
-  it("fails if rendered Studio labels/copy still expose raw stage slugs", () => {
+  it("fails if rendered Studio labels/copy still expose raw stage or exception-type slugs", () => {
     const root = join(process.cwd(), "src");
     const surfaces = [
       "lib/founding-pitch-queue.ts",
@@ -123,6 +123,42 @@ describe("vendor stage URL filter", () => {
         `${relative} still has founding-pitch pipeline copy`,
       );
     }
+
+    const triageSource = readFileSync(
+      join(root, "components/admin/TriageQueue.tsx"),
+      "utf8",
+    );
+    assert.equal(
+      /oneLine\(exception\.why\)/.test(triageSource) &&
+        !/readableOperatorCopy|humanizeStageSlugsInCopy/.test(triageSource),
+      false,
+      "Priority Queue preview must route why through the readable label map",
+    );
+    assert.equal(
+      /humanizeStageSlugsInCopy|readableOperatorCopy/.test(triageSource),
+      true,
+      "Priority Queue preview missing stage slug humanization",
+    );
+
+    const memorySource = readFileSync(
+      join(root, "app/admin/memory/page.tsx"),
+      "utf8",
+    );
+    assert.equal(
+      /exceptionTypeLabel\(/.test(memorySource),
+      true,
+      "/admin/memory must route exception types through exceptionTypeLabel",
+    );
+    assert.equal(
+      /\{decision\.exceptionType\}/.test(memorySource),
+      false,
+      "/admin/memory still renders raw decision.exceptionType",
+    );
+    assert.equal(
+      /\{rule\.exceptionType\}/.test(memorySource),
+      false,
+      "/admin/memory still renders raw rule.exceptionType",
+    );
 
     const sample = foundingPitchException(
       {

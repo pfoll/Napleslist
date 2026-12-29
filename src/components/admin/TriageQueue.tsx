@@ -16,6 +16,7 @@ import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
 import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
+import { humanizeExceptionTypeSlugsInCopy } from "@/lib/exception-type-label";
 import {
   humanizeStageSlugsInCopy,
   vendorStageLabel,
@@ -47,13 +48,17 @@ function sentenceParts(text: string | null | undefined) {
     .filter(Boolean);
 }
 
+function readableOperatorCopy(text: string | null | undefined) {
+  return humanizeExceptionTypeSlugsInCopy(humanizeStageSlugsInCopy(text));
+}
+
 function oneLine(text: string | null | undefined) {
-  const sentence = sentenceParts(text)[0] ?? String(text ?? "");
+  const sentence = sentenceParts(readableOperatorCopy(text))[0] ?? "";
   return sentence.length > 110 ? `${sentence.slice(0, 107).trim()}...` : sentence;
 }
 
 function twoSentences(text: string | null | undefined) {
-  return sentenceParts(text).slice(0, 2).join(" ");
+  return sentenceParts(readableOperatorCopy(text)).slice(0, 2).join(" ");
 }
 
 function decisionToast(decision: TriageDecision) {
@@ -581,7 +586,7 @@ export function TriageQueue({
 
                 <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
                 <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
-                  {humanizeStageSlugsInCopy(twoSentences(selectedException.why))}
+                  {twoSentences(selectedException.why)}
                 </p>
 
                 {selectedPriorityScore ? (

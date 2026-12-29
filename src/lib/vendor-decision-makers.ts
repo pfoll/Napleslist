@@ -552,15 +552,26 @@ export type ResolvedOutreachChannel = {
   phone: string | null;
 };
 
+export type ResolveOutreachChannelOptions = {
+  /**
+   * Email found on a saved Focus/Vendors draft `to` field. Counted as an
+   * office/generic email so both drawers agree when a draft carries a mailbox
+   * that is not yet on the enrichment record or listing.
+   */
+  draftEmail?: string | null;
+};
+
 /**
  * Single source of truth for Focus, Vendors, and Pipeline Contact Readiness.
  * Owner rule: prefer email whenever any email exists.
  * Priority: verified direct email, then office/generic email (DM officeEmail,
- * typed office email, or vendor listing email), then Quo SMS/Call when phone-only.
+ * typed office email, vendor listing email, or saved-draft email), then Quo
+ * SMS/Call when phone-only.
  */
 export function resolveOutreachChannel(
   vendor: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null | undefined,
   decisionMaker?: VendorDecisionMakerRecord | null,
+  options?: ResolveOutreachChannelOptions,
 ): ResolvedOutreachChannel {
   const record = decisionMaker ?? null;
   const directEmail =
@@ -575,7 +586,10 @@ export function resolveOutreachChannel(
     ? String(record!.officeEmail).trim()
     : null;
   const listingEmail = isValidEmail(vendor?.email) ? String(vendor!.email).trim() : null;
-  const officeEmail = typedOffice ?? storedOffice ?? listingEmail;
+  const draftEmail = isValidEmail(options?.draftEmail)
+    ? String(options!.draftEmail).trim()
+    : null;
+  const officeEmail = typedOffice ?? storedOffice ?? listingEmail ?? draftEmail;
   const phone =
     (isPhoneLike(record?.phone) ? String(record!.phone).trim() : null) ??
     (isPhoneLike(record?.officePhone) ? String(record!.officePhone).trim() : null) ??
