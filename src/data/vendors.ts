@@ -1,3 +1,4 @@
+import { electricalListings } from "@/data/electrical-listings";
 import { liveCatalogVendors } from "@/data/live-catalog-vendors";
 import { pestControlListings } from "@/data/pest-control-listings";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
@@ -738,4 +739,5 @@ export const seedVendors: Vendor[] = applyDirectoryCatalogUpgrade([
   ...rawSeedVendors,
   ...liveCatalogVendors,
   ...pestControlListings,
+  ...electricalListings,
 ]).map(normalizeVendorRecord);

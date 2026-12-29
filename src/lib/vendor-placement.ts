@@ -36,7 +36,7 @@ export function publicPlacementLabel(
   if (showsCategoryAnchorBadge(vendor)) return "Paid placement: Exclusive Category Anchor";
   if (showsPreferredVendorBadge(vendor)) return "Paid placement: Preferred Vendor";
   const license = vendor.license?.trim() ?? "";
-  if (license && /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/i.test(license)) {
+  if (license && /\b(?:CAC|CFC|CMC|EC|ER|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/i.test(license)) {
     return "Licensed and Listed";
   }
   return "Listed Directory Pro";

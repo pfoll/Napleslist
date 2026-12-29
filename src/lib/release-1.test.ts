@@ -4,8 +4,13 @@ import { describe, it } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderLegalMarkdown } from "./legal-markdown";
+import { electricalListings } from "../data/electrical-listings";
 import { pestControlListings } from "../data/pest-control-listings";
 import { seedVendors } from "../data/vendors";
+import {
+  publicPlacementLabel,
+  showsFoundingPartnerSeal,
+} from "./vendor-placement";
 import { getOpsStore } from "./ops-backend";
 import { mergeOpsValue } from "./ops-sync";
 import {
@@ -13,7 +18,6 @@ import {
   saveReferralSnapshot,
 } from "./referral-store";
 import { validateReferralSnapshot } from "./referral-snapshot";
-import { showsFoundingPartnerSeal } from "./vendor-placement";
 import { sanitizePublicVendor } from "./vendor-sanitize";
 import { resolveExceptionEntityLabel } from "./store";
 import { etDateString, etYesterdayString, usageDayKeys } from "./ops-usage";
@@ -140,6 +144,29 @@ describe("release 1 referral, pest, seal, and merge", () => {
       seedVendors.some((vendor) => vendor.slug === "pest-solutions-plus"),
       false,
     );
+  });
+
+  it("publishes Southern Electric as a free Electrical listing with ER license", () => {
+    assert.equal(electricalListings.length, 1);
+    const seeded = seedVendors.find((item) => item.slug === "southern-electric-llc");
+    assert.ok(seeded);
+    const publicVendor = sanitizePublicVendor(seeded!);
+    assert.equal(publicVendor.category, "Electrical");
+    assert.equal(publicVendor.listingTier, "basic");
+    assert.equal(publicVendor.preferred, false);
+    assert.equal(publicVendor.claimed, false);
+    assert.equal(publicVendor.sealIssued, false);
+    assert.equal(showsFoundingPartnerSeal(publicVendor), false);
+    assert.equal(publicVendor.email, null);
+    assert.equal(publicVendor.reviewCount, null);
+    assert.equal(publicVendor.license, "ER13016525");
+    assert.equal(publicVendor.licenseVerifiedAt, "2026-12-29");
+    assert.equal(seeded!.licenseExpiresAt, "2028-08-31");
+    assert.equal(publicVendor.verifiedLicense, true);
+    assert.equal(publicPlacementLabel(publicVendor), "Licensed and Listed");
+    assert.equal(JSON.stringify(publicVendor).includes("@"), false);
+    assert.equal(JSON.stringify(publicVendor).includes("—"), false);
+    assert.equal(JSON.stringify(publicVendor).includes("–"), false);
   });
 
   it("appends prospect vendors and decision makers without dropping existing rows", async () => {
