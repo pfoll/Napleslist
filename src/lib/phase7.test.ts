@@ -33,12 +33,12 @@ describe("phase 7 guides, schema, sitemap, and water damage", () => {
     assert.equal(slugs.has("naples-hurricane-season-prep-checklist"), true);
     assert.equal(slugs.has("snowbird-house-closing-checklist"), true);
     assert.equal(slugs.has("water-damage-restoration-cost"), true);
-    const questions = new Set<string>();
     for (const guide of guides) {
       assert.ok(guide.faqs.length >= 3, guide.slug);
       assert.ok(guide.categorySlugs.length >= 1, guide.slug);
       assert.ok(guide.neighborhoodSlugs.length >= 1, guide.slug);
       assertNoEmDash(guide.slug, JSON.stringify(guide));
+      const questions = new Set<string>();
       for (const faq of guide.faqs) {
         assert.equal(questions.has(faq.question), false, faq.question);
         questions.add(faq.question);

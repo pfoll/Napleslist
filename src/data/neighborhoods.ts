@@ -228,6 +228,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "ac-repair-hvac-service-cost",
       "5000-ac-rule-naples-florida",
       "painting-cost",
+      "exterior-painting-north-naples",
     ],
     faqs: [
       {
@@ -379,6 +380,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "naples-hurricane-season-prep-checklist",
       "lawn-landscaping-cost",
       "pool-service-repair-cost",
+      "ac-repair-golden-gate-estates",
     ],
     faqs: [
       {
@@ -430,6 +432,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "mold-inspection-remediation-cost",
       "roof-repair-hurricane-inspection-cost",
       "naples-hurricane-season-prep-checklist",
+      "emergency-water-damage-naples-florida",
     ],
     faqs: [
       {
@@ -483,6 +486,8 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "impact-windows-doors-cost",
       "naples-hurricane-season-prep-checklist",
       "water-damage-restoration-cost",
+      "mold-remediation-marco-island",
+      "hurricane-shutters-marco-island",
     ],
     faqs: [
       {

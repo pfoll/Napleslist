@@ -1,3 +1,5 @@
+import { LONGTAIL_10_GUIDES } from "./longtail-10-guides";
+
 export type GuideFaq = {
   question: string;
   answer: string;
@@ -8,10 +10,21 @@ export type GuideRange = {
   range: string;
 };
 
+export type GuideBlock =
+  | { type: "p"; text: string }
+  | { type: "ul"; items: string[] }
+  | { type: "ol"; items: string[] };
+
 export type GuideSection = {
   heading: string;
   paragraphs: string[];
   bullets?: string[];
+  blocks?: GuideBlock[];
+};
+
+export type GuideHowToStep = {
+  name: string;
+  text: string;
 };
 
 export type HomeownerGuide = {
@@ -34,6 +47,10 @@ export type HomeownerGuide = {
   sections: GuideSection[];
   faqs: GuideFaq[];
   relatedGuideSlugs?: string[];
+  eyebrow?: string;
+  aboutPlace?: string;
+  howToSteps?: GuideHowToStep[];
+  listedProsCategory?: string;
 };
 
 const PUBLISHED = "2026-12-28";
@@ -484,14 +501,14 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       {
         heading: "The first 24 hours in a Naples house",
         paragraphs: [
-          "Stop the source if it is safe, photograph the water line, and move what you can without walking through contaminated water. Call the insurer early, then get a written moisture map.",
+          "Stop the source if it is safe, photograph the water line, and move what you can without walking through contaminated water. Call the insurer early, then get a written moisture map. For the first-hour sequence, see [Emergency Water Damage in Naples: What to Do First](/guides/emergency-water-damage-naples-florida).",
           "Closed summer houses hide slow leaks. A musty closet or a stained ceiling after a storm is a drying job first, not a paint job.",
         ],
       },
       {
         heading: "Collier County hiring checklist",
         paragraphs: [
-          "Ask for daily moisture logs, equipment lists, and a written drying goal. If mold remediation starts, Florida licensing applies. Look up credentials on myfloridalicense.com.",
+          "Ask for daily moisture logs, equipment lists, and a written drying goal. If mold remediation starts, Florida licensing applies. Look up credentials on myfloridalicense.com. See the [Mold Inspection and Remediation Cost Guide](/guides/mold-inspection-remediation-cost).",
         ],
         bullets: [
           "Separate emergency mitigation from rebuild pricing.",
@@ -516,8 +533,14 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "If materials stay wet, or if you already see growth, bring in a Florida-licensed mold assessor for a meaningful inspection. Keep drying and remediation scopes separate when the area is more than a small patch.",
       },
+      {
+        question: "What affects water damage restoration cost in Naples?",
+        answer:
+          "Five main factors move a Naples water restoration bill: the size of the affected area, the category of water involved, how long materials stayed wet before extraction started, how many days dehumidifiers and air movers must run to hit dry readings, and the separate rebuild scope for drywall, flooring, or cabinetry. Typical local ranges start around $500 to $1,500 for limited extraction, $1,500 to $4,000 for drying and moisture monitoring in a typical room, and $4,000 to $12,000 or more for larger multi-room mitigation.",
+      },
     ],
     relatedGuideSlugs: [
+      "emergency-water-damage-naples-florida",
       "mold-inspection-remediation-cost",
       "plumbing-water-heater-cost",
       "roof-repair-hurricane-inspection-cost",
@@ -620,6 +643,43 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     priceDisclaimer: PRICE_DISCLAIMER,
     sections: [
       {
+        heading: "What mold remediation costs in Naples",
+        paragraphs: [
+          "In Naples, typical mold remediation ranges fall into two broad bands. Limited remediation for a contained area such as a closet wall, a single vanity cabinet, or a small section around an AC air handler commonly runs about $1,500 to $3,500. Larger remediation with full plastic containment, negative air machines, HEPA scrubbing, and multi-room material removal often runs $3,500 to $6,000 or more. A residential mold inspection before cleanup typically costs $250 to $700, with lab samples adding $250 to $500 when recommended.",
+          "Several site conditions push a Naples quote from the lower band to the higher band:",
+        ],
+        bullets: [
+          "**Hidden moisture behind drywall or cabinets:** A small surface spot on a bathroom wall or behind a kitchen base cabinet often hides wet framing or insulation that expands the cut-out area.",
+          "**HVAC air handler or ductwork involvement:** When spores or condensation reach the air handler closet, plenum, or supply ducts, the crew must clean and isolate the mechanical system alongside the living space.",
+          "**Containment and equipment days:** Larger jobs require sealed poly barriers, air scrubbers, and commercial dehumidifiers running for several days until moisture meter readings return to dry baseline.",
+          "**Drywall and finish rebuild:** Remediation estimates usually cover containment, removal of damaged porous material, HEPA vacuuming, cleaning, and drying. Replacing drywall, baseboards, tile, cabinetry, and paint is normally priced separately.",
+        ],
+        blocks: [
+          {
+            type: "p",
+            text: "In Naples, typical mold remediation ranges fall into two broad bands. Limited remediation for a contained area such as a closet wall, a single vanity cabinet, or a small section around an AC air handler commonly runs about $1,500 to $3,500. Larger remediation with full plastic containment, negative air machines, HEPA scrubbing, and multi-room material removal often runs $3,500 to $6,000 or more. A residential mold inspection before cleanup typically costs $250 to $700, with lab samples adding $250 to $500 when recommended.",
+          },
+          { type: "p", text: "Several site conditions push a Naples quote from the lower band to the higher band:" },
+          {
+            type: "ul",
+            items: [
+              "**Hidden moisture behind drywall or cabinets:** A small surface spot on a bathroom wall or behind a kitchen base cabinet often hides wet framing or insulation that expands the cut-out area.",
+              "**HVAC air handler or ductwork involvement:** When spores or condensation reach the air handler closet, plenum, or supply ducts, the crew must clean and isolate the mechanical system alongside the living space.",
+              "**Containment and equipment days:** Larger jobs require sealed poly barriers, air scrubbers, and commercial dehumidifiers running for several days until moisture meter readings return to dry baseline.",
+              "**Drywall and finish rebuild:** Remediation estimates usually cover containment, removal of damaged porous material, HEPA vacuuming, cleaning, and drying. Replacing drywall, baseboards, tile, cabinetry, and paint is normally priced separately.",
+            ],
+          },
+          {
+            type: "p",
+            text: "Always fix the moisture source before cleanup begins. In Collier County homes, the usual triggers are a clogged AC condensate drain, a slow roof or stucco leak, a plumbing drip, or a seasonal home closed up for the summer without humidity control. Cleaning visible growth while wet framing or an active leak remains leads straight to a repeat job. If standing water or an active leak is part of the problem, start with our [Water Damage Restoration Cost Guide for Naples](/guides/water-damage-restoration-cost).",
+          },
+          {
+            type: "p",
+            text: "Before signing a contract, verify Florida licensing on myfloridalicense.com. Under Chapter 468, Part XVI, Florida Statutes (s. 468.8411), Florida defines mold assessment and mold remediation around mold growth of greater than 10 square feet and licenses mold assessors (MRSA) and mold remediators (MRSR) through the Department of Business and Professional Regulation (DBPR). Under s. 468.8419(1)(d), a mold assessor is barred from performing or offering mold remediation on a structure that the assessor or the assessor's company assessed within the last 12 months, with a statutory exception for certified Division I contractors under s. 489.105(3). Keeping the inspection and cleanup separate protects your scope and your clearance check. You can compare local companies on our [Mold Inspection and Remediation directory](/services/category/mold-inspection-remediation).",
+          },
+        ],
+      },
+      {
         heading: "Find the moisture before the cleanup",
         paragraphs: [
           "AC condensate, a roof leak, a plumbing drip, or a house closed up for the summer are the usual Naples sources. Cleanup without drying is a repeat visit.",
@@ -659,12 +719,18 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "For a small, obvious spot some owners keep one vendor. For a larger job, an independent assessment protects you. Ask who is measuring moisture and who is clearing the work.",
       },
+      {
+        question: "How much does mold remediation cost in Naples?",
+        answer:
+          "Typical mold remediation in Naples runs about $1,500 to $3,500 for a limited area and $3,500 to $6,000 or more for larger work with containment. Those figures are typical local ranges, not quotes, and hidden moisture, HVAC involvement, or drywall and finish rebuild work can push the total higher.",
+      },
     ],
     relatedGuideSlugs: [
       "water-damage-restoration-cost",
       "ac-repair-hvac-service-cost",
       "air-duct-dryer-vent-cleaning-cost",
       "snowbird-house-closing-checklist",
+      "mold-remediation-marco-island",
     ],
   },
   {
@@ -708,7 +774,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       {
         heading: "Collier County hiring checklist",
         paragraphs: [
-          "Ask for Florida Product Approval numbers, a permit plan, and HOA or ARC approval before fabrication.",
+          "Ask for Florida Product Approval numbers, a permit plan, and HOA or ARC approval before fabrication. Compare [hurricane shutter installers in Naples](/services/category/hurricane-shutters).",
         ],
         bullets: [
           "Get an opening-by-opening quote, not a single per-square-foot teaser.",
@@ -840,13 +906,13 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Salt air, sliders, and insurance paperwork",
         paragraphs: [
           "Gulf-front sliders take wind, salt, and UV. Ask for product-approval numbers and a written opening schedule.",
-          "Keep the closed permit for insurance wind-mitigation credits and resale.",
+          "Keep the closed permit for insurance wind-mitigation credits and resale. See [Florida Impact Window Rebates, Insurance Credits & ROI in Naples](/guides/impact-window-rebates-naples-florida) and the [Hurricane Shutter Cost Guide for Naples](/guides/hurricane-shutters-cost).",
         ],
       },
       {
         heading: "Hiring checklist",
         paragraphs: [
-          "Confirm the contractor will pull the permit, look up the Florida license, and secure HOA approval for color and grid pattern.",
+          "Confirm the contractor will pull the permit, look up the Florida license, and secure HOA approval for color and grid pattern. The Collier County PRSD permit checklist requires Florida Product Approval or Miami-Dade NOA numbers. Confirm an active Florida contractor license under s. 489.105 on myfloridalicense.com.",
         ],
         bullets: [
           "Get sizes, frame color, glass package, and hardware in writing.",
@@ -871,22 +937,28 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "They can help with wind-mitigation credits, but savings depend on the carrier and the rest of the house. Ask your agent what documentation they need after the permit is closed.",
       },
+      {
+        question: "What affects impact window cost in Naples?",
+        answer:
+          "Impact window and door pricing in Naples is driven by frame material (vinyl versus thermally broken or coastal aluminum), the laminated glass and Low-E tint package, opening size and design-pressure rating, any structural buck or stucco repair needed during removal, and the mix of standard windows versus large impact sliding glass doors ($2,500 to $6,500 typical per slider compared with $800 to $2,000 per window opening). For current grant eligibility under My Safe Florida Home (limited to low-income or moderate-income households since the 2026 law change, with the new portal accepting applications per the December 22, 2026 update), the up-to-$500 Florida sales tax refund (July 1, 2026 through June 30, 2029), and confirmation that the federal Section 25C window tax credit expired after December 31, 2025, see our [Florida Impact Window Rebates Guide](/guides/impact-window-rebates-naples-florida).",
+      },
     ],
     relatedGuideSlugs: [
       "impact-window-rebates-naples-florida",
       "hurricane-shutters-cost",
       "naples-hurricane-season-prep-checklist",
       "roof-repair-hurricane-inspection-cost",
+      "hurricane-shutters-marco-island",
     ],
   },
   {
     slug: "painting-cost",
     title: "Painting Cost Guide for Naples Homes",
-    seoTitle: "Painting Cost Guide for Naples | Naples List",
+    seoTitle: "Exterior Painting Cost in Naples, FL | Naples List",
     summary:
       "Interior, exterior, and cabinet painting ranges for Naples houses, with prep and HOA color notes.",
     description:
-      "Naples painting cost guide with local interior and exterior ranges, coastal prep notes, and Collier County hiring checks.",
+      "Exterior painting cost in Naples: typical repaint range, stucco and mildew prep, HOA color approval, hiring checks, and 8 listed Naples painting pros.",
     readMinutes: 6,
     tags: ["Cost guide", "Painting", "Coastal"],
     datePublished: PUBLISHED,
@@ -905,6 +977,37 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     ],
     priceDisclaimer: PRICE_DISCLAIMER,
     sections: [
+      {
+        heading: "Exterior painting cost in Naples",
+        paragraphs: [
+          "An exterior repaint for a typical single-family home in Naples commonly runs about $6,500 to $15,000. Where a house lands in that range depends on square footage, whether it is one or two stories, how much stucco repair and surface prep is required, whether elastomeric coatings are used on stucco walls, and any HOA color or finish requirements. Larger two-story homes, heavy trim detail, or extensive fascia and soffit work push quotes toward the upper end.",
+        ],
+        blocks: [
+          {
+            type: "p",
+            text: "An exterior repaint for a typical single-family home in Naples commonly runs about $6,500 to $15,000. Where a house lands in that range depends on square footage, whether it is one or two stories, how much stucco repair and surface prep is required, whether elastomeric coatings are used on stucco walls, and any HOA color or finish requirements. Larger two-story homes, heavy trim detail, or extensive fascia and soffit work push quotes toward the upper end.",
+          },
+          {
+            type: "p",
+            text: "Coastal prep determines how long a Naples exterior coat lasts. Afternoon sun, high UV, salt air, and daily irrigation punish exterior stucco, especially on west-facing walls and garage elevations. Before any primer or topcoat goes on, the crew must wash off chalky oxidized stucco, algae and mildew, and mineral staining from irrigation overspray. Skipping thorough washing or trying to stretch a single finish coat saves money up front but usually peels or fades early on sun-baked elevations.",
+          },
+          { type: "p", text: "Before hiring, ask for a written scope that spells out each step:" },
+          {
+            type: "ul",
+            items: [
+              "**Pressure wash and mildew treatment** for all stucco walls, soffits, and trim.",
+              "**Stucco crack repair and caulking** around windows, doors, sliders, and trim joints.",
+              "**Sealer or primer specification** matched to chalky stucco surfaces.",
+              "**Exact paint brand, product line, sheen, and number of finish coats.**",
+              "**Protection plan** for pavers, pool cages, lanais, and plantings.",
+            ],
+          },
+          {
+            type: "p",
+            text: "Florida does not issue a state license for painting-only work the way it does for HVAC or electrical trades. To protect your home, verify active general liability and workers compensation insurance certificates, ask for a local Collier County business tax receipt (issued through the Collier County Tax Collector), and secure written HOA Architectural Review Committee (ARC) color approval before the crew stages ladders. You can browse local crews on our [Naples Painting directory](/services/category/painting), or read our [North Naples Exterior Painting Guide](/guides/exterior-painting-north-naples) for inland community and HOA scheduling notes.",
+          },
+        ],
+      },
       {
         heading: "Coastal prep is the job",
         paragraphs: [
@@ -939,8 +1042,14 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         answer:
           "Many associations require ARC approval for exterior colors. Get that approval before the crew starts. Interior work usually does not need HOA review.",
       },
+      {
+        question: "How much does exterior painting cost in Naples?",
+        answer:
+          "An exterior repaint for a typical single-family home in Naples commonly runs about $6,500 to $15,000. Final pricing varies with home size, number of stories, stucco crack repair and prep, coating system, and HOA color requirements.",
+      },
     ],
     relatedGuideSlugs: [
+      "exterior-painting-north-naples",
       "roof-repair-hurricane-inspection-cost",
       "impact-windows-doors-cost",
       "water-damage-restoration-cost",
@@ -1041,7 +1150,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       {
         question: "What should I do first if water entered the house?",
         answer:
-          "If it is safe, stop the source, photograph the damage, and call a water-damage restoration crew for extraction and drying. Waiting in Naples humidity turns a dry-out into mold work.",
+          "If it is safe, stop the source, photograph the damage, and call a water-damage restoration crew for extraction and drying. Waiting in Naples humidity turns a dry-out into mold work. See [Emergency Water Damage in Naples: What to Do First](/guides/emergency-water-damage-naples-florida).",
       },
     ],
     relatedGuideSlugs: [
@@ -1049,6 +1158,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "impact-windows-doors-cost",
       "roof-repair-hurricane-inspection-cost",
       "snowbird-house-closing-checklist",
+      "emergency-water-damage-naples-florida",
     ],
   },
   {
@@ -1656,6 +1766,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "home-watch-cost",
     ],
   },
+  ...(LONGTAIL_10_GUIDES as HomeownerGuide[]),
 ];
 
 export function listHomeownerGuides(): HomeownerGuide[] {
