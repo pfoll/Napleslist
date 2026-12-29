@@ -7,6 +7,7 @@ import { VendorCard } from "@/components/site/VendorCard";
 import { VendorEventTracker } from "@/components/site/VendorEventTracker";
 import { VendorProfileActions } from "@/components/site/VendorProfileActions";
 import { categoryToSlug, vendorsInCategory } from "@/lib/category-slug";
+import { listingInternalLinks } from "@/lib/internal-linking";
 import {
   buildBreadcrumbJsonLd,
   localBusinessJsonLd,
@@ -95,6 +96,7 @@ export default async function VendorProfilePage({
   const related = vendorsInCategory(await getCachedPublicVendors() as Vendor[], vendor.category)
     .filter((item) => item.slug !== vendor.slug)
     .slice(0, 4);
+  const hubLinks = listingInternalLinks(vendor as Vendor);
 
   return (
     <PublicShell>
@@ -211,7 +213,7 @@ export default async function VendorProfilePage({
                 <dt className="text-sm text-[var(--muted)]">Website</dt>
                 <dd>
                   <a href={withReferralUtm(website, vendor.slug)} target="_blank" rel={isPaidFeaturedVendor(vendor) ? "sponsored noopener" : "noopener noreferrer"} className="text-[var(--teal)] underline">
-                    {website}
+                    Visit {vendor.displayName} website
                   </a>
                 </dd>
               </div>
@@ -258,6 +260,25 @@ export default async function VendorProfilePage({
         </div>
       </section>
 
+      <section className="container-nl pb-8">
+        <p className="eyebrow">Local hubs</p>
+        <h2 className="mt-2 font-serif text-3xl">Browse by trade and neighborhood</h2>
+        <ul className="mt-4 flex flex-wrap gap-3">
+          <li>
+            <Link href={hubLinks.trade.href} className="text-[var(--teal)] underline">
+              {hubLinks.trade.label}
+            </Link>
+          </li>
+          {hubLinks.neighborhoods.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className="text-[var(--teal)] underline">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {related.length ? (
         <section className="container-nl pb-16">
           <p className="eyebrow">Same trade</p>
@@ -268,16 +289,16 @@ export default async function VendorProfilePage({
             ))}
           </div>
           <p className="mt-6">
-            <Link href={`/services/category/${categorySlug}`} className="text-[var(--teal)] underline">
-              See all {vendor.category} vendors
+            <Link href={hubLinks.trade.href} className="text-[var(--teal)] underline">
+              {hubLinks.trade.label}
             </Link>
           </p>
         </section>
       ) : (
         <section className="container-nl pb-16">
           <p>
-            <Link href={`/services/category/${categorySlug}`} className="text-[var(--teal)] underline">
-              See all {vendor.category} vendors
+            <Link href={hubLinks.trade.href} className="text-[var(--teal)] underline">
+              {hubLinks.trade.label}
             </Link>
           </p>
         </section>

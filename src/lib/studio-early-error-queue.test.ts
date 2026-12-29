@@ -69,9 +69,7 @@ describe("studio early error queue", () => {
 
     const middleware = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
     assert.equal(middleware.includes("x-nl-studio-route"), false);
-    assert.match(
-      middleware,
-      /matcher:\s*\[\s*"\/admin",\s*"\/admin\/:path\*"\s*\]/,
-    );
+    assert.equal(middleware.includes("v0-naples-list.vercel.app"), true);
+    assert.equal(middleware.includes("/admin/lock"), true);
   });
 });

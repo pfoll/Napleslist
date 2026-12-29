@@ -503,6 +503,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Air duct and dryer vent cleaning cost guide",
         "href": "/guides/air-duct-dryer-vent-cleaning-cost"
+      },
+      {
+        "label": "Mold inspection and remediation cost guide",
+        "href": "/guides/mold-inspection-remediation-cost"
       }
     ],
     "neighborhoods": [
@@ -517,6 +521,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Port Royal",
         "href": "/neighborhoods/port-royal"
+      },
+      {
+        "label": "Golden Gate Estates",
+        "href": "/neighborhoods/golden-gate-estates"
       }
     ]
   }

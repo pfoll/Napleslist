@@ -75,15 +75,19 @@ export function ServicesDirectory({
           />
           Featured memberships only
         </label>
-        <select
-          value={sort}
-          onChange={(event) => setSort(event.target.value as SortKey)}
-          className="min-h-12 rounded-full border border-[var(--border)] px-4"
-        >
-          <option value="preferred">Preferred first</option>
-          <option value="name">Name</option>
-          <option value="category">Category</option>
-        </select>
+        <label className="flex min-h-12 items-center gap-2 text-sm font-medium">
+          <span className="sr-only">Sort vendors</span>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortKey)}
+            aria-label="Sort vendors"
+            className="min-h-12 rounded-full border border-[var(--border)] px-4"
+          >
+            <option value="preferred">Preferred first</option>
+            <option value="name">Name</option>
+            <option value="category">Category</option>
+          </select>
+        </label>
       </div>
       <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
         {categories.map((item) =>
@@ -143,6 +147,7 @@ export function ServicesDirectory({
         {basic.length && !hasFeatured ? (
           <section>
             <p className="eyebrow">Public listings</p>
+            <h2 className="mt-2 font-serif text-3xl">Listed Vendors</h2>
             <div className="mt-4 grid gap-5">{basic.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         ) : null}

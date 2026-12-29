@@ -26,6 +26,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/services">Home services</Link></li>
             <li><Link href="/guides">Homeowner guides</Link></li>
+            <li><Link href="/neighborhoods">Neighborhood hubs</Link></li>
             <li><Link href="/directory/play">Play</Link></li>
             <li><Link href="/directory/stay">Stay</Link></li>
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>
@@ -34,6 +35,9 @@ export function SiteFooter() {
         <div>
           <h2 className="font-serif text-2xl">Neighborhoods</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+            <li>
+              <Link href="/neighborhoods">All Naples neighborhoods</Link>
+            </li>
             {neighborhoods.map((neighborhood) => (
               <li key={neighborhood.slug}>
                 <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>

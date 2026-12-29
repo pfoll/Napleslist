@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { persistInternalAnalyticsOptOut } from "@/lib/referral-tracking";
 
 /** Minimal Coastal Light Studio lock screen. Renders zero Studio data. */
 export function StudioLockScreen() {
@@ -20,6 +21,7 @@ export function StudioLockScreen() {
       body: JSON.stringify({ key }),
     });
     if (response.ok) {
+      persistInternalAnalyticsOptOut(window.localStorage);
       router.refresh();
       return;
     }

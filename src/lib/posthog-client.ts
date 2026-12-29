@@ -5,6 +5,8 @@ import {
   applyInternalTrafficQuery,
   browserInternalTraffic,
   currentReferralContext,
+  hasInternalSessionCookie,
+  persistInternalAnalyticsOptOut,
   referralEventProperties,
   type ReferralEventProperties,
 } from "@/lib/referral-tracking";
@@ -203,7 +205,31 @@ function canCapture(pathname?: string | null): boolean {
   if (!readPostHogKey()) return false;
   if (!isPostHogAllowedPath(currentPathname(pathname))) return false;
   if (!runtime.initialized || !runtime.capturingEnabled || !runtime.client) return false;
+  if (typeof window !== "undefined") {
+    const internal = browserInternalTraffic({
+      search: window.location.search,
+      userAgent: navigator.userAgent,
+      cookie: document.cookie,
+      storageValue: window.localStorage.getItem(INTERNAL_TRAFFIC_STORAGE_KEY),
+      hostname: window.location.hostname,
+    });
+    if (internal) return false;
+  }
   return true;
+}
+
+function markInternalPerson(client: PostHogCaptureClient | null): void {
+  client?.register?.({
+    internal: true,
+    is_internal: true,
+  });
+}
+
+function disableCapturing(client: PostHogCaptureClient | null): void {
+  runtime.capturingEnabled = false;
+  runtime.lastPageviewKey = null;
+  runtime.lastForVendorsViewKey = null;
+  client?.opt_out_capturing?.();
 }
 
 export function capturePostHogEvent(
@@ -326,6 +352,20 @@ export function capturePostHogPageview(
 }
 
 export function syncPostHogPath(pathname: string | null | undefined): void {
+  if (typeof window !== "undefined") {
+    const internal = browserInternalTraffic({
+      search: window.location.search,
+      userAgent: navigator.userAgent,
+      cookie: document.cookie,
+      storageValue: window.localStorage.getItem(INTERNAL_TRAFFIC_STORAGE_KEY),
+      hostname: window.location.hostname,
+    });
+    if (internal) {
+      markInternalPerson(runtime.client);
+      disableCapturing(runtime.client);
+      return;
+    }
+  }
   if (isPostHogAllowedPath(pathname) && readPostHogKey()) {
     if (runtime.initialized) {
       runtime.client?.opt_in_capturing?.();
@@ -333,12 +373,7 @@ export function syncPostHogPath(pathname: string | null | undefined): void {
     }
     return;
   }
-  runtime.capturingEnabled = false;
-  runtime.lastPageviewKey = null;
-  runtime.lastForVendorsViewKey = null;
-  if (runtime.initialized) {
-    runtime.client?.opt_out_capturing?.();
-  }
+  disableCapturing(runtime.client);
 }
 
 export async function initPostHogIfAllowed(
@@ -351,15 +386,44 @@ export async function initPostHogIfAllowed(
   if (typeof window === "undefined") return false;
 
   applyInternalTrafficQuery(window.location.search, window.localStorage);
+  if (hasInternalSessionCookie(document.cookie)) {
+    persistInternalAnalyticsOptOut(window.localStorage);
+  }
+
   const optedOut = analyticsOptedOut({
     doNotTrack: navigator.doNotTrack,
     windowDoNotTrack: (window as Window & { doNotTrack?: string }).doNotTrack,
     msDoNotTrack: (navigator as Navigator & { msDoNotTrack?: string }).msDoNotTrack,
     storageValue: window.localStorage.getItem(ANALYTICS_OPT_OUT_KEY),
+    cookie: document.cookie,
   });
-  if (optedOut) {
-    runtime.capturingEnabled = false;
-    if (runtime.initialized) runtime.client?.opt_out_capturing?.();
+  const internal = browserInternalTraffic({
+    search: window.location.search,
+    userAgent: navigator.userAgent,
+    cookie: document.cookie,
+    storageValue: window.localStorage.getItem(INTERNAL_TRAFFIC_STORAGE_KEY),
+    hostname: window.location.hostname,
+  });
+
+  if (optedOut || internal) {
+    if (!runtime.initialized) {
+      const posthog = (await import("posthog-js")).default;
+      posthog.init(readPostHogKey(), {
+        api_host: readPostHogHost(),
+        defaults: "2026-08-30",
+        capture_pageview: false,
+        capture_pageleave: false,
+        person_profiles: "identified_only",
+        persistence: "memory",
+        disable_session_recording: true,
+        autocapture: false,
+        opt_out_capturing_by_default: true,
+      });
+      runtime.client = posthog;
+      runtime.initialized = true;
+    }
+    markInternalPerson(runtime.client);
+    disableCapturing(runtime.client);
     return false;
   }
 
@@ -379,13 +443,10 @@ export async function initPostHogIfAllowed(
     runtime.initialized = true;
   }
 
-  const internal = browserInternalTraffic({
-    search: window.location.search,
-    userAgent: navigator.userAgent,
-    cookie: document.cookie,
-    storageValue: window.localStorage.getItem(INTERNAL_TRAFFIC_STORAGE_KEY),
+  runtime.client?.register?.({
+    internal: false,
+    is_internal: false,
   });
-  runtime.client?.register?.({ internal });
   runtime.client?.opt_in_capturing?.();
   runtime.capturingEnabled = true;
   return true;

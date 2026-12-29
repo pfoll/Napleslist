@@ -301,6 +301,51 @@ describe("PostHog custom event payloads", () => {
   });
 });
 
+describe("PostHog internal traffic exclusion", () => {
+  it("treats admin unlock, internal flags, bots, and preview hosts as excluded", async () => {
+    const {
+      browserInternalTraffic,
+      isKnownBotUserAgent,
+      isVercelPreviewHost,
+      analyticsOptedOut,
+      applyInternalTrafficQuery,
+      persistInternalAnalyticsOptOut,
+      ANALYTICS_OPT_OUT_KEY,
+      INTERNAL_TRAFFIC_STORAGE_KEY,
+    } = await import("./referral-tracking");
+
+    assert.equal(isKnownBotUserAgent("HeadlessChrome/120"), true);
+    assert.equal(isKnownBotUserAgent("Mozilla/5.0 Playwright"), true);
+    assert.equal(isVercelPreviewHost("project-git-branch-team.vercel.app"), true);
+    assert.equal(isVercelPreviewHost("napleslist.com"), false);
+
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    } as Storage;
+
+    applyInternalTrafficQuery("?internal=1", storage);
+    assert.equal(store.get(INTERNAL_TRAFFIC_STORAGE_KEY), "1");
+    assert.equal(store.get(ANALYTICS_OPT_OUT_KEY), "1");
+
+    persistInternalAnalyticsOptOut(storage);
+    assert.equal(analyticsOptedOut({ storageValue: store.get(ANALYTICS_OPT_OUT_KEY) }), true);
+    assert.equal(
+      browserInternalTraffic({
+        cookie: "nl_internal_session=1; nl_analytics_opt_out=1",
+        userAgent: "Mozilla/5.0",
+      }),
+      true,
+    );
+  });
+});
+
 describe("Launch Readiness PostHog auto-detection", () => {
   it("marks PostHog connected when NEXT_PUBLIC_POSTHOG_KEY or POSTHOG_API_KEY is set", () => {
     assert.equal(

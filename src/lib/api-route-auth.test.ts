@@ -35,6 +35,7 @@ const ROUTE_CLASSIFICATION: Record<
   "src/app/api/admin/storage-health/route.ts": { GET: "admin" },
   "src/app/api/agent-callback/route.ts": { POST: "admin" },
   "src/app/api/cron/stripe-reconcile/route.ts": { GET: "admin" },
+  "src/app/api/cron/indexnow/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/applications/route.ts": { POST: "public" },
   "src/app/api/decisions/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/deliverables/route.ts": { POST: "admin" },
@@ -112,6 +113,7 @@ const SYNC_OR_CRON_ROUTES = new Set([
   "src/app/api/admin/ops-export/route.ts",
   "src/app/api/admin/ops-import/route.ts",
   "src/app/api/cron/stripe-reconcile/route.ts",
+  "src/app/api/cron/indexnow/route.ts",
 ]);
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
