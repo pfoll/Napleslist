@@ -36,8 +36,8 @@ const rawSeedVendors: Vendor[] = [
   {
     "id": "v2",
     "slug": "hansen-painting-hansen-painting-inc",
-    "name": "Hansen Painting, Inc.",
-    "displayName": "Hansen Painting (Hansen Painting Inc.)",
+    "name": "Hansen Painting Inc.",
+    "displayName": "Hansen Painting Inc.",
     "category": "Painting",
     "services": [
       "Interior Painting",

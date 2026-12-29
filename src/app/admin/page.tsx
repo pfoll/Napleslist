@@ -1,5 +1,6 @@
 import { FocusStudio } from "@/components/admin/FocusStudio";
 import { REVENUE_GOAL } from "@/config/pricing";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { loadMarketSignalContext, loadEnrichedDemandRadar } from "@/lib/demand-radar-ops";
 import { buildLaunchReadinessSnapshot } from "@/lib/launch-readiness";
 import { buildMrrRunRateMetric } from "@/lib/mrr-run-rate";
@@ -43,6 +44,10 @@ function greetingForEasternNow(): string {
 }
 
 export default async function AdminHomePage() {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
+
   const [exceptions, summary, weights, vendors, market, radar, autonomyEntries, decisions] =
     await Promise.all([
       listExceptions(),

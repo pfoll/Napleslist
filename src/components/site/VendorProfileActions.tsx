@@ -2,6 +2,7 @@
 
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { trackVendorEvent } from "@/components/site/VendorEventTracker";
+import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 
 export function VendorProfileActions({
@@ -11,6 +12,7 @@ export function VendorProfileActions({
   vendor: Vendor;
   featured: boolean;
 }) {
+  const phoneLabel = formatPublicPhone(vendor.phone) || vendor.phone;
   return (
     <div className="mt-6 flex flex-wrap gap-3">
       {vendor.phoneHref ? (
@@ -26,7 +28,7 @@ export function VendorProfileActions({
             })
           }
         >
-          Call {vendor.phone}
+          Call {phoneLabel}
         </a>
       ) : null}
       <QuoteModal

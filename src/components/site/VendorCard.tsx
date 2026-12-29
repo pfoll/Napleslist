@@ -12,6 +12,7 @@ import {
   showsCategoryAnchorBadge,
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
+import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 
 export function VendorCard({
@@ -24,6 +25,7 @@ export function VendorCard({
   const featured =
     showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
   const dark = tone === "dark";
+  const phoneLabel = formatPublicPhone(vendor.phone) || vendor.phone;
 
   return (
     <article
@@ -97,12 +99,14 @@ export function VendorCard({
               })
             }
           >
-            Call {vendor.phone}
+            Call {phoneLabel}
           </a>
         ) : null}
         {vendor.website ? (
           <a
-            className="btn btn-ghost"
+            className={
+              dark && !featured ? "btn btn-ghost-on-dark" : "btn btn-ghost"
+            }
             href={vendor.website}
             target="_blank"
             rel="noopener noreferrer"

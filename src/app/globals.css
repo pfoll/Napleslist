@@ -206,6 +206,18 @@ a {
   color: var(--ink);
 }
 
+/* Warm Sand on dark teal cards: >= 7:1 contrast vs rgb(11, 63, 74). */
+.btn-ghost-on-dark {
+  background: transparent;
+  border-color: rgba(253, 251, 247, 0.45);
+  color: #fdfbf7;
+}
+
+.btn-ghost-on-dark:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
 .btn-gold {
   background: var(--gold);
   color: #1f2a2e;

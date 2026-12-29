@@ -57,7 +57,12 @@ export default async function ForVendorsPage({
   searchParams: Promise<{ claim?: string; enrolled?: string }>;
 }) {
   const { claim, enrolled } = await searchParams;
-  const seats = scarcityGrid((await listPublicVendors()) as Vendor[]);
+  const publicVendors = await listPublicVendors();
+  const claimBusinessName = claim
+    ? publicVendors.find((vendor) => vendor.slug === claim)?.displayName ??
+      decodeURIComponent(claim).replace(/-/g, " ")
+    : undefined;
+  const seats = scarcityGrid(publicVendors as Vendor[]);
   const foundingMonthly = stripeLinkById("founding-monthly");
   const foundingAnnual = stripeLinkById("founding-annual");
   const preferredMonthly = stripeLinkById("preferred-monthly");
@@ -318,7 +323,7 @@ export default async function ForVendorsPage({
       </section>
 
       <section id="apply" className="container-nl pb-20">
-        <VendorApplicationForm claimSlug={claim} />
+        <VendorApplicationForm claimSlug={claim} claimBusinessName={claimBusinessName} />
       </section>
     </PublicShell>
   );

@@ -1,8 +1,12 @@
 import { pricing, REVENUE_GOAL, SEAT_CAPS } from "@/config/pricing";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { scarcityGrid } from "@/lib/scarcity";
 import { listVendors, revenueSummary } from "@/lib/store";
 
 export default async function RevenuePage() {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
   const summary = await revenueSummary();
   const seats = scarcityGrid(await listVendors());
   const progress = Math.min(100, Math.round((summary.mrr / REVENUE_GOAL.monthly) * 100));

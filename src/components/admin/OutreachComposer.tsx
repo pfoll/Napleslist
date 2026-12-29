@@ -76,12 +76,9 @@ export function OutreachComposer({
 }) {
   const draftOptions = useMemo(
     () => ({
-      greetFirstName:
-        enrichment &&
-        (enrichment.emailType === "office" || enrichment.emailType === "direct") &&
-        enrichment.contactName
-          ? firstNameFromContact(enrichment.contactName)
-          : null,
+      greetFirstName: enrichment?.contactName
+        ? firstNameFromContact(enrichment.contactName)
+        : null,
       toEmail:
         enrichment && enrichment.emailType !== "none" ? enrichment.email : null,
       phoneOverride: enrichment?.phone ?? null,

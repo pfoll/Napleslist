@@ -8,6 +8,7 @@ import {
   SMS_CHAR_LIMIT,
   buildChannelDraft,
   buildContactReadiness,
+  buildFoundingEmailFields,
   buildQuoCallScript,
   buildQuoSmsDraft,
   channelCtaLabel,
@@ -166,6 +167,17 @@ describe("outreach channel resolution", () => {
     assertNoEmDash("foundingSms", foundingSms(vendor));
     assertNoEmDash("foundingPhone", foundingPhoneScript(vendor));
     assertNoEmDash("foundingEmail", foundingEmail(emailVendor()));
+  });
+
+  it("email drafts greet a named decision maker by first name", () => {
+    const vendor = emailVendor();
+    const withName = buildFoundingEmailFields(vendor, { greetFirstName: "George" });
+    assert.equal(withName.body.startsWith("Hi George,"), true);
+    assert.equal(withName.body.includes("StoneEXpress,"), false);
+    assertNoEmDash("named greeting", withName.body);
+
+    const withoutName = buildFoundingEmailFields(vendor);
+    assert.equal(withoutName.body.startsWith("StoneEXpress,"), true);
   });
 
   it("decision-maker badge distinguishes verified vs generic without fabricating names", () => {

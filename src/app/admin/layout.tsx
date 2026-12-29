@@ -1,4 +1,4 @@
-import { AdminGate } from "@/components/admin/AdminGate";
+import { StudioLockScreen } from "@/components/admin/StudioLockScreen";
 import { StudioShell } from "@/components/admin/StudioShell";
 import { adminKeyConfigured, isStudioAuthorized } from "@/lib/admin-auth";
 
@@ -14,7 +14,7 @@ export default async function AdminLayout({
 }) {
   const authorized = await isStudioAuthorized();
   if (!authorized) {
-    return <AdminGate />;
+    return <StudioLockScreen />;
   }
   return (
     <StudioShell preview={!adminKeyConfigured()}>{children}</StudioShell>
