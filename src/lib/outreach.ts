@@ -1,19 +1,18 @@
 import {
-  buildFoundingEmailFields,
+  foundingEmailParts,
   buildQuoCallScript,
   buildQuoSmsDraft,
-  profileUrlFor,
 } from "@/lib/outreach-channel";
 import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
 import { studioFounderFromLine } from "@/lib/studio-outreach";
 import type { Vendor, VendorEventCounters } from "@/lib/types";
 
 export function profileUrl(vendor: Vendor): string {
-  return profileUrlFor(vendor);
+  return `https://napleslist.com/services/${vendor.slug}`;
 }
 
 export function foundingEmail(vendor: Vendor): string {
-  const fields = buildFoundingEmailFields(vendor);
+  const fields = foundingEmailParts(vendor);
   return `${studioFounderFromLine()}
 Subject: ${fields.subject}
 

@@ -9,6 +9,7 @@ import {
   getWeights,
   listDecisions,
   listExceptions,
+  listSmsQueue,
   listVendors,
   revenueSummary,
 } from "@/lib/store";
@@ -17,6 +18,8 @@ import {
   parkedDetailingPitchCount,
   parkedUntilLabel,
 } from "@/lib/outreach-park";
+import { withRelationshipOwners } from "@/lib/outreach-channel";
+import { listRelationships } from "@/lib/relationships";
 import { todayIso } from "@/lib/studio-dates";
 import { attachVendorMarketContext } from "@/lib/triage-scoring";
 import type { ExceptionType } from "@/lib/types";
@@ -54,6 +57,10 @@ export default async function AdminHomePage() {
       Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const)),
       listDecisions(),
     ]);
+  const [relationships, smsQueue] = await Promise.all([
+    listRelationships().catch(() => []),
+    listSmsQueue(),
+  ]);
   const autonomyByType = Object.fromEntries(autonomyEntries);
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const today = todayIso();
@@ -76,7 +83,8 @@ export default async function AdminHomePage() {
       metric={runRate}
       parkedCount={parkedCount}
       parkedUntilLabel={parkedUntilLabel()}
-      vendors={vendors}
+      vendors={withRelationshipOwners(vendors, relationships)}
+      queuedSms={smsQueue}
       demandCategories={radar.categories}
       launchReadiness={launchReadiness}
       sitemapUrlCount={119}

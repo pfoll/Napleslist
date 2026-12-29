@@ -5,6 +5,8 @@ import { seedVendors } from "@/data/vendors";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
+  decisionMakerFromText,
+  normalizeOpsOutreach,
   normalizeOutreachDeliverable,
   sanitizeStaleDeadlineCopy,
 } from "@/lib/outreach-channel";
@@ -30,6 +32,7 @@ import type {
   ExceptionType,
   Idea,
   Interaction,
+  QueuedSmsDraft,
   ScoringWeights,
   StandingRule,
   StorageStatus,
@@ -61,7 +64,17 @@ type StoreShape = {
   processedStripeEvents: string[];
   quoteRequests: Record<string, number>;
   vendorEvents: Record<string, VendorEventCounters>;
+  smsQueue?: QueuedSmsDraft[];
 };
+
+/** License cleanup keeps only numbers, so save any named qualifier first. */
+function keepLicenseQualifier(vendor: Vendor): Vendor {
+  if (vendor.decisionMakerName) return vendor;
+  const found = decisionMakerFromText(vendor.license);
+  return found
+    ? { ...vendor, decisionMakerName: found.name, decisionMakerTitle: found.title, decisionMakerSource: "License record" }
+    : vendor;
+}
 
 const globalStore = globalThis as typeof globalThis & {
   __naplesListStore?: StoreShape;
@@ -105,6 +118,7 @@ function createStore(): StoreShape {
     processedStripeEvents: [],
     quoteRequests: {},
     vendorEvents: {},
+    smsQueue: [],
   };
   ensureFoundingPitchExceptions(seeded);
   applyDetailingOutreachPark(seeded, todayIso());
@@ -130,7 +144,7 @@ function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
     const slug = vendor.slug.trim();
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
-    unique.push(normalizeVendorRecord(vendor));
+    unique.push(normalizeVendorRecord(keepLicenseQualifier(vendor)));
   }
   return unique;
 }
@@ -155,7 +169,7 @@ const DEFAULT_SCORING: ExceptionItem["scoring"] = {
 };
 
 function normalizeException(exception: ExceptionItem): ExceptionItem {
-  const base: ExceptionItem = {
+  return {
     ...exception,
     id: exception.id || "ex-unknown",
     entityId: exception.entityId || "",
@@ -167,18 +181,6 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     agentStatus: exception.agentStatus ?? "idle",
     snoozedUntil: exception.snoozedUntil ?? null,
   };
-  if (base.deliverable) {
-    base.deliverable = normalizeOutreachDeliverable(base.deliverable);
-  }
-  if (base.title) base.title = sanitizeStaleDeadlineCopy(base.title);
-  if (base.why) base.why = sanitizeStaleDeadlineCopy(base.why);
-  if (base.recommendation) {
-    base.recommendation = sanitizeStaleDeadlineCopy(base.recommendation);
-  }
-  if (base.agentSummary) {
-    base.agentSummary = sanitizeStaleDeadlineCopy(base.agentSummary);
-  }
-  return base;
 }
 
 function foundingPitchExceptionsNeedPersist(
@@ -218,7 +220,7 @@ export function mergeDeliverable(
   current: AgentDeliverable | undefined,
   incoming: Partial<AgentDeliverable>,
 ): AgentDeliverable {
-  const merged = {
+  return {
     channel: incoming.channel ?? current?.channel ?? "email",
     to: incoming.to ?? current?.to ?? "",
     subject: incoming.subject ?? current?.subject ?? "",
@@ -234,8 +236,6 @@ export function mergeDeliverable(
         : (current?.heyDraftId ?? null),
     updatedAt: incoming.updatedAt ?? new Date().toISOString(),
   };
-  // Normalize channel (phone never typed as email) and purge stale Jan 2 copy.
-  return normalizeOutreachDeliverable(merged);
 }
 
 function applyAgentPatch(
@@ -252,6 +252,7 @@ function applyAgentPatch(
     deliverable?: Partial<AgentDeliverable>;
   },
   dispatchedAt: string,
+  context: { vendor?: Vendor; founding: boolean; editorial: boolean },
 ) {
   if (input.agentStatus) {
     target.agentStatus = input.agentStatus;
@@ -264,10 +265,19 @@ function applyAgentPatch(
     }
   }
   if (input.agentSummary !== undefined) {
-    target.agentSummary = input.agentSummary;
+    target.agentSummary = context.founding
+      ? sanitizeStaleDeadlineCopy(input.agentSummary)
+      : input.agentSummary;
   }
   if (input.deliverable) {
-    target.deliverable = mergeDeliverable(target.deliverable, input.deliverable);
+    const merged = mergeDeliverable(target.deliverable, input.deliverable);
+    const locked = input.deliverable.channelLocked ?? target.deliverable?.channelLocked;
+    target.deliverable = normalizeOutreachDeliverable(
+      locked === undefined ? merged : { ...merged, channelLocked: locked },
+      context.vendor,
+      context.founding,
+      context.editorial,
+    );
   }
 }
 
@@ -291,7 +301,7 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       seedExceptions.map(normalizeException),
       (item) => item.id,
     ),
-    decisions: Array.isArray(raw.decisions) ? raw.decisions : [],
+    decisions: Array.isArray(raw.decisions) ? raw.decisions.map((item) => ({ ...item })) : [],
     rules: Array.isArray(raw.rules) ? raw.rules : [],
     metrics: mergeSeedRecords(raw.metrics ?? [], seedMetrics, (item) => item.vendorId),
     weights: raw.weights ? normalizeWeights(raw.weights) : { ...DEFAULT_WEIGHTS },
@@ -307,8 +317,10 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       raw.quoteRequests && typeof raw.quoteRequests === "object" ? raw.quoteRequests : {},
     vendorEvents:
       raw.vendorEvents && typeof raw.vendorEvents === "object" ? raw.vendorEvents : {},
+    smsQueue: Array.isArray(raw.smsQueue) ? raw.smsQueue : [],
   };
   ensureFoundingPitchExceptions(hydrated);
+  normalizeOpsOutreach(hydrated);
   applyDetailingOutreachPark(hydrated, todayIso());
   clearInactiveQueueAgentWork(hydrated.exceptions, hydrated.decisions);
   return hydrated;
@@ -464,7 +476,7 @@ export async function getVendorById(id: string): Promise<Vendor | undefined> {
 export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const state = await ready();
   vendor = normalizeVendorRecord({
-    ...vendor,
+    ...keepLicenseQualifier(vendor),
     category: normalizeVendorCategory(vendor.category),
   });
   state.vendors = dedupeVendorsBySlug(state.vendors);
@@ -811,14 +823,21 @@ export async function updateAgentStatus(input: {
   let exception: ExceptionItem | undefined;
   let decision: DecisionRecord | undefined;
 
+  const contextFor = (entityId: string, type: ExceptionType) => ({
+    vendor: state.vendors.find((vendor) => vendor.id === entityId),
+    founding: type === "founding-pitch",
+    editorial: type === "editorial",
+  });
+
   if (input.exceptionId) {
     exception = state.exceptions.find((item) => item.id === input.exceptionId);
     if (exception) {
-      applyAgentPatch(exception, input, dispatchedAt);
+      applyAgentPatch(exception, input, dispatchedAt, contextFor(exception.entityId, exception.type));
     }
     decision =
-      state.decisions.find((item) => item.exceptionId === input.exceptionId) ??
-      undefined;
+      state.decisions.find(
+        (item) => item.exceptionId === input.exceptionId && !item.callOutcome,
+      ) ?? undefined;
   }
 
   if (input.decisionId) {
@@ -826,11 +845,11 @@ export async function updateAgentStatus(input: {
   }
 
   if (decision) {
-    applyAgentPatch(decision, input, dispatchedAt);
+    applyAgentPatch(decision, input, dispatchedAt, contextFor(decision.entityId, decision.exceptionType));
     if (!exception) {
       exception = state.exceptions.find((item) => item.id === decision?.exceptionId);
       if (exception) {
-        applyAgentPatch(exception, input, dispatchedAt);
+        applyAgentPatch(exception, input, dispatchedAt, contextFor(exception.entityId, exception.type));
         exception.agentDispatchedAt =
           exception.agentDispatchedAt ?? decision.agentDispatchedAt;
       }
@@ -843,7 +862,7 @@ export async function updateAgentStatus(input: {
 
 export async function saveDeliverableEdits(input: {
   exceptionId: string;
-  deliverable: Pick<AgentDeliverable, "channel" | "to" | "subject" | "body">;
+  deliverable: Pick<AgentDeliverable, "channel" | "to" | "subject" | "body" | "channelLocked">;
   agentStatus?: AgentStatus;
   agentSummary?: string;
 }): Promise<{ exception: ExceptionItem; decision?: DecisionRecord }> {
@@ -878,6 +897,95 @@ export async function addInteraction(interaction: Interaction): Promise<Interact
   state.interactions.unshift(interaction);
   await persist(state);
   return interaction;
+}
+
+export async function listSmsQueue(): Promise<QueuedSmsDraft[]> {
+  return (await ready()).smsQueue ?? [];
+}
+
+/** Holds one approved Quo SMS draft per vendor. Nothing is sent from here. */
+export async function queueSmsDraft(input: {
+  vendorId: string;
+  vendorName: string;
+  exceptionId?: string | null;
+  to: string;
+  body: string;
+}): Promise<{ draft: QueuedSmsDraft; exception?: ExceptionItem }> {
+  const state = await ready();
+  const queuedAt = new Date().toISOString();
+  const exception = input.exceptionId
+    ? state.exceptions.find((item) => item.id === input.exceptionId)
+    : undefined;
+  const draft: QueuedSmsDraft = {
+    id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    vendorId: input.vendorId,
+    vendorName: input.vendorName,
+    exceptionId: exception?.id ?? null,
+    to: input.to,
+    body: input.body,
+    status: "queued",
+    queuedAt,
+  };
+  state.smsQueue = [draft, ...(state.smsQueue ?? []).filter((item) => item.vendorId !== input.vendorId)];
+  if (exception) {
+    const patch = {
+      agentStatus: "completed" as const,
+      agentSummary: "Quo SMS draft approved and queued",
+      deliverable: { channel: "sms" as const, to: input.to, subject: "", body: input.body, channelLocked: true },
+    };
+    const context = { founding: exception.type === "founding-pitch", editorial: false };
+    applyAgentPatch(exception, patch, queuedAt, context);
+    const decision = state.decisions.find((item) => item.exceptionId === exception.id && !item.callOutcome);
+    if (decision) applyAgentPatch(decision, patch, queuedAt, context);
+  }
+  await persist(state);
+  return { draft, exception };
+}
+
+/** Records a call in the interactions ledger and the decision log together. */
+export async function logCallOutcome(input: {
+  interaction: Interaction;
+  exceptionId?: string | null;
+  script: string;
+  to: string;
+}): Promise<{ interaction: Interaction; decision: DecisionRecord; exception?: ExceptionItem }> {
+  const state = await ready();
+  const { interaction } = input;
+  const exception = input.exceptionId
+    ? state.exceptions.find((item) => item.id === input.exceptionId)
+    : undefined;
+  const summary = `Call logged: ${interaction.outcome.replaceAll("_", " ")}`;
+  const decision: DecisionRecord = {
+    id: `dec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: interaction.createdAt,
+    exceptionId: exception?.id ?? `call-${interaction.vendorId}`,
+    exceptionType: exception?.type ?? "founding-pitch",
+    entityId: interaction.vendorId,
+    aiRecommendation: exception?.recommendation ?? "Founding outreach call",
+    patrickDecision: "approve",
+    reason: interaction.summary,
+    promotedToRule: false,
+    agentStatus: "completed",
+    agentSummary: summary,
+    deliverable: { channel: "call", to: input.to, subject: "", body: input.script, updatedAt: interaction.createdAt },
+    callOutcome: { outcome: interaction.outcome, vendorName: interaction.vendorName, interactionId: interaction.id },
+  };
+  if (exception) {
+    applyAgentPatch(
+      exception,
+      {
+        agentStatus: interaction.outcome === "no_answer" ? undefined : "completed",
+        agentSummary: summary,
+        deliverable: { ...decision.deliverable!, channelLocked: true },
+      },
+      interaction.createdAt,
+      { founding: exception.type === "founding-pitch", editorial: false },
+    );
+  }
+  state.interactions.unshift(interaction);
+  state.decisions.unshift(decision);
+  await persist(state);
+  return { interaction, decision, exception };
 }
 
 export async function listIdeas(): Promise<Idea[]> {
@@ -941,7 +1049,7 @@ export async function conversionSignals(): Promise<ConversionSignals> {
 }
 
 function countConsistentDecisions(state: StoreShape, type: ExceptionType): number {
-  const decisions = state.decisions.filter((item) => item.exceptionType === type);
+  const decisions = state.decisions.filter((item) => item.exceptionType === type && !item.callOutcome);
   if (decisions.length === 0) return 0;
   const latest = decisions[0]?.patrickDecision;
   return decisions.filter((item) => item.patrickDecision === latest).length;

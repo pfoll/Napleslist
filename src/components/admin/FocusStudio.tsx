@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
+import { usePatchedVendors } from "@/components/admin/useOutreachState";
 import { TriageQueue, type QueueView } from "@/components/admin/TriageQueue";
 import type { EnrichedDemandRadarCategory } from "@/lib/demand-radar";
 import type { MarketSignalContext } from "@/lib/demand-radar";
@@ -27,10 +28,22 @@ import type { Vendor } from "@/lib/types";
 import type {
   AutonomyReadiness,
   DecisionRecord,
+  QueuedSmsDraft,
   ExceptionItem,
   ExceptionType,
   ScoringWeights,
 } from "@/lib/types";
+
+const PIPELINE_PALETTE = [
+  "bg-[rgba(14,86,100,0.25)]",
+  "bg-[rgba(14,86,100,0.4)]",
+  "bg-[rgba(14,86,100,0.55)]",
+  "bg-[var(--nl-teal)]",
+  "bg-[var(--nl-coral)]",
+  "bg-[var(--nl-gold)]",
+];
+
+const EMPTY: never[] = [];
 
 type Telemetry = {
   mrr: number;
@@ -47,7 +60,8 @@ export function FocusStudio({
   initialWeights,
   autonomyByType,
   market,
-  vendors = [],
+  vendors: initialVendors = EMPTY,
+  queuedSms = EMPTY,
   demandCategories = [],
   launchReadiness = null,
   parkedCount = 0,
@@ -57,7 +71,7 @@ export function FocusStudio({
   checkoutLinkCount = 3,
   todayIso = "2026-12-28",
   greeting = "Good afternoon",
-  decisions = [],
+  decisions: initialDecisions = EMPTY,
   funnelAnalytics = null,
 }: {
   metric: MrrRunRateMetric;
@@ -78,11 +92,18 @@ export function FocusStudio({
   todayIso?: string;
   greeting?: string;
   decisions?: DecisionRecord[];
+  queuedSms?: QueuedSmsDraft[];
   /** Live analytics counts when synced into Studio. Null/undefined = awaiting traffic. */
   funnelAnalytics?: Omit<FunnelAnalyticsInput, "paidCustomers"> | null;
 }) {
   const [view, setView] = useState<QueueView>("review");
   const [selectedTile, setSelectedTile] = useState<FocusTile>("review");
+  const { vendors, patchVendor } = usePatchedVendors(initialVendors);
+  const [loggedCalls, setLoggedCalls] = useState<DecisionRecord[]>([]);
+  const decisions = useMemo(
+    () => (loggedCalls.length ? [...loggedCalls, ...initialDecisions] : initialDecisions),
+    [loggedCalls, initialDecisions],
+  );
   const [openDraftId, setOpenDraftId] = useState<string | null>(null);
 
   const openCount = exceptions.filter((item) => item.status === "open").length;
@@ -413,7 +434,7 @@ export function FocusStudio({
         </article>
 
         <article
-          className="studio-panel p-4"
+          className="studio-panel flex flex-col p-4"
           data-testid="pipeline-distribution-card"
         >
           <div className="flex items-center justify-between gap-2">
@@ -421,96 +442,65 @@ export function FocusStudio({
             <ProvenancePill tag={STUDIO_PROVENANCE.pipelineDistribution} />
           </div>
           <div
-            className="mt-4 flex h-3 overflow-hidden rounded-full bg-[var(--nl-surface-subtle)]"
+            className="mt-3 flex h-3 shrink-0 overflow-hidden rounded-full bg-[var(--nl-surface-subtle)]"
             data-testid="pipeline-distribution-bar"
             role="img"
             aria-label={`Pipeline across ${pipeline.total} vendors`}
           >
             {pipeline.segments.map((segment, index) => {
               if (segment.count <= 0) return null;
-              const palette = [
-                "bg-[rgba(14,86,100,0.25)]",
-                "bg-[rgba(14,86,100,0.4)]",
-                "bg-[rgba(14,86,100,0.55)]",
-                "bg-[var(--nl-teal)]",
-                "bg-[var(--nl-coral)]",
-                "bg-[var(--nl-gold)]",
-              ];
               return (
                 <Link
                   key={segment.stage}
                   href={segment.href}
                   title={`${segment.label}: ${segment.count}`}
-                  className={`h-full min-w-[4px] ${palette[index % palette.length]}`}
+                  className={`h-full min-w-[4px] ${PIPELINE_PALETTE[index % PIPELINE_PALETTE.length]}`}
                   style={{ flexGrow: segment.count, flexBasis: 0 }}
                   data-testid={`pipeline-bar-${segment.stage}`}
                 />
               );
             })}
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5" data-testid="pipeline-distribution-legend">
-            {pipeline.segments.map((segment) => (
+          <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1" data-testid="pipeline-distribution-legend">
+            {pipeline.segments.map((segment, index) => (
               <Link
                 key={segment.stage}
                 href={segment.href}
-                className="inline-flex items-center gap-1.5 text-[12px] text-[var(--nl-ink-2)] no-underline hover:text-[var(--nl-teal)]"
+                className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-[var(--nl-surface-insight)] px-2 py-1 text-[12px] text-[var(--nl-ink-2)] no-underline hover:bg-[var(--nl-surface-hover)]"
                 data-testid={`pipeline-legend-${segment.stage}`}
               >
-                <span className="font-medium text-[var(--nl-ink)]">{segment.label}</span>
-                <span className="studio-mono tabular-nums">{segment.count}</span>
-              </Link>
-            ))}
-          </div>
-
-          <div
-            className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[var(--nl-border)] pt-3"
-            data-testid="pipeline-stage-breakdown"
-          >
-            {pipeline.segments.map((segment) => (
-              <Link
-                key={`break-${segment.stage}`}
-                href={segment.href}
-                className="flex items-baseline justify-between gap-2 rounded-[10px] px-1 py-0.5 text-[12.5px] text-[var(--nl-ink-2)] no-underline hover:bg-[var(--nl-surface-subtle)] hover:text-[var(--nl-teal)]"
-                data-testid={`pipeline-breakdown-${segment.stage}`}
-              >
-                <span className="truncate font-medium text-[var(--nl-ink)]">{segment.label}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${PIPELINE_PALETTE[index % PIPELINE_PALETTE.length]}`} aria-hidden="true" />
+                  <span className="truncate font-medium text-[var(--nl-ink)]">{segment.label}</span>
+                </span>
                 <span className="studio-mono shrink-0 tabular-nums">{segment.count}</span>
               </Link>
             ))}
           </div>
 
-          <div
-            className="mt-3 rounded-[12px] border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] p-3"
-            data-testid="pipeline-contact-readiness"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
-                Contact Readiness
-              </p>
-              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--nl-ink-3)]">
-                Observed
-              </span>
+          <div className="mt-auto pt-3">
+            <div className="border-t border-[var(--nl-border)] pt-2.5" data-testid="pipeline-contact-readiness">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[12.5px] font-medium text-[var(--nl-ink)]">Contact Readiness</h3>
+                <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--nl-ink-3)]">
+                  {pipeline.contactReadiness.provenance}
+                </span>
+              </div>
+              <dl className="mt-1.5 grid grid-cols-3 gap-2">
+                {([
+                  ["email", "Direct email ready", pipeline.contactReadiness.directEmailReady],
+                  ["phone", "Phone-only · Quo ready", pipeline.contactReadiness.phoneOnlyQuoReady],
+                  ["dm", "Needs decision maker", pipeline.contactReadiness.needsDecisionMaker],
+                ] as const).map(([key, label, count]) => (
+                  <div key={key} className="flex flex-col-reverse justify-end rounded-lg bg-[var(--nl-surface-subtle)] px-2 py-1.5">
+                    <dt className="text-[11px] leading-tight text-[var(--nl-ink-2)]">{label}</dt>
+                    <dd className="studio-mono text-[15px] font-semibold tabular-nums text-[var(--nl-ink)]" data-testid={`readiness-${key}`}>
+                      {count}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-            <dl className="mt-2 space-y-1.5 text-[12.5px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[var(--nl-ink-2)]">Direct email ready</dt>
-                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-email">
-                  {pipeline.contactReadiness.directEmailReady}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[var(--nl-ink-2)]">Phone-only · Quo ready</dt>
-                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-phone">
-                  {pipeline.contactReadiness.phoneOnlyQuoReady}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[var(--nl-ink-2)]">Needs decision maker</dt>
-                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-dm">
-                  {pipeline.contactReadiness.needsDecisionMaker}
-                </dd>
-              </div>
-            </dl>
           </div>
         </article>
       </section>
@@ -585,6 +575,9 @@ export function FocusStudio({
         openDraftId={openDraftId}
         onOpenDraftHandled={() => setOpenDraftId(null)}
         reviewCountHint={reviewCount}
+        queuedSms={queuedSms}
+        onDecision={(decision) => setLoggedCalls((current) => [decision, ...current])}
+        onVendorPatched={patchVendor}
       />
 
       <article

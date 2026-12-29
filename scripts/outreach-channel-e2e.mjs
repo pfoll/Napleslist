@@ -1,237 +1,333 @@
-import { chromium } from "playwright";
+import { chromium, request as apiRequest } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 
+// Run against a fresh local server: this seeds drafts and records test outcomes.
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3019";
 const chromePath = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
-const artifactDir = "/opt/cursor/artifacts";
+const artifactDir = process.env.E2E_ARTIFACT_DIR ?? "/opt/cursor/artifacts";
 mkdirSync(artifactDir, { recursive: true });
+assert.match(new URL(base).hostname, /^(127\.0\.0\.1|localhost)$/, "outreach E2E writes state and only runs locally");
 
-const routes = [
-  "/admin",
-  "/admin/vendors",
-  "/admin/demand-radar",
-  "/admin/relationships",
-];
+const routes = ["/admin", "/admin/vendors", "/admin/demand-radar", "/admin/relationships"];
+const STALE = /\bJan(?:uary)?\.?\s*2(?!\d)/i;
 
-function ok(condition, message) {
-  assert.equal(Boolean(condition), true, message);
+const ok = (condition, message) => assert.ok(condition, message);
+const visit = (page, path) => page.goto(base + path, { waitUntil: "networkidle", timeout: 60000 });
+
+function assertClean(text, label) {
+  ok(!text.includes("\u2014"), `${label} contains an em dash`);
+  ok(!STALE.test(text), `${label} contains a stale Jan 2 date`);
 }
 
-async function collectPage(page, posthogHits) {
+async function post(api, path, data) {
+  const response = await api.post(base + path, { data });
+  ok(response.ok(), `${path} returned ${response.status()}: ${await response.text()}`);
+  return response.json();
+}
+
+async function seedDraft(api, exceptionId, deliverable, agentStatus = "ready_for_review") {
+  await post(api, "/api/decisions", { exceptionId, patrickDecision: "approve", reason: "E2E seed" });
+  if (deliverable) {
+    await post(api, "/api/agent-callback", { exceptionId, agentStatus, agentSummary: "Draft ready", deliverable });
+  }
+}
+
+async function newPage(browser, viewport) {
+  const context = await browser.newContext({ viewport, timezoneId: "America/New_York" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
   const errors = [];
+  const posthog = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    const text = message.text();
-    if (/Failed to load resource:.*404/.test(text)) return;
-    errors.push(`console: ${text}`);
-  });
-  page.on("request", (request) => {
-    const url = request.url();
-    if (/posthog|i\.posthog\.com|eu\.posthog\.com/i.test(url)) {
-      posthogHits.push(url);
+    if (message.type() === "error" && !/Failed to load resource:.*404/.test(message.text())) {
+      errors.push(`console: ${message.text()}`);
     }
   });
-  return errors;
+  page.on("request", (request) => {
+    if (/posthog/i.test(request.url())) posthog.push(request.url());
+  });
+  // Stub HEY so the flow is deterministic and never dispatches outside the test.
+  const hey = [];
+  await page.route("**/api/actions/hey-draft", async (route) => {
+    hey.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true, draftOnly: true, heyDraftUrl: "https://app.hey.com/topics/e2e" } });
+  });
+  return { context, page, errors, posthog, hey };
 }
 
-async function unlockIfNeeded(page) {
-  await page.goto(base + "/admin", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector("body", { timeout: 15000 });
-  const body = await page.locator("body").innerText();
-  if (body.includes("Studio lock")) {
-    throw new Error("Studio is locked; unset ADMIN_ACCESS_KEY for local E2E");
-  }
+async function noOverflow(page, label) {
+  const overflow = await page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll('[role="dialog"], [role="dialog"] .overflow-y-auto')]
+      .map((node) => node.scrollWidth - node.clientWidth),
+  );
+  ok(overflow.every((value) => value <= 1), `${label} overflows horizontally: ${overflow}`);
+}
+
+const composer = (page, prefix) => (name) => page.getByTestId(`${prefix}-outreach-${name}`);
+
+async function expectSms(c, phone, cta) {
+  await c("sms-counter").waitFor();
+  assert.equal(await c("channel-sms").getAttribute("aria-selected"), "true");
+  assert.equal(await c("from").innerText(), "From: Quo (239) 276-6060");
+  assert.equal(await c("to").innerText(), `To: ${phone}`);
+  assert.equal(await c("subject").count(), 0);
+  ok(!/Subject|HEY Drafts/.test(await c("composer").innerText()), "SMS shows email controls");
+  const body = await c("body").inputValue();
+  ok(body.length > 0 && body.length <= 320, `SMS length ${body.length}`);
+  assertClean(body, "SMS body");
+  const segments = body.length <= 160 ? 1 : Math.ceil(body.length / 153);
+  assert.equal(await c("sms-counter").innerText(), `${body.length} chars · ${segments} SMS segment${segments === 1 ? "" : "s"}`);
+  ok((await c("sms-note").innerText()).includes("A2P 10DLC unlocks Jan 4 · Outreach opens Jan 15"), "missing A2P note");
+  assert.equal(await c("approve-sms").innerText(), cta);
+}
+
+async function expectCall(page, c, phone, href) {
+  await c("channel-call").click();
+  assert.equal(await c("from").innerText(), "From: Quo (239) 276-6060");
+  assert.equal(await c("to").innerText(), `To: ${phone}`);
+  assert.equal(await c("subject").count(), 0);
+  assert.equal(await c("call-script").locator("li").count(), 3);
+  assert.equal(await c("open-quo").getAttribute("href"), href);
+  assert.equal(await c("log-call").innerText(), "Log Call Outcome");
+  await noOverflow(page, "call mode");
+}
+
+async function expectEmail(c, email) {
+  await c("subject").waitFor();
+  assert.equal(await c("from").innerText(), "From: patrick@napleslist.com");
+  assert.equal(await c("to").innerText(), `To: ${email}`);
+  assert.equal(await c("save-hey").innerText(), "Save to HEY Drafts");
+  ok(await c("save-hey").isEnabled(), "HEY CTA disabled for an email vendor");
+  assertClean(`${await c("subject").inputValue()} ${await c("body").inputValue()}`, "email draft");
+}
+
+async function expectNoEmail(c) {
+  await c("channel-email").click();
+  await c("email-empty").waitFor();
+  assert.equal(await c("to").count(), 0, "empty email still has a recipient");
+  ok(await c("save-hey").isDisabled(), "HEY CTA enabled without an email");
+}
+
+async function openVendor(page, name) {
+  await visit(page, "/admin/vendors");
+  await page.getByTestId("vendor-search").fill(name);
+  await page.getByTestId("vendor-list-item").filter({ hasText: name }).first().getByTestId("vendor-open-drawer").click();
+  await page.getByTestId("vendor-decision-maker-card").waitFor();
+  await page.getByTestId("vendor-drawer-tab-drafts").click();
+  await page.getByTestId("vendor-drafts-decision-maker-card").waitFor();
+  return composer(page, "vendor");
 }
 
 async function runViewport(browser, viewport) {
-  const context = await browser.newContext({
-    viewport,
-    timezoneId: "America/New_York",
-  });
-  const page = await context.newPage();
-  const posthogHits = [];
-  const errors = await collectPage(page, posthogHits);
-  const summary = { viewport, routes: {} };
-
-  await unlockIfNeeded(page);
+  const desktop = viewport.width >= 1400;
+  const { context, page, errors, posthog, hey } = await newPage(browser, viewport);
 
   for (const route of routes) {
-    const response = await page.goto(base + route, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000,
-    });
-    await page.waitForTimeout(400);
-    ok(response && response.status() === 200, `${route} expected 200`);
+    const response = await visit(page, route);
+    assert.equal(response.status(), 200, route);
     const body = await page.locator("body").innerText();
-    ok(!body.includes("Application error"), `${route} application error`);
-    ok(!body.includes("—"), `${route} contains em dash`);
-    ok(!body.includes("Closes Jan 2"), `${route} contains Closes Jan 2`);
-    ok(!/\bJan(?:uary)?\s*2\b/.test(body) || /Jan 15|Jan 31|Jan 4/.test(body), `${route} stale Jan 2`);
-    summary.routes[route] = response.status();
+    ok(!/Application error|Studio lock/.test(body), `${route} did not load`);
+    assertClean(body, route);
+    await noOverflow(page, route);
   }
 
-  ok(posthogHits.length === 0, `PostHog requests on /admin*: ${posthogHits.join(" | ")}`);
-  const hydration = errors.filter((item) => /418|Hydration|hydration/i.test(item));
-  ok(hydration.length === 0, `hydration errors: ${hydration.join(" | ")}`);
-  ok(errors.length === 0, `page/console errors: ${errors.join(" | ")}`);
-
-  // Pipeline distribution fills with stage breakdown + contact readiness
-  await page.goto(base + "/admin", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(400);
-  await page.getByTestId("pipeline-stage-breakdown").waitFor({ state: "visible", timeout: 10000 });
-  await page.getByTestId("pipeline-contact-readiness").waitFor({ state: "visible", timeout: 10000 });
-  const readiness = await page.getByTestId("pipeline-contact-readiness").innerText();
-  ok(/Direct email ready/i.test(readiness), "missing Direct email ready");
-  ok(/Phone-only · Quo ready/i.test(readiness), "missing Phone-only Quo ready");
-  ok(/Needs decision maker/i.test(readiness), "missing Needs decision maker");
-
-  // Phone-only vendor drawer (Freeze The Heat)
-  await page.goto(base + "/admin/vendors", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(500);
-  const search = page.getByTestId("vendor-search");
-  if (await search.count()) {
-    await search.fill("Freeze The Heat");
-  } else {
-    const input = page.locator('input[placeholder*="Search"], input[type="search"]').first();
-    if (await input.count()) await input.fill("Freeze The Heat");
+  // Pipeline Distribution
+  await visit(page, "/admin");
+  const card = page.getByTestId("pipeline-distribution-card");
+  const legend = card.getByTestId("pipeline-distribution-legend");
+  const columns = await legend.locator("a").evaluateAll((nodes) => new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().left))).size);
+  assert.equal(columns, 2, "stage breakdown should use two columns");
+  const clipped = await legend.locator("span").evaluateAll((nodes) => nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+  assert.deepEqual(clipped, [], "clipped stage labels");
+  const readiness = card.getByTestId("pipeline-contact-readiness");
+  for (const label of ["Contact Readiness", "Observed", "Direct email ready", "Phone-only · Quo ready", "Needs decision maker"]) {
+    ok((await readiness.innerText()).toLowerCase().includes(label.toLowerCase()), `missing ${label}`);
   }
-  await page.waitForTimeout(300);
+  for (const key of ["email", "phone", "dm"]) {
+    ok(Number(await page.getByTestId(`readiness-${key}`).innerText()) > 0, `readiness ${key} is empty`);
+  }
+  if (desktop) {
+    const funnelBox = await page.getByTestId("conversion-funnel-card").boundingBox();
+    const cardBox = await card.boundingBox();
+    const legendBox = await legend.boundingBox();
+    const readyBox = await readiness.boundingBox();
+    console.log(`funnel ${funnelBox.height}px, pipeline ${cardBox.height}px, gap ${readyBox.y - legendBox.y - legendBox.height}px`);
+    await card.locator("xpath=..").screenshot({ path: `${artifactDir}/pipeline_contact_readiness.png` });
+  }
+  await legend.locator("a").first().click();
+  await page.waitForURL(/\/admin\/vendors\?/);
 
-  // License wrapping check on Conditioned Air (desktop only)
-  if (viewport.width >= 1400) {
-    if (await search.count()) await search.fill("Conditioned Air");
-    await page.waitForTimeout(250);
-    const conditioned = page.locator('[data-testid="vendor-list-item"]').filter({
-      hasText: "Conditioned Air",
-    });
-    if (await conditioned.count()) {
-      const pills = conditioned.first().locator('[data-testid="vendor-license-pills"] span');
-      const pillCount = await pills.count();
-      ok(pillCount >= 2, `Conditioned Air should wrap multiple license pills, got ${pillCount}`);
-      for (let i = 0; i < pillCount; i += 1) {
-        const truncated = await pills.nth(i).evaluate((node) => node.scrollWidth > node.clientWidth + 1);
-        ok(!truncated, `license pill ${i} still clips`);
-        const text = await pills.nth(i).innerText();
-        ok(!/\.\.\.|…$/.test(text), `license pill ${i} ends with ellipsis: ${text}`);
-      }
-    }
-    if (await search.count()) await search.fill("Freeze The Heat");
-    await page.waitForTimeout(250);
+  // Multi-license pills
+  if (desktop) {
+    await visit(page, "/admin/vendors");
+    await page.getByTestId("vendor-search").fill("Conditioned Air");
+    const row = page.getByTestId("vendor-list-item").filter({ hasText: "Conditioned Air" }).first();
+    const pills = row.getByTestId("vendor-license-pills").locator("span");
+    assert.deepEqual(await pills.allInnerTexts(), ["FL CAC1822020", "FL CFC1433227", "FL CPC1461192"]);
+    const fits = await pills.evaluateAll((nodes) =>
+      nodes.every((node) => {
+        const cell = node.closest("td").getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        return node.scrollWidth <= node.clientWidth + 1 && box.right <= cell.right + 1;
+      }),
+    );
+    ok(fits, "a license pill is clipped");
+    await row.screenshot({ path: `${artifactDir}/vendor_license_pills.png` });
   }
 
-  let phoneRow = page.locator('[data-testid="vendor-list-item"]').filter({
-    hasText: "Freeze The Heat",
-  });
-  if ((await phoneRow.count()) === 0) {
-    // Fallback: open first vendor without email via inspector if search missed.
-    phoneRow = page.locator('[data-testid="vendor-list-item"]').first();
-  }
-  ok((await phoneRow.count()) > 0, "Freeze The Heat row missing");
-  await phoneRow.first().getByTestId("vendor-open-drawer").click();
-  await page.getByTestId("vendor-drawer").waitFor({ state: "visible", timeout: 10000 });
-  await page.getByTestId("vendor-decision-maker-card").waitFor({ state: "visible", timeout: 5000 });
-  await page.getByTestId("vendor-drawer-tab-drafts").click();
-  await page.waitForTimeout(300);
-  await page.getByTestId("vendor-outreach-channel-switcher").waitFor({ state: "visible", timeout: 5000 });
+  // Vendor drawer, phone-only
+  let c = await openVendor(page, "Freeze The Heat");
+  const badge = () => page.getByTestId("vendor-drafts-decision-maker-card");
+  assert.equal(await badge().getByTestId("decision-maker-badge").innerText(), "Generic company line");
+  await expectSms(c, "(239) 777-9563", "Queue for Quo SMS");
+  await noOverflow(page, "sms mode");
+  if (desktop) await page.screenshot({ path: `${artifactDir}/drawer_phone_only_quo_sms.png` });
+  await c("body").fill("a".repeat(214));
+  assert.equal(await c("sms-counter").innerText(), "214 chars · 2 SMS segments");
+  await expectNoEmail(c);
+  await expectCall(page, c, "(239) 777-9563", "tel:+12397779563");
+  await c("channel-sms").click();
+  assert.equal((await c("body").inputValue()).length, 214, "switching channels lost the edit");
+  await page.getByTestId("vendor-drawer-tab-embed").click();
 
-  const activeSms = await page.getByTestId("vendor-outreach-channel-sms").getAttribute("aria-selected");
-  ok(activeSms === "true", "phone-only vendor should default to Quo SMS");
-  const fromText = await page.getByTestId("vendor-outreach-from").innerText();
-  ok(/Quo \(239\) 276-6060/.test(fromText), `SMS from wrong: ${fromText}`);
-  const toValue = await page.getByTestId("vendor-outreach-to").inputValue();
-  ok(/777-9563|7779563/.test(toValue.replace(/\s/g, "")), `SMS to wrong: ${toValue}`);
-  ok((await page.getByTestId("vendor-outreach-subject-field").count()) === 0, "SMS still shows Subject");
-  ok((await page.getByTestId("vendor-outreach-sms-counter").count()) === 1, "missing SMS counter");
-  ok((await page.getByTestId("vendor-outreach-approve-sms").count()) === 1, "missing Approve Quo SMS CTA");
-  ok((await page.getByTestId("vendor-outreach-save-hey").count()) === 0, "SMS mode still shows HEY CTA");
-  const draftsBody = await page.getByTestId("vendor-drawer").innerText();
-  ok(!draftsBody.includes("Closes Jan 2"), "drawer has Closes Jan 2");
-  ok(!draftsBody.includes("Jan 2") || /Jan 15|Jan 31|Jan 4/.test(draftsBody), "drawer stale Jan 2");
-  ok(/Decision Maker|Generic company line|Verified decision maker/.test(draftsBody), "missing Decision Maker");
+  // Vendor drawer, email
+  c = await openVendor(page, "StoneEXpress");
+  await expectEmail(c, "frontdesk@stoneex.com");
+  await noOverflow(page, "email mode");
+  if (desktop) await page.screenshot({ path: `${artifactDir}/drawer_email_vendor.png` });
+  await c("channel-sms").click();
+  await expectSms(c, "(239) 213-0555", "Queue for Quo SMS");
+  await c("channel-email").click();
+  await c("save-hey").click();
+  await c("composer").getByRole("link", { name: /Open Draft in HEY/ }).waitFor();
+  assert.equal(hey[0].to, "frontdesk@stoneex.com");
+  assert.equal(hey[0].source, "vendor-outreach");
 
-  if (viewport.width >= 1400) {
-    await page.getByTestId("vendor-drawer").screenshot({
-      path: `${artifactDir}/drawer_phone_only_quo_sms.png`,
-    });
-  }
+  // Recorded owner
+  await openVendor(page, "Grace Electric");
+  assert.equal(await badge().getByTestId("decision-maker-badge").innerText(), "Verified decision maker");
+  ok((await badge().innerText()).includes("Juan Delacruz"), "missing recorded owner");
 
-  await page.getByTestId("vendor-outreach-channel-email").click();
-  await page.waitForTimeout(200);
-  ok((await page.getByTestId("vendor-outreach-email-empty").count()) === 1, "email empty state missing for phone-only");
-  ok((await page.getByTestId("vendor-outreach-save-hey").count()) === 0 || (await page.getByTestId("vendor-outreach-save-hey").isDisabled()), "HEY CTA should be disabled/hidden without email");
+  // Focus drawer
+  c = composer(page, "focus");
+  await visit(page, "/admin?draft=ex-hansen-pitch");
+  await page.getByTestId("focus-decision-maker-card").waitFor();
+  await expectSms(c, "(239) 262-8611", "Approve Quo SMS Draft");
+  assertClean(await page.getByTestId("focus-work-drawer").innerText(), "focus drawer");
+  await noOverflow(page, "focus sms");
+  if (desktop) await page.screenshot({ path: `${artifactDir}/focus_drawer_quo_sms.png` });
+  await expectNoEmail(c);
+  await expectCall(page, c, "(239) 262-8611", "tel:+12392628611");
 
-  await page.getByTestId("vendor-outreach-channel-call").click();
-  await page.waitForTimeout(200);
-  ok((await page.getByTestId("vendor-outreach-subject-field").count()) === 0, "Call still shows Subject");
-  ok((await page.getByTestId("vendor-outreach-open-quo").count()) === 1, "missing Open in Quo");
-  ok((await page.getByTestId("vendor-outreach-log-call").count()) === 1, "missing Log Call Outcome");
+  await visit(page, "/admin?draft=ex-stone-pitch");
+  await expectEmail(c, "frontdesk@stoneex.com");
+  ok((await c("subject").inputValue()).includes("Founding Class opens Jan 15"), "stale subject was not rewritten");
+  await noOverflow(page, "focus email");
+  await c("channel-sms").click();
+  await expectSms(c, "(239) 213-0555", "Approve Quo SMS Draft");
 
-  // Close and open an email vendor
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
-  if (await search.count()) await search.fill("StoneEXpress");
-  await page.waitForTimeout(300);
-  let emailRow = page.locator('[data-testid="vendor-list-item"]').filter({
-    hasText: /StoneEXpress|Stone Express/i,
-  });
-  if ((await emailRow.count()) === 0) {
-    if (await search.count()) await search.fill("@");
-    await page.waitForTimeout(200);
-    // Prefer Cordova / OLP / Bastos which have emails in seed
-    for (const name of ["Cordova", "Outdoor Lighting", "Bastos", "Master Bath", "Catalyst"]) {
-      if (await search.count()) await search.fill(name);
-      await page.waitForTimeout(200);
-      emailRow = page.locator('[data-testid="vendor-list-item"]').filter({ hasText: new RegExp(name, "i") });
-      if ((await emailRow.count()) > 0) break;
-    }
-  }
-  ok((await emailRow.count()) > 0, "email vendor row missing");
-  await emailRow.first().getByTestId("vendor-open-drawer").click();
-  await page.getByTestId("vendor-drawer").waitFor({ state: "visible", timeout: 10000 });
-  await page.getByTestId("vendor-drawer-tab-drafts").click();
-  await page.waitForTimeout(300);
+  await visit(page, "/admin?draft=ex-newsletter-signoff");
+  await c("subject").waitFor();
+  assert.equal(await c("to").inputValue(), "All subscribers");
+  ok(await c("save-hey").isEnabled(), "newsletter draft lost its HEY action");
+  await page.getByTestId("focus-drawer-close").click();
 
-  const activeEmail = await page.getByTestId("vendor-outreach-channel-email").getAttribute("aria-selected");
-  // Email vendors default to email only when they have a valid email on the vendor record.
-  const emailFrom = await page.getByTestId("vendor-outreach-from").innerText().catch(() => "");
-  if (activeEmail === "true") {
-    ok(/patrick@napleslist\.com/.test(emailFrom), `email from wrong: ${emailFrom}`);
-    ok((await page.getByTestId("vendor-outreach-subject-field").count()) === 1, "email missing Subject");
-    ok((await page.getByTestId("vendor-outreach-save-hey").count()) === 1, "email missing HEY CTA");
-    const toEmail = await page.getByTestId("vendor-outreach-to").inputValue();
-    ok(toEmail.includes("@"), `email To missing @: ${toEmail}`);
-
-    await page.getByTestId("vendor-outreach-channel-sms").click();
-    await page.waitForTimeout(200);
-    ok((await page.getByTestId("vendor-outreach-subject-field").count()) === 0, "SMS switch did not hide Subject");
-    await page.getByTestId("vendor-outreach-channel-call").click();
-    await page.waitForTimeout(200);
-    ok((await page.getByTestId("vendor-outreach-subject-field").count()) === 0, "Call switch did not hide Subject");
-    await page.getByTestId("vendor-outreach-channel-email").click();
-    await page.waitForTimeout(200);
-  }
-
-  if (viewport.width >= 1400) {
-    await page.getByTestId("vendor-drawer").screenshot({
-      path: `${artifactDir}/drawer_email_vendor.png`,
-    });
-  }
-
+  assert.deepEqual(posthog, [], "PostHog requests on /admin");
+  assert.deepEqual(errors, []);
   await context.close();
-  return summary;
 }
 
-const browser = await chromium.launch({
-  executablePath: chromePath,
-  headless: true,
-});
+async function logCall(c, note) {
+  await c("channel-call").click();
+  await c("log-call").click();
+  await c("call-logger").getByLabel("Call outcome").selectOption("interested");
+  await c("call-logger").getByLabel("Call notes").fill(note);
+  await c("call-logger").getByRole("button", { name: "Save outcome" }).click();
+  await c("status").filter({ hasText: "Call outcome logged" }).waitFor();
+}
 
+async function runMutations(browser, api) {
+  const { context, page, errors } = await newPage(browser, { width: 1440, height: 900 });
+  await visit(page, "/admin");
+  const needsBefore = Number(await page.getByTestId("readiness-dm").innerText());
+
+  await visit(page, "/admin/vendors?vendor=v-nlc2-freeze-the-heat");
+  await page.getByTestId("vendor-drawer-tab-drafts").click();
+  let c = composer(page, "vendor");
+  await c("body").fill("Hi, Patrick with Naples List. Can I send details?");
+  await c("approve-sms").click();
+  await c("sms-queued").waitFor();
+  await logCall(c, "E2E vendor call note");
+
+  const card = page.getByTestId("vendor-drafts-decision-maker-card");
+  await card.getByRole("button", { name: "Enrich owner contact" }).click();
+  await card.getByLabel("Owner name").fill("Maria Testowner");
+  await card.getByLabel("Owner title").fill("Owner");
+  await card.getByLabel("Direct email").fill("maria@example.com");
+  await card.getByRole("button", { name: "Save contact" }).click();
+  await card.getByText("Verified decision maker").waitFor();
+  await c("channel-email").click();
+  await expectEmail(c, "maria@example.com");
+
+  c = await openVendor(page, "Freeze The Heat");
+  await expectEmail(c, "maria@example.com");
+  await c("channel-sms").click();
+  await c("sms-queued").waitFor();
+  assert.equal(await c("body").inputValue(), "Hi, Patrick with Naples List. Can I send details?");
+
+  const publicVendors = await (await api.get(`${base}/api/vendors`)).text();
+  ok(!publicVendors.includes("maria@example.com"), "direct contact leaked publicly");
+  const rejected = await api.post(`${base}/api/deliverables`, {
+    data: { exceptionId: "ex-hansen-pitch", action: "save_hey_draft", deliverable: { channel: "email", to: "(239) 262-8611", subject: "x", body: "x" } },
+  });
+  assert.equal(rejected.status(), 400);
+  await (await api.patch(`${base}/api/vendors`, {
+    data: { id: "v-nlc2-freeze-the-heat", patch: { decisionMakerName: null, decisionMakerTitle: null, decisionMakerEmail: null, decisionMakerPhone: null } },
+  })).json();
+
+  // Focus mutations, including the fallback after a failed Grok dispatch.
+  c = composer(page, "focus");
+  await visit(page, "/admin?draft=ex-cordova-pitch");
+  assert.equal(Number(await page.getByTestId("readiness-dm").innerText()), needsBefore);
+  await c("subject").fill("Edited subject");
+  await c("composer").getByRole("button", { name: "Save Edits" }).click();
+  await c("status").filter({ hasText: "Edits saved" }).waitFor();
+  await c("channel-sms").click();
+  await c("approve-sms").click();
+  await c("sms-queued").waitFor();
+  await visit(page, "/admin?draft=ex-cordova-pitch");
+  await c("sms-queued").waitFor();
+  await logCall(c, "E2E focus call note");
+  assert.match(await page.locator("body").textContent(), /2 calls logged/);
+
+  const { decisions } = await (await api.get(`${base}/api/decisions`)).json();
+  const logged = decisions.filter((d) => d.callOutcome).map((d) => d.reason).join("\n");
+  ok(logged.includes("E2E vendor call note") && logged.includes("E2E focus call note"), "call outcomes missing from decisions");
+
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+const browser = await chromium.launch({ executablePath: chromePath, headless: true });
+const api = await apiRequest.newContext();
 try {
-  const desktop = await runViewport(browser, { width: 1440, height: 900 });
-  const mobile = await runViewport(browser, { width: 390, height: 844 });
-  console.log(JSON.stringify({ ok: true, desktop, mobile }, null, 2));
+  const email = `Hi there,\n\n${"Naples List is a quiet local guide for homeowners. ".repeat(8)}\n\nPatrick`;
+  await seedDraft(api, "ex-hansen-pitch", { channel: "email", to: "(239) 262-8611", subject: "Founding seat (Closes Jan 2)", body: email });
+  await seedDraft(api, "ex-stone-pitch", {
+    channel: "email",
+    to: "frontdesk@stoneex.com",
+    subject: "StoneEXpress founding seat (Closes Jan 2)",
+    body: "Hi StoneEXpress team,\n\nYour profile is live on Naples List. We hold a few founding seats in Stone & Countertops. Founding Preferred is $99/mo, locked for 12 months.\n\nWould you like the details?\n\nPatrick\nNaples List",
+  });
+  await seedDraft(api, "ex-newsletter-signoff", { channel: "email", to: "All subscribers", subject: "This week", body: "Weekend picks." });
+  await seedDraft(api, "ex-cordova-pitch", null);
+  await runViewport(browser, { width: 1440, height: 900 });
+  await runViewport(browser, { width: 390, height: 844 });
+  await runMutations(browser, api);
+  console.log("outreach channel E2E passed");
 } finally {
+  await api.dispose();
   await browser.close();
 }

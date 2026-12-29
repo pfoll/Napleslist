@@ -38,6 +38,10 @@ const vendorSchema = z.object({
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
   studioLicenseChecked: z.boolean().optional(),
+  decisionMakerName: z.string().trim().max(160).nullable().optional(),
+  decisionMakerTitle: z.string().trim().max(160).nullable().optional(),
+  decisionMakerEmail: z.string().trim().max(160).nullable().optional(),
+  decisionMakerPhone: z.string().trim().max(160).nullable().optional(),
   demandCategory: z.string().nullable().optional(),
   billingStatus: z.enum(["active", "past_due", "canceled"]).optional(),
   stripeCustomerId: z.string().nullable().optional(),
@@ -99,6 +103,10 @@ export async function POST(request: Request) {
     verifiedLicense: data.verifiedLicense ?? existing?.verifiedLicense ?? false,
     studioLicenseChecked:
       data.studioLicenseChecked ?? existing?.studioLicenseChecked ?? false,
+    ...((data.decisionMakerName ?? existing?.decisionMakerName) ? { decisionMakerName: data.decisionMakerName ?? existing?.decisionMakerName } : {}),
+    ...((data.decisionMakerTitle ?? existing?.decisionMakerTitle) ? { decisionMakerTitle: data.decisionMakerTitle ?? existing?.decisionMakerTitle } : {}),
+    ...((data.decisionMakerEmail ?? existing?.decisionMakerEmail) ? { decisionMakerEmail: data.decisionMakerEmail ?? existing?.decisionMakerEmail } : {}),
+    ...((data.decisionMakerPhone ?? existing?.decisionMakerPhone) ? { decisionMakerPhone: data.decisionMakerPhone ?? existing?.decisionMakerPhone } : {}),
     demandCategory: data.demandCategory ?? existing?.demandCategory ?? null,
   };
   try {

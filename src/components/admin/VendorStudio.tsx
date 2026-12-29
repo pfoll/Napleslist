@@ -7,18 +7,16 @@ import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
 import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
+import { useSmsQueue } from "@/components/admin/useOutreachState";
 import { embedHtml } from "@/lib/outreach";
-import {
-  decisionMakerFromVendor,
-  splitLicenseNumbers,
-} from "@/lib/outreach-channel";
+import { decisionMakerFromVendor, splitLicenseNumbers } from "@/lib/outreach-channel";
 import {
   formatMonthlyRoiReceipt,
   type CategoryCpcInput,
 } from "@/lib/roi-receipt";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
-import type { PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
+import type { QueuedSmsDraft, PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
@@ -35,6 +33,7 @@ import {
 
 const STAGES = PIPELINE_STAGES;
 const VENDOR_PAGE_SIZE = 15;
+const EMPTY_QUEUE: QueuedSmsDraft[] = [];
 
 type DrawerTab = "overview" | "drafts" | "embed";
 
@@ -174,6 +173,7 @@ export function VendorStudio({
   initialPaid = false,
   initialCategory = null,
   initialVendor = null,
+  queuedSms = EMPTY_QUEUE,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
@@ -184,6 +184,7 @@ export function VendorStudio({
   initialPaid?: boolean;
   initialCategory?: string | null;
   initialVendor?: string | null;
+  queuedSms?: QueuedSmsDraft[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -208,6 +209,7 @@ export function VendorStudio({
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [toast, setToast] = useState<UndoToast | null>(null);
   const [busy, setBusy] = useState(false);
+  const { smsQueue, onQueued } = useSmsQueue(queuedSms);
 
   useEffect(() => {
     setLocalVendors(vendors);
@@ -263,7 +265,9 @@ export function VendorStudio({
     setSelectedId(match.id);
     setDrawerOpen(true);
     setDrawerTab("overview");
-  }, [vendorParam, localVendors]);
+    // Reopen only when the link changes, so saving a contact keeps the current tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vendorParam]);
 
   useEffect(() => {
     if (selectedId && filtered.some((vendor) => vendor.id === selectedId)) return;
@@ -595,10 +599,7 @@ export function VendorStudio({
                         </td>
                         <td className="hidden min-w-[160px] max-w-[220px] px-2 py-2 lg:table-cell">
                           {showLicense ? (
-                            <div
-                              className="flex flex-wrap gap-1"
-                              data-testid="vendor-license-pills"
-                            >
+                            <div className="flex max-w-[220px] flex-wrap gap-1" data-testid="vendor-license-pills">
                               {(vendor.license
                                 ? splitLicenseNumbers(vendor.license)
                                 : ["FL checked"]
@@ -737,19 +738,24 @@ export function VendorStudio({
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            <div className="flex-1 overflow-y-auto px-5 py-4">
               {drawerTab === "overview" ? (
                 <OverviewTab
                   vendor={selected}
                   counters={roiFor(selected.id, events)}
                   onPatch={(patch) => void patchVendor(selected.id, patch)}
+                  onContactSaved={(patch) => applyLocalPatch(selected.id, patch)}
                   onConfirm={(kind) => requestConfirm(selected.id, kind)}
                   onOpenReceipt={() => setReceiptVendorId(selected.id)}
                 />
               ) : null}
               {drawerTab === "drafts" ? (
                 <DraftsTab
+                  key={selected.id}
                   vendor={selected}
+                  queued={smsQueue.get(selected.id) ?? null}
+                  onQueued={onQueued}
+                  onContactSaved={(patch) => applyLocalPatch(selected.id, patch)}
                   counters={roiFor(selected.id, events)}
                   categoryCpc={categoryCpc}
                   reportingMonth={reportingMonth}
@@ -828,19 +834,24 @@ function OverviewTab({
   vendor,
   counters,
   onPatch,
+  onContactSaved,
   onConfirm,
   onOpenReceipt,
 }: {
   vendor: Vendor;
   counters: VendorEventCounters;
   onPatch: (patch: Partial<Vendor>) => void;
+  onContactSaved: (patch: Partial<Vendor>) => void;
   onConfirm: (kind: ConfirmKind) => void;
   onOpenReceipt: () => void;
 }) {
   return (
     <div className="space-y-5">
       <DecisionMakerCard
+        key={vendor.id}
         model={decisionMakerFromVendor(vendor)}
+        vendor={vendor}
+        onSaved={onContactSaved}
         testId="vendor-decision-maker-card"
       />
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
@@ -929,27 +940,34 @@ function DraftsTab({
   counters,
   categoryCpc,
   reportingMonth,
+  queued,
+  onQueued,
+  onContactSaved,
 }: {
   vendor: Vendor;
+  queued: QueuedSmsDraft | null;
+  onQueued: (draft: QueuedSmsDraft) => void;
+  onContactSaved: (patch: Partial<Vendor>) => void;
   counters: VendorEventCounters;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
 }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <DecisionMakerCard
         model={decisionMakerFromVendor(vendor)}
+        vendor={vendor}
+        onSaved={onContactSaved}
         testId="vendor-drafts-decision-maker-card"
       />
       <div>
         <p className="studio-kicker">Founding outreach</p>
-        <p className="mt-1 text-sm text-[var(--studio-muted)]">
-          Channel-aware drafts for Email, Quo SMS, and Quo Call.
-        </p>
-        <div className="mt-4">
+        <div className="mt-2">
           <OutreachComposer
             vendor={vendor}
-            showProgressActions={false}
+            queued={queued}
+            onQueued={onQueued}
+            onVendorPatched={onContactSaved}
             testIdPrefix="vendor-outreach"
           />
         </div>

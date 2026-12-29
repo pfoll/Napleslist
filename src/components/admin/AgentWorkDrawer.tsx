@@ -1,25 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
-import {
-  OutreachComposer,
-  type OutreachComposerValue,
-} from "@/components/admin/OutreachComposer";
-import {
-  decisionMakerFromVendor,
-  normalizeOutreachChannel,
-  normalizeOutreachDeliverable,
-} from "@/lib/outreach-channel";
+import { useState, type ComponentProps } from "react";
+import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
-import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
-
-const STEPS = [
-  "Sent to Grok Bot",
-  "Drafting",
-  "Ready for Review",
-  "Saved in HEY Drafts",
-] as const;
+import type { AgentStatus, ExceptionItem } from "@/lib/types";
 
 const IN_FLIGHT: AgentStatus[] = ["dispatched", "working", "saving_draft"];
 
@@ -38,223 +22,101 @@ export function isAgentWorkInFlight(status?: AgentStatus) {
 export function DraftReviewCard({
   exception,
   vendor = null,
-  onExceptionUpdate,
-  showDecisionMaker = true,
-}: {
+  ...composer
+}: Omit<ComponentProps<typeof OutreachComposer>, "exception" | "testIdPrefix"> & {
   exception: ExceptionItem;
-  vendor?: Vendor | null;
-  onExceptionUpdate: (exception: ExceptionItem) => void;
-  showDecisionMaker?: boolean;
 }) {
-  const normalized = useMemo(
-    () =>
-      normalizeOutreachDeliverable(exception.deliverable, {
-        email: vendor?.email,
-        phone: vendor?.phone,
-        phoneHref: vendor?.phoneHref,
-      }),
-    [exception.deliverable, vendor?.email, vendor?.phone, vendor?.phoneHref],
-  );
-
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
-
+  const [copied, setCopied] = useState<string | null>(null);
   const deliverable = exception.deliverable;
-  const decisionMaker = vendor
-    ? decisionMakerFromVendor(vendor)
-    : decisionMakerFromVendor({
-        id: exception.entityId,
-        slug: exception.entityId,
-        name: exception.entityLabel,
-        displayName: exception.entityLabel,
-        category: "Uncategorized",
-        services: [],
-        website: null,
-        phone: isPhoneFallback(normalized.to) ? normalized.to : null,
-        phoneHref: null,
-        email: normalized.to.includes("@") ? normalized.to : null,
-        address: null,
-        serviceArea: null,
-        hours: null,
-        founded: null,
-        license: null,
-        blurb: "",
-        listingTier: "basic",
-        preferred: false,
-        claimed: false,
-        pipelineStage: "researched",
-        mrr: 0,
-        verifiedLicense: false,
-      });
-
-  const initialDraft = useMemo<OutreachComposerValue>(
-    () => ({
-      channel: normalizeOutreachChannel(normalized.channel, normalized.to),
-      to: normalized.to,
-      subject: normalized.subject,
-      body: normalized.body,
-    }),
-    [normalized.channel, normalized.to, normalized.subject, normalized.body],
+  const status = exception.agentStatus;
+  const founding = exception.type === "founding-pitch" && Boolean(vendor);
+  const showEditor = Boolean(
+    deliverable || status === "ready_for_review" || status === "saving_draft" || status === "completed",
   );
+  // If Grok Bot could not draft a founding pitch, Patrick can still use the Studio templates.
+  const fallback = !showEditor && status === "failed" && founding;
 
+  const finalStep =
+    deliverable?.channel === "call"
+      ? "Call logged"
+      : deliverable?.channel === "sms" || (!deliverable && composer.queued)
+        ? exception.agentSummary?.startsWith("Marked sent") ? "Marked sent" : "Queued for Quo SMS"
+        : "Saved in HEY Drafts";
+  const steps = ["Sent to Grok Bot", "Drafting", "Ready for Review", finalStep];
+  const currentStep = stepIndex(status);
   const checkoutLinks = deliverable?.checkoutLinks?.length
     ? deliverable.checkoutLinks
     : stripeCheckoutLinks()
         .filter((link) => link.external)
         .map((link) => ({ label: link.label, url: link.href }));
-  const currentStep = stepIndex(exception.agentStatus);
-  const showEditor = Boolean(
-    deliverable ||
-      exception.agentStatus === "ready_for_review" ||
-      exception.agentStatus === "saving_draft" ||
-      exception.agentStatus === "completed",
-  );
-  const working = isAgentWorkInFlight(exception.agentStatus);
 
-  async function runAction(
-    action: "save_edits" | "save_hey_draft" | "mark_sent" | "approve_sms",
-    value: OutreachComposerValue,
-  ) {
-    const apiAction =
-      action === "approve_sms" ? "save_edits" : action;
-    setBusy(action === "approve_sms" ? "approve_sms" : action);
-    setMessage("");
+  async function copyLink(url: string) {
     try {
-      const response = await fetch("/api/deliverables", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          exceptionId: exception.id,
-          action: apiAction,
-          deliverable: {
-            channel: value.channel,
-            to: value.to,
-            subject: value.channel === "email" ? value.subject : "",
-            body: value.body,
-          },
-        }),
-      });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        exception?: ExceptionItem;
-        webhook?: { ok?: boolean; reason?: string };
-      };
-      if (data.exception) {
-        onExceptionUpdate(data.exception);
-      }
-      if (!response.ok || data.ok === false) {
-        setMessage(data.webhook?.reason || data.error || "Could not update that draft.");
-        return;
-      }
-      if (action === "save_edits" || action === "approve_sms") {
-        setMessage(
-          action === "approve_sms"
-            ? "Quo SMS draft approved and saved."
-            : "Edits saved.",
-        );
-      }
-      if (action === "save_hey_draft") {
-        setMessage("Asked Grok Bot to save this draft in HEY.");
-      }
-      if (action === "mark_sent") {
-        setMessage("Marked sent and logged in Calls & Emails.");
-      }
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+      window.setTimeout(() => setCopied((current) => (current === url ? null : current)), 1600);
     } catch {
-      setMessage("Could not reach the deliverable API.");
-    } finally {
-      setBusy(null);
+      setCopied(null);
     }
   }
 
   return (
-    <div className="mt-8">
-      {showDecisionMaker ? (
-        <DecisionMakerCard model={decisionMaker} testId="focus-decision-maker-card" />
+    <div className="mt-4">
+      {showEditor || fallback ? (
+        <OutreachComposer {...composer} vendor={vendor} exception={exception} testIdPrefix="focus-outreach" />
       ) : null}
 
-      <div className={`${showDecisionMaker ? "mt-6" : ""} flex items-center gap-2`}>
-        {STEPS.map((label, index) => {
-          const step = index + 1;
-          const done =
-            currentStep > step ||
-            (currentStep === 4 && step === 4 && exception.agentStatus === "completed");
-          const active =
-            currentStep === step ||
-            (currentStep === 4 && step === 4 && exception.agentStatus === "saving_draft");
-          return (
-            <div key={label} className="flex min-w-0 flex-1 items-center gap-2">
+      <div className={showEditor || fallback ? "mt-5 border-t border-[var(--nl-border)] pt-4" : ""}>
+        <div className="flex items-center gap-2">
+          {steps.map((label, index) => {
+            const step = index + 1;
+            const done = currentStep > step || (currentStep === 4 && step === 4 && status === "completed");
+            return (
               <div
+                key={label}
                 className={`h-1.5 flex-1 rounded-full ${
-                  done
-                    ? "bg-emerald-400/80"
-                    : active
-                      ? "bg-[var(--nl-gold)]"
-                      : "bg-[var(--nl-border)]"
+                  done ? "bg-[var(--nl-observed)]" : currentStep === step ? "bg-[var(--nl-gold)]" : "bg-[var(--nl-border)]"
                 }`}
                 title={label}
               />
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-[var(--nl-ink-3)]">
+          {status === "saving_draft"
+            ? "Saving HEY Draft"
+            : status === "failed"
+              ? fallback ? "Grok Bot draft unavailable. Using Studio templates." : "Draft failed"
+              : status === "completed" && exception.agentSummary && deliverable?.channel !== "email"
+                ? exception.agentSummary
+                : (steps[Math.max(0, currentStep - 1)] ?? "Waiting")}
+          {isAgentWorkInFlight(status) ? " · watching live" : ""}
+        </p>
+        {status === "failed" && !fallback ? (
+          <p className="mt-3 text-sm text-[var(--nl-attention)]">
+            {exception.agentSummary || "Grok Bot could not finish this draft."}
+          </p>
+        ) : null}
       </div>
-      <p className="mt-2 text-xs text-[var(--nl-ink-3)]">
-        {exception.agentStatus === "saving_draft"
-          ? "Saving HEY Draft"
-          : exception.agentStatus === "failed"
-            ? "Draft failed"
-            : (STEPS[Math.max(0, currentStep - 1)] ?? "Waiting")}
-        {working ? " · watching live" : ""}
-      </p>
 
-      {exception.agentStatus === "failed" ? (
-        <p className="mt-4 text-sm text-[#ffb4b4]">
-          {exception.agentSummary || "Grok Bot could not finish this draft."}
+      {showEditor || fallback ? (
+        checkoutLinks.length > 0 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {checkoutLinks.map((link) => (
+              <span key={`${link.label}-${link.url}`} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nl-border)] px-2.5 py-1 text-xs">
+                <a href={link.url} target="_blank" rel="noreferrer" className="text-[var(--nl-teal)] no-underline hover:underline">{link.label}</a>
+                <button type="button" className="text-[var(--nl-gold-ink)]" onClick={() => void copyLink(link.url)}>
+                  {copied === link.url ? "Copied ✓" : "Copy"}
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : null
+      ) : status !== "failed" ? (
+        <p className="mt-4 text-sm leading-7 text-[var(--nl-ink-2)]">
+          {exception.agentSummary || "Grok Bot is drafting. The editable review card will appear here when it is ready."}
         </p>
       ) : null}
-
-      {showEditor ? (
-        <div className="mt-6 space-y-4">
-          <OutreachComposer
-            vendor={vendor}
-            initial={initialDraft}
-            busy={busy}
-            message={message}
-            heyDraftUrl={deliverable?.heyDraftUrl ?? null}
-            testIdPrefix="focus-outreach"
-            onSaveHeyDraft={(value) => void runAction("save_hey_draft", value)}
-            onApproveSms={(value) => void runAction("approve_sms", value)}
-            onQueueSms={(value) => void runAction("approve_sms", value)}
-            onSaveEdits={(value) => void runAction("save_edits", value)}
-            onMarkSent={(value) => void runAction("mark_sent", value)}
-          />
-
-          {checkoutLinks.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {checkoutLinks.map((link) => (
-                <a
-                  key={`${link.label}-${link.url}`}
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center rounded-full border border-[var(--nl-border)] px-2.5 py-1 text-xs text-[var(--nl-teal)] no-underline hover:underline"
-                >
-                  {link.label}
-                </a>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <p className="mt-6 text-sm leading-7 text-[var(--nl-ink-3)]">
-          {exception.agentSummary ||
-            "Grok Bot is drafting. The editable review card will appear here when it is ready."}
-        </p>
-      )}
     </div>
   );
-}
-
-function isPhoneFallback(value: string) {
-  return Boolean(value) && !value.includes("@") && (value.match(/\d/g)?.length ?? 0) >= 7;
 }

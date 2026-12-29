@@ -3,7 +3,9 @@ import { VendorStudio } from "@/components/admin/VendorStudio";
 import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
-import { listMetrics, listVendorEvents, listVendors } from "@/lib/store";
+import { withRelationshipOwners } from "@/lib/outreach-channel";
+import { listRelationships } from "@/lib/relationships";
+import { listMetrics, listSmsQueue, listVendorEvents, listVendors } from "@/lib/store";
 import {
   parsePaidParam,
   parseSingleParam,
@@ -25,7 +27,8 @@ export default async function AdminVendorsPage({
   return (
     <Suspense fallback={<p className="studio-muted text-sm">Loading vendors.</p>}>
       <VendorStudio
-        vendors={await listVendors()}
+        vendors={withRelationshipOwners(await listVendors(), await listRelationships().catch(() => []))}
+        queuedSms={await listSmsQueue()}
         metrics={await listMetrics()}
         events={await listVendorEvents()}
         categoryCpc={resolveCategoryCpcRows(radar)}

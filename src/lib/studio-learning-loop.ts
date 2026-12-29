@@ -41,7 +41,8 @@ export function completedReviewDecisions(
 ): DecisionRecord[] {
   return (decisions ?? [])
     .filter((item) =>
-      ["approve", "modify", "defer", "reject"].includes(item.patrickDecision),
+      !item.callOutcome &&
+        ["approve", "modify", "defer", "reject"].includes(item.patrickDecision),
     )
     .slice(0, 3);
 }
@@ -106,6 +107,23 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
       provenance: "Observed",
       actionLabel: "Open Priority Queue",
       actionHref: "/admin?view=priority",
+    });
+  }
+
+  const calls = (input.decisions ?? []).flatMap((item) => (item.callOutcome ? [item.callOutcome] : []));
+  if (calls.length > 0) {
+    const warm = calls.filter((call) =>
+      ["interested", "booked_followup", "closed_won"].includes(call.outcome),
+    ).length;
+    const recent = calls
+      .slice(0, 3)
+      .map((call) => `${call.vendorName}: ${call.outcome.replaceAll("_", " ")}`)
+      .join(", ");
+    insights.push({
+      id: "call-outcomes",
+      title: `${calls.length} call${calls.length === 1 ? "" : "s"} logged`,
+      detail: `${warm} of ${calls.length} positive. Latest: ${recent}.`,
+      provenance: "Observed",
     });
   }
 

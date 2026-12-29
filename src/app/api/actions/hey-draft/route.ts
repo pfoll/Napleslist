@@ -4,6 +4,7 @@ import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
 import { getRelationship } from "@/lib/relationships";
 import { getVendorById } from "@/lib/store";
+import { cleanOutreachCopy, isPhoneLike } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 
 const HEY_ACCOUNT = "920196";
@@ -14,6 +15,7 @@ const schema = z.object({
   to: z.string().optional(),
   subject: z.string().trim().min(1),
   body: z.string().trim().min(1),
+  source: z.literal("vendor-outreach").optional(),
 });
 
 export async function POST(request: Request) {
@@ -34,6 +36,14 @@ export async function POST(request: Request) {
     : undefined;
   const to = (parsed.data.to ?? contact?.email ?? vendor?.email ?? "").trim();
 
+  if (isPhoneLike(to)) {
+    return NextResponse.json({ error: "Email drafts need a valid email address" }, { status: 400 });
+  }
+  if (parsed.data.source === "vendor-outreach") {
+    parsed.data.subject = cleanOutreachCopy(parsed.data.subject);
+    parsed.data.body = cleanOutreachCopy(parsed.data.body);
+  }
+
   const webhook = await sendGrokWebhook({
     eventType: "save_hey_draft",
     exceptionId: null,
@@ -53,7 +63,7 @@ export async function POST(request: Request) {
     name: vendor?.displayName ?? contact?.name ?? null,
     email: to || null,
     phone: vendor?.phone ?? contact?.phone ?? null,
-    source: vendor ? "vendor-roi" : "relationships",
+    source: parsed.data.source ?? (vendor ? "vendor-roi" : "relationships"),
     account: HEY_ACCOUNT,
   });
 

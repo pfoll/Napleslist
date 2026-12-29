@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import { contactFieldsFor, resolveContact } from "@/lib/outreach-channel";
 import { shouldDispatchAgentWork } from "@/lib/queue-review";
 import {
   getVendorById,
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
         agentDispatchedAt: dispatchedAt,
         agentSummary: "Sent to Grok Bot · Working",
       });
+      const contact = vendor ? resolveContact(contactFieldsFor(vendor)) : null;
       const webhook = await sendGrokWebhook({
         eventType: "exception_approved",
         exceptionId: result.exception.id,
@@ -70,6 +72,8 @@ export async function POST(request: Request) {
         note: parsed.data.reason,
         recommendedAction: result.exception.recommendation,
         ruleText: parsed.data.ruleText ?? null,
+        vendorPhone: contact?.phone ?? null,
+        vendorEmail: contact?.email ?? null,
         timestamp: dispatchedAt,
       });
       const agent = await updateAgentStatus({

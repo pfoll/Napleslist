@@ -6,11 +6,12 @@ import {
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { useSmsQueue } from "@/components/admin/useOutreachState";
 import {
   flattenGroupedQueue,
   groupPriorityQueue,
 } from "@/lib/queue-groups";
-import { decisionMakerFromVendor } from "@/lib/outreach-channel";
+import { decisionMakerFromVendor, isPhoneLike, isValidEmail, resolveDecisionMaker } from "@/lib/outreach-channel";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
@@ -18,6 +19,8 @@ import { vendorStageLabel } from "@/lib/vendor-stage-filter";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
   AutonomyReadiness,
+  DecisionRecord,
+  QueuedSmsDraft,
   ExceptionItem,
   ExceptionType,
   PriorityBreakdown,
@@ -70,6 +73,9 @@ export function TriageQueue({
   openDraftId = null,
   onOpenDraftHandled,
   reviewCountHint = 0,
+  queuedSms = [],
+  onDecision,
+  onVendorPatched,
 }: {
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
@@ -82,6 +88,9 @@ export function TriageQueue({
   openDraftId?: string | null;
   onOpenDraftHandled?: () => void;
   reviewCountHint?: number;
+  queuedSms?: QueuedSmsDraft[];
+  onDecision?: (decision: DecisionRecord) => void;
+  onVendorPatched?: (id: string, patch: Partial<Vendor>) => void;
 }) {
   const [internalView, setInternalView] = useState<QueueView>("priority");
   const view = queueView ?? internalView;
@@ -97,6 +106,7 @@ export function TriageQueue({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [items, setItems] = useState(exceptions);
   const [selectedId, setSelectedId] = useState<string | undefined>();
+  const { smsQueue, onQueued } = useSmsQueue(queuedSms);
 
   const ruleReadyByType = useMemo(() => {
     return Object.fromEntries(
@@ -132,6 +142,16 @@ export function TriageQueue({
   const selectedVendor = selectedException
     ? vendors.find((item) => item.id === selectedException.entityId) ?? null
     : null;
+  const draftTo = selectedException?.type === "editorial" ? "" : selectedException?.deliverable?.to ?? "";
+  const draftContact = isValidEmail(draftTo) ? { email: draftTo } : isPhoneLike(draftTo) ? { phone: draftTo } : null;
+  const decisionMaker = selectedVendor
+    ? decisionMakerFromVendor(selectedVendor)
+    : draftContact
+      ? resolveDecisionMaker(draftContact)
+      : null;
+  const patchSelected = selectedVendor && onVendorPatched
+    ? (patch: Partial<Vendor>) => onVendorPatched(selectedVendor.id, patch)
+    : undefined;
   const selectedPriorityScore = selectedException
     ? rankExceptions([selectedException], initialWeights, ruleReadyByType, market)[0]
         ?.priority
@@ -549,30 +569,33 @@ export function TriageQueue({
               Close
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-7 md:px-8">
+          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 md:px-8">
             {selectedException ? (
               <>
                 <p className="text-sm text-[var(--nl-ink-2)]">{selectedException.entityLabel}</p>
-                <h2 id="focus-drawer-title" className="mt-2 font-serif text-3xl leading-tight">
+                <h2 id="focus-drawer-title" className={`mt-1.5 font-serif leading-tight ${showDraft ? "text-2xl" : "text-3xl"}`}>
                   {selectedException.title}
                 </h2>
 
-                {selectedVendor ? (
-                  <div className="mt-5">
+                {decisionMaker ? (
+                  <div className="mt-4">
                     <DecisionMakerCard
-                      model={decisionMakerFromVendor(selectedVendor)}
+                      key={selectedException.id}
+                      model={decisionMaker}
+                      vendor={selectedVendor}
+                      onSaved={patchSelected}
                       testId="focus-decision-maker-card"
                     />
                   </div>
                 ) : null}
 
-                <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
-                <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
+                <p className="mt-4 text-[13px] font-medium text-[var(--nl-ink-3)]">Why now</p>
+                <p className={`mt-0.5 text-[var(--nl-ink-2)] ${showDraft ? "text-[13.5px] leading-6" : "text-[15px] leading-7"}`}>
                   {twoSentences(selectedException.why)}
                 </p>
 
                 {selectedPriorityScore ? (
-                  <div className="mt-5">
+                  <div className={showDraft ? "mt-2" : "mt-5"}>
                     <button
                       type="button"
                       className="text-sm text-[var(--nl-ink-2)] hover:text-[var(--nl-ink)]"
@@ -590,7 +613,10 @@ export function TriageQueue({
                     exception={selectedException}
                     vendor={selectedVendor}
                     onExceptionUpdate={replaceException}
-                    showDecisionMaker={false}
+                    queued={smsQueue.get(selectedException.entityId) ?? null}
+                    onQueued={onQueued}
+                    onDecision={onDecision}
+                    onVendorPatched={patchSelected}
                   />
                 ) : (
                   <div className="mt-8">

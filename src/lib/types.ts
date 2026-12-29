@@ -89,6 +89,7 @@ export type Vendor = {
   decisionMakerTitle?: string | null;
   decisionMakerEmail?: string | null;
   decisionMakerPhone?: string | null;
+  decisionMakerSource?: string | null;
   demandCategory?: string | null;
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
@@ -281,6 +282,8 @@ export type AgentDeliverable = {
   heyDraftUrl?: string | null;
   heyDraftId?: string | null;
   updatedAt?: string;
+  /** True once Patrick saved this channel from Studio, so it reopens on that channel. */
+  channelLocked?: boolean;
 };
 
 export type ExceptionItem = {
@@ -353,6 +356,20 @@ export type DecisionRecord = {
   agentDispatchedAt?: string;
   agentSummary?: string;
   deliverable?: AgentDeliverable;
+  /** Present when this record is a logged Quo call outcome. */
+  callOutcome?: { outcome: InteractionOutcome; vendorName: string; interactionId: string };
+};
+
+/** An approved Quo SMS draft held in Studio until outreach opens. Never sent automatically. */
+export type QueuedSmsDraft = {
+  id: string;
+  vendorId: string;
+  vendorName: string;
+  exceptionId: string | null;
+  to: string;
+  body: string;
+  status: "queued";
+  queuedAt: string;
 };
 
 export type StandingRule = {

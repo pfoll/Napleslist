@@ -5,26 +5,40 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { foundingEmail, foundingPhoneScript, foundingSms } from "./outreach";
 import {
-  SMS_CHAR_LIMIT,
   buildChannelDraft,
+  buildComposerSeed,
   buildContactReadiness,
+  buildQuoCallBullets,
   buildQuoCallScript,
   buildQuoSmsDraft,
+  callHrefFor,
   channelCtaLabel,
   channelSupportsSubject,
+  cleanOutreachCopy,
+  condenseForSms,
   containsStaleJan2,
   countSmsSegments,
+  decisionMakerFromText,
   decisionMakerFromVendor,
   defaultOutreachChannel,
+  foundingEmailParts,
+  isEmailRecipient,
   isPhoneLike,
   isValidEmail,
+  normalizeOpsOutreach,
   normalizeOutreachChannel,
   normalizeOutreachDeliverable,
+  resolveContact,
   resolveDecisionMaker,
   sanitizeStaleDeadlineCopy,
+  SMS_CHAR_LIMIT,
   splitLicenseNumbers,
+  withRelationshipOwners,
 } from "./outreach-channel";
-import type { Vendor } from "./types";
+import { autonomyFor, listDecisions, listInteractions, listSmsQueue, listVendors, logCallOutcome, queueSmsDraft } from "./store";
+import { buildLearningLoopInsights, completedReviewDecisions } from "./studio-learning-loop";
+import type { ExceptionItem, Vendor } from "./types";
+import { sanitizePublicVendor } from "./vendor-sanitize";
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -174,7 +188,16 @@ describe("outreach channel resolution", () => {
     assert.equal(generic.badge, "Generic company line");
     assert.equal(generic.name, null);
     assert.equal(generic.enrichNote, "Enrich owner contact");
-    assert.equal(generic.phone, "(239) 777-9563");
+    assert.equal(generic.companyPhone, "(239) 777-9563");
+    assert.equal(generic.directPhone, null);
+
+    for (const name of ["Unknown", "N/A", "Freeze The Heat", "(239) 777-9563", ""]) {
+      assert.equal(decisionMakerFromVendor({ ...phoneOnlyVendor(), decisionMakerName: name }).verified, false);
+    }
+    const nameOnly = resolveDecisionMaker({ email: "office@example.com", decisionMakerName: "Maria Ruiz" });
+    assert.equal(nameOnly.directEmail, null, "a company inbox is not a direct contact");
+    assert.deepEqual(decisionMakerFromText("Owner Nathan Manzelli leads every job."), { name: "Nathan Manzelli", title: "Owner" });
+    assert.equal(decisionMakerFromText("Family-owned Naples duct cleaning."), null);
 
     const verified = resolveDecisionMaker({
       email: "office@example.com",
@@ -188,13 +211,13 @@ describe("outreach channel resolution", () => {
     assert.equal(verified.badge, "Verified decision maker");
     assert.equal(verified.name, "Maria Ruiz");
     assert.equal(verified.title, "Qualifier");
-    assert.equal(verified.email, "maria@example.com");
-    assert.equal(verified.phone, "(239) 555-9999");
+    assert.equal(verified.directEmail, "maria@example.com");
+    assert.equal(verified.directPhone, "(239) 555-9999");
     assert.equal(verified.enrichNote, null);
   });
 
   it("purges Closes Jan 2 / Jan 2 from generated and normalized drafts", () => {
-    const cleaned = sanitizeStaleDeadlineCopy(
+    const cleaned = cleanOutreachCopy(
       "Founding seat (Closes Jan 2) — reply before January 2, 2027. Closes Jan 2.",
     );
     assert.equal(containsStaleJan2(cleaned), false);
@@ -250,5 +273,122 @@ describe("outreach channel resolution", () => {
     assert.equal(summary.phoneOnlyQuoReady, 1);
     assert.equal(summary.needsDecisionMaker, 2);
     assert.equal(summary.total, 2);
+  });
+});
+
+describe("outreach composer and persistence", () => {
+  const longEmail = (): string => foundingEmailParts(phoneOnlyVendor()).body;
+
+  it("normalizes persisted ops-state drafts written as emails to phone-only vendors", () => {
+    const vendor = phoneOnlyVendor();
+    const make = (to: string) =>
+      ({
+        id: `ex-${to}`,
+        type: "founding-pitch",
+        entityId: vendor.id,
+        title: "Founding seat (Closes Jan 2)",
+        why: "Seats close Jan 2.",
+        impact: "",
+        recommendation: "Reply by Jan 5",
+        deliverable: { channel: "email", to, subject: "Founding seat", body: longEmail() },
+      }) as ExceptionItem;
+    const exceptions = [make("(239) 777-9563"), make("")];
+    const decisions = [{ entityId: vendor.id, exceptionType: "founding-pitch", deliverable: exceptions[0]!.deliverable }];
+    normalizeOpsOutreach({ vendors: [vendor], exceptions, decisions });
+    for (const deliverable of [...exceptions.map((e) => e.deliverable!), decisions[0]!.deliverable!]) {
+      assert.equal(deliverable.channel, "sms");
+      assert.equal(deliverable.to, "(239) 777-9563");
+      assert.equal(deliverable.subject, "");
+      assert.equal(countSmsSegments(deliverable.body).overLimit, false);
+    }
+    assert.equal(/Jan [25]\b/.test(JSON.stringify(exceptions)), false);
+  });
+
+  it("keeps saved recipients and unrelated copy intact", () => {
+    assert.equal(isEmailRecipient("Front Desk <frontdesk@stoneex.com>"), true);
+    assert.equal(isEmailRecipient("a@example.com, b@example.com"), true);
+    assert.equal(isEmailRecipient("a@example.com, 239-555-0100"), false);
+    const body = "Home show runs through Jan 10.";
+    assert.equal(normalizeOutreachDeliverable({ channel: "email", to: "Subscribers", body }, null, false, true).body, body);
+    assert.equal(normalizeOutreachDeliverable({ channel: "email", to: "Subscribers", body }).body, body);
+    assert.equal(buildComposerSeed(null, { channel: "email", to: "Subscribers", body }, false).drafts.email.to, "Subscribers");
+    assert.equal(sanitizeStaleDeadlineCopy("Founded January 5, 2008. Closes Jan 25."), "Founded January 5, 2008. Closes Jan 25.");
+    assert.equal(sanitizeStaleDeadlineCopy("Reply by January 9th, 2027."), "Reply by Jan 31.");
+  });
+
+  it("builds a draft per channel and honors only locked choices", () => {
+    const seed = buildComposerSeed(phoneOnlyVendor(), { channel: "email", to: "(239) 777-9563", subject: "Seat", body: longEmail() });
+    assert.equal(seed.channel, "sms");
+    assert.equal(seed.drafts.email.to, "");
+    assert.equal(callHrefFor(seed.drafts.call, seed.contact), "tel:+12397779563");
+
+    const saved = { channel: "sms" as const, to: "(239) 555-0100", subject: "", body: "Custom text." };
+    assert.equal(buildComposerSeed(emailVendor(), saved).channel, "email");
+    const locked = buildComposerSeed(emailVendor(), { ...saved, channelLocked: true });
+    assert.equal(locked.channel, "sms");
+    assert.equal(locked.drafts.sms.body, "Custom text.");
+    assert.equal(locked.drafts.email.to, "frontdesk@stoneex.com");
+
+    const vanity = { ...phoneOnlyVendor(), phone: "888-COLD-AIR", phoneHref: "tel:+18882653247" };
+    assert.equal(resolveContact(vanity).phoneOnly, true);
+    assert.equal(buildComposerSeed(vanity).drafts.sms.to, "888-COLD-AIR");
+  });
+
+  it("counts segments exactly and fits every catalog vendor into 320 characters", async () => {
+    assert.equal(countSmsSegments("a".repeat(214)).label, "214 chars · 2 SMS segments");
+    assert.equal(countSmsSegments("a".repeat(160)).label, "160 chars · 1 SMS segment");
+    assert.equal(countSmsSegments("€".repeat(81)).segments, 2);
+    assert.equal(countSmsSegments("").segments, 0);
+    assert.equal(condenseForSms(longEmail()).length <= SMS_CHAR_LIMIT, true);
+    for (const vendor of await listVendors()) {
+      const sms = buildQuoSmsDraft(vendor);
+      assert.equal(countSmsSegments(sms).overLimit, false, vendor.id);
+      assertNoEmDash(vendor.id, sms);
+      assert.equal(buildQuoCallBullets(vendor).length, 3);
+    }
+    assert.notEqual(buildQuoCallBullets(phoneOnlyVendor())[0], buildQuoCallBullets(emailVendor())[0]);
+  });
+
+  it("overlays recorded relationship owners only and keeps direct contacts private", () => {
+    const vendor = phoneOnlyVendor();
+    const [same] = withRelationshipOwners([vendor], [{ name: "Freeze The Heat", org: "Freeze The Heat", role: "Founder / Owner" }]);
+    assert.equal(decisionMakerFromVendor(same!).verified, false);
+    const [owned] = withRelationshipOwners([vendor], [{ name: "Maria Ruiz", org: "Freeze The Heat LLC", role: "Founder / Owner", email: "maria@example.com" }]);
+    assert.equal(decisionMakerFromVendor(owned!).name, "Maria Ruiz");
+    assert.equal(buildChannelDraft("email", owned!).to, "maria@example.com");
+    assert.equal(JSON.stringify(sanitizePublicVendor(owned!)).includes("maria@example.com"), false);
+  });
+
+  it("queues SMS drafts and feeds call outcomes into the learning loop", async () => {
+    const vendor = phoneOnlyVendor();
+    const input = { vendorId: vendor.id, vendorName: vendor.displayName, to: vendor.phone!, body: "One" };
+    await queueSmsDraft(input);
+    await queueSmsDraft({ ...input, body: "Two" });
+    assert.deepEqual((await listSmsQueue()).filter((d) => d.vendorId === vendor.id).map((d) => d.body), ["Two"]);
+
+    const before = await autonomyFor("founding-pitch");
+    const { decision } = await logCallOutcome({
+      script: "• Opener",
+      to: vendor.phone!,
+      interaction: {
+        id: "int-test-call",
+        vendorId: vendor.id,
+        vendorName: vendor.displayName,
+        category: vendor.category,
+        channel: "phone_call",
+        direction: "outbound",
+        outcome: "interested",
+        summary: "Quo call",
+        lessonLearned: "",
+        nextStepDate: null,
+        createdAt: "2027-01-15T15:00:00.000Z",
+      },
+    });
+    assert.equal((await listDecisions()).some((d) => d.id === decision.id), true);
+    assert.equal((await listInteractions()).some((i) => i.id === "int-test-call"), true);
+    assert.deepEqual(await autonomyFor("founding-pitch"), before);
+    assert.equal(completedReviewDecisions([decision]).length, 0);
+    const insights = buildLearningLoopInsights({ exceptions: [], vendors: [vendor], parkedCount: 0, paidVendors: 0, reviewCount: 0, decisions: [decision] });
+    assert.match(insights.find((i) => i.id === "call-outcomes")?.detail ?? "", /Freeze The Heat: interested/);
   });
 });
