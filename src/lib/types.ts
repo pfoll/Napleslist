@@ -85,11 +85,33 @@ export type Vendor = {
   licenseVerifiedAt?: string | null;
   /** FDACS or DBPR expiry date (YYYY-MM-DD). Studio flags upcoming expirations. */
   licenseExpiresAt?: string | null;
+  /** Studio notes for the license check. */
+  licenseCheckNotes?: string | null;
+  /** Certificate of insurance carrier name. */
+  coiCarrier?: string | null;
+  /** COI expiry date (YYYY-MM-DD). */
+  coiExpiresAt?: string | null;
+  /** ISO date (YYYY-MM-DD) when Studio recorded the COI. */
+  coiVerifiedAt?: string | null;
+  /** Studio notes for the COI check. */
+  coiNotes?: string | null;
+  /** True after Studio completes the public review scan. */
+  reviewScanDone?: boolean;
+  /** ISO date (YYYY-MM-DD) when the review scan was completed. */
+  reviewScanAt?: string | null;
+  /** Studio notes for the review scan. */
+  reviewScanNotes?: string | null;
   /**
    * Founding Partner medallion. Default false. Paid status never sets this.
    * Studio issues it only after the documented license, insurance, and review check.
    */
   sealIssued?: boolean;
+  /** ISO date (YYYY-MM-DD) when Studio issued the seal. */
+  sealIssuedAt?: string | null;
+  /** ISO date (YYYY-MM-DD) when Studio revoked the seal. */
+  sealRevokedAt?: string | null;
+  /** ISO date (YYYY-MM-DD) of the first paid activation. Renewal reminders use this date. */
+  activatedAt?: string | null;
   /**
    * Hard Do-Not-Call / SMS / email suppression. When true, Studio must not
    * open call, SMS, or email channel actions or drafts for this vendor.

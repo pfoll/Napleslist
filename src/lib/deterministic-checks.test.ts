@@ -13,6 +13,7 @@ import {
   resetBlobCallCountersForTests,
   seedBlobTextCacheForTests,
 } from "@/lib/blob-access";
+import { findOldCpcRange } from "@/lib/cpc-range-guard";
 import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import {
   createMemoryBillingDedupeStore,
@@ -335,6 +336,41 @@ describe("deterministic webhook durability", () => {
     // Replay is a duplicate 200.
     const replay = await processStripeEvent(event);
     assert.equal(replay.duplicate, true);
+  });
+});
+
+describe("deterministic Collier CPC range", () => {
+  it("fails if the old $49 to $140 click range returns anywhere in the repo", () => {
+    const roots = [ROOT];
+    const hits: string[] = [];
+    const skip = new Set(["node_modules", ".git", ".next", "coverage"]);
+    function walk(dir: string) {
+      for (const entry of readdirSync(dir)) {
+        if (skip.has(entry)) continue;
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(ts|tsx|js|jsx|mjs|md|txt|json|html)$/.test(entry)) continue;
+        const rel = relative(ROOT, full).replaceAll("\\", "/");
+        if (
+          rel === "src/lib/cpc-range-guard.ts" ||
+          rel === "src/lib/deterministic-checks.test.ts" ||
+          rel === "src/lib/release-2b.test.ts"
+        ) {
+          continue;
+        }
+        const source = readFileSync(full, "utf8");
+        const found = findOldCpcRange(source);
+        if (found) hits.push(`${relative(ROOT, full)}: ${found}`);
+      }
+    }
+    for (const root of roots) walk(root);
+    assert.deepEqual(hits, []);
+    const snapshot = readFileSync(join(SRC, "data/collier-county-cpc.ts"), "utf8");
+    assert.equal(snapshot.includes("49.37"), true);
+    assert.equal(snapshot.includes("79.04"), true);
   });
 });
 

@@ -30,6 +30,7 @@ import {
   sanitizePublicVendor,
   type PublicVendor,
 } from "@/lib/vendor-sanitize";
+import { assertSealIssuanceAllowed } from "@/lib/vendor-vetting";
 import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
@@ -581,6 +582,7 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const idIndex = state.vendors.findIndex((item) => item.id === vendor.id);
   if (slugIndex >= 0) {
     const existing = state.vendors[slugIndex];
+    assertSealIssuanceAllowed(vendor, existing);
     const contentChanged =
       existing.blurb !== vendor.blurb ||
       existing.phone !== vendor.phone ||
@@ -608,11 +610,13 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
     return next;
   }
   if (idIndex >= 0) {
+    assertSealIssuanceAllowed(vendor, state.vendors[idIndex]);
     state.vendors[idIndex] = {
       ...vendor,
       updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),
     };
   } else {
+    assertSealIssuanceAllowed(vendor, undefined);
     state.vendors.push({
       ...vendor,
       updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),

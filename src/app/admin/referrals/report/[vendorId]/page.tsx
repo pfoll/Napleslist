@@ -1,5 +1,6 @@
 import { requireStudioPage } from "@/lib/admin-auth";
 import { readLatestReferralSnapshot } from "@/lib/referral-store";
+import { referralCountLabel } from "@/lib/referral-labels";
 import { REFERRAL_COUNT_KEYS } from "@/lib/referral-snapshot";
 import { vendorShareListingUrl } from "@/lib/referral-tracking";
 import { listVendors } from "@/lib/store";
@@ -44,7 +45,7 @@ export default async function VendorValueReportPage({
           <ul className="space-y-1">
             {REFERRAL_COUNT_KEYS.map((key) => (
               <li key={key}>
-                {key}: {row?.counts[key] ?? 0}
+                {referralCountLabel(key)}: {row?.counts[key] ?? 0}
               </li>
             ))}
           </ul>
@@ -52,7 +53,7 @@ export default async function VendorValueReportPage({
           <ul className="space-y-1 text-sm">
             {days.map((day) => (
               <li key={day.date}>
-                {day.date}: views {day.profile_view}, calls {day.call_click}, websites {day.website_click}, quotes {day.quote_request}, texts {day.sms_click}, newsletter {day.newsletter_click}
+                {day.date}: Profile views {day.profile_view}, Calls {day.call_click}, Website visits {day.website_click}, Quote requests {day.quote_request}, Texts {day.sms_click}, Newsletter clicks {day.newsletter_click}
               </li>
             ))}
           </ul>

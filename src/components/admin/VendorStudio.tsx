@@ -37,7 +37,9 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import { todayIso } from "@/lib/studio-dates";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
+import { canIssueSeal, sealIssueBlockReason } from "@/lib/vendor-vetting";
 import {
   PIPELINE_STAGES,
   buildVendorFilterHref,
@@ -518,15 +520,19 @@ export function VendorStudio({
     setDrawerOpen(true);
   }
 
-  async function persistPatch(id: string, patch: Partial<Vendor>) {
+  async function persistPatch(id: string, patch: Partial<Vendor>): Promise<Vendor> {
     const response = await fetch("/api/vendors", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, patch }),
     });
-    if (!response.ok) {
-      throw new Error("Could not save vendor");
+    const body = (await response.json().catch(() => null)) as
+      | { error?: string; vendor?: Vendor }
+      | null;
+    if (!response.ok || !body?.vendor) {
+      throw new Error(body?.error || "Could not save vendor");
     }
+    return body.vendor;
   }
 
   function applyLocalPatch(id: string, patch: Partial<Vendor>) {
@@ -538,7 +544,8 @@ export function VendorStudio({
   async function patchVendor(id: string, patch: Partial<Vendor>) {
     applyLocalPatch(id, patch);
     try {
-      await persistPatch(id, patch);
+      const saved = await persistPatch(id, patch);
+      applyLocalPatch(id, saved);
     } catch {
       setLocalVendors(vendors);
     }
@@ -1231,6 +1238,8 @@ function OverviewTab({
         </p>
       ) : null}
 
+      <VettingChecklist vendor={vendor} onPatch={onPatch} />
+
       <label className="block text-sm text-[var(--studio-ink)]">
         Pipeline
         <select
@@ -1265,6 +1274,184 @@ function OverviewTab({
         <RoiStat label="Web" value={counters.website_clicks} />
         <RoiStat label="Quotes" value={counters.quote_requests} />
       </div>
+    </div>
+  );
+}
+
+function VettingChecklist({
+  vendor,
+  onPatch,
+}: {
+  vendor: Vendor;
+  onPatch: (patch: Partial<Vendor>) => void;
+}) {
+  const today = todayIso();
+  const issueAllowed = canIssueSeal(vendor, today);
+  const blockReason = sealIssueBlockReason(vendor, today);
+  return (
+    <div
+      className="space-y-4 rounded-[12px] border border-[var(--studio-line)] bg-[var(--nl-surface-subtle)] px-4 py-3"
+      data-testid="vendor-vetting-checklist"
+    >
+      <p className="studio-kicker">Vetting checklist</p>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        License number (DBPR or FDACS)
+        <input
+          defaultValue={vendor.license ?? ""}
+          key={`${vendor.id}-license-${vendor.license ?? ""}`}
+          onBlur={(event) => onPatch({ license: event.target.value.trim() || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-license"
+        />
+      </label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm text-[var(--studio-ink)]">
+          License verified date
+          <input
+            type="date"
+            defaultValue={vendor.licenseVerifiedAt ?? ""}
+            key={`${vendor.id}-license-verified-${vendor.licenseVerifiedAt ?? ""}`}
+            onBlur={(event) =>
+              onPatch({ licenseVerifiedAt: event.target.value || null })
+            }
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-license-verified"
+          />
+        </label>
+        <label className="block text-sm text-[var(--studio-ink)]">
+          License expiry
+          <input
+            type="date"
+            defaultValue={vendor.licenseExpiresAt ?? ""}
+            key={`${vendor.id}-license-expires-${vendor.licenseExpiresAt ?? ""}`}
+            onBlur={(event) =>
+              onPatch({ licenseExpiresAt: event.target.value || null })
+            }
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-license-expires"
+          />
+        </label>
+      </div>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        License notes
+        <textarea
+          defaultValue={vendor.licenseCheckNotes ?? ""}
+          key={`${vendor.id}-license-notes-${vendor.licenseCheckNotes ?? ""}`}
+          onBlur={(event) =>
+            onPatch({ licenseCheckNotes: event.target.value.trim() || null })
+          }
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-license-notes"
+        />
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        COI carrier
+        <input
+          defaultValue={vendor.coiCarrier ?? ""}
+          key={`${vendor.id}-coi-${vendor.coiCarrier ?? ""}`}
+          onBlur={(event) => onPatch({ coiCarrier: event.target.value.trim() || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-coi-carrier"
+        />
+      </label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm text-[var(--studio-ink)]">
+          COI verified date
+          <input
+            type="date"
+            defaultValue={vendor.coiVerifiedAt ?? ""}
+            key={`${vendor.id}-coi-verified-${vendor.coiVerifiedAt ?? ""}`}
+            onBlur={(event) => onPatch({ coiVerifiedAt: event.target.value || null })}
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-coi-verified"
+          />
+        </label>
+        <label className="block text-sm text-[var(--studio-ink)]">
+          COI expiry
+          <input
+            type="date"
+            defaultValue={vendor.coiExpiresAt ?? ""}
+            key={`${vendor.id}-coi-expires-${vendor.coiExpiresAt ?? ""}`}
+            onBlur={(event) => onPatch({ coiExpiresAt: event.target.value || null })}
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-coi-expires"
+          />
+        </label>
+      </div>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        COI notes
+        <textarea
+          defaultValue={vendor.coiNotes ?? ""}
+          key={`${vendor.id}-coi-notes-${vendor.coiNotes ?? ""}`}
+          onBlur={(event) => onPatch({ coiNotes: event.target.value.trim() || null })}
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-coi-notes"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-[var(--studio-ink)]">
+        <input
+          type="checkbox"
+          checked={vendor.reviewScanDone === true}
+          onChange={(event) =>
+            onPatch({
+              reviewScanDone: event.target.checked,
+              reviewScanAt: event.target.checked
+                ? vendor.reviewScanAt ?? today
+                : vendor.reviewScanAt ?? null,
+            })
+          }
+          data-testid="vetting-review-scan"
+        />
+        Review scan done
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        Review scan date
+        <input
+          type="date"
+          defaultValue={vendor.reviewScanAt ?? ""}
+          key={`${vendor.id}-review-at-${vendor.reviewScanAt ?? ""}`}
+          onBlur={(event) => onPatch({ reviewScanAt: event.target.value || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-review-date"
+        />
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        Review scan notes
+        <textarea
+          defaultValue={vendor.reviewScanNotes ?? ""}
+          key={`${vendor.id}-review-notes-${vendor.reviewScanNotes ?? ""}`}
+          onBlur={(event) =>
+            onPatch({ reviewScanNotes: event.target.value.trim() || null })
+          }
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-review-notes"
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn btn-gold min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-issue-seal"
+          disabled={!issueAllowed || vendor.sealIssued === true}
+          onClick={() => onPatch({ sealIssued: true })}
+        >
+          Issue seal
+        </button>
+        <button
+          className="btn btn-ghost min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-revoke-seal"
+          disabled={vendor.sealIssued !== true}
+          onClick={() => onPatch({ sealIssued: false })}
+        >
+          Revoke seal
+        </button>
+      </div>
+      <p className="text-sm text-[var(--studio-muted)]" data-testid="vendor-seal-status">
+        {vendor.sealIssued
+          ? `Seal issued${vendor.sealIssuedAt ? ` ${vendor.sealIssuedAt}` : ""}. Paid status does not grant the seal.`
+          : blockReason ?? "All three vetting checks are current. The seal can be issued."}
+      </p>
     </div>
   );
 }

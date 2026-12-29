@@ -64,6 +64,66 @@ describe("studio-today", () => {
     assert.equal(agenda.followUps[0]?.interactionId, "int-1");
   });
 
+  it("creates a revoke task 14 days after a lapsed license and keeps the 45-day alert", () => {
+    const agenda = buildTodayAgenda({
+      batch: {
+        vendors: [
+          {
+            ...vendor,
+            licenseExpiresAt: "2026-12-10",
+            coiExpiresAt: "2027-06-01",
+          },
+        ],
+        interactions: [],
+        exceptions: [],
+        decisions: [],
+        applications: [],
+      },
+      relationships: [],
+      today: "2026-12-29",
+    });
+    assert.equal(agenda.licenseAlerts.length, 1);
+    assert.equal(agenda.revokeTasks.length, 1);
+    assert.match(agenda.revokeTasks[0]?.subtitle ?? "", /license expired 2026-12-10/);
+  });
+
+  it("adds 60-day and 30-day renewal reminders from the activation date", () => {
+    const paid: Vendor = {
+      ...vendor,
+      licenseExpiresAt: null,
+      mrr: 99,
+      billingStatus: "active",
+      activatedAt: "2026-02-27",
+    };
+    const sixty = buildTodayAgenda({
+      batch: {
+        vendors: [paid],
+        interactions: [],
+        exceptions: [],
+        decisions: [],
+        applications: [],
+      },
+      relationships: [],
+      today: "2026-12-29",
+    });
+    assert.equal(sixty.renewalReminders.length, 1);
+    assert.match(sixty.renewalReminders[0]?.subtitle ?? "", /60-day renewal reminder/);
+
+    const thirty = buildTodayAgenda({
+      batch: {
+        vendors: [{ ...paid, activatedAt: "2026-01-20" }],
+        interactions: [],
+        exceptions: [],
+        decisions: [],
+        applications: [],
+      },
+      relationships: [],
+      today: "2026-12-29",
+    });
+    assert.equal(thirty.renewalReminders.length, 1);
+    assert.match(thirty.renewalReminders[0]?.subtitle ?? "", /30-day renewal reminder/);
+  });
+
   it("snoozes follow-ups by 1d, 3d, and 1w", () => {
     assert.equal(snoozeFollowUpDate("2026-12-29", "1d"), "2026-12-30");
     assert.equal(snoozeFollowUpDate("2026-12-29", "3d"), "2027-01-01");

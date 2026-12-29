@@ -34,6 +34,21 @@ export function addCalendarDays(isoDate: string, days: number): string {
   return new Date(utc + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+export function addCalendarMonths(isoDate: string, months: number): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  const [year, month, day] = isoDate.split("-").map((part) => Number(part));
+  const anchor = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  const clamped = Math.min(day, lastDay);
+  return new Date(
+    Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), clamped),
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+
 export function calendarDaysBetween(fromIso: string, toIso: string): number {
   const from = Date.parse(`${fromIso}T00:00:00.000Z`);
   const to = Date.parse(`${toIso}T00:00:00.000Z`);

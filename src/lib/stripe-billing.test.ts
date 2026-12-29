@@ -6,7 +6,15 @@ import {
   setBillingDedupeStoreForTests,
 } from "@/lib/stripe-billing-store";
 import { LIVE_STRIPE_PRICE_MAP } from "@/lib/stripe-price-map";
-import { LIVE_ENDPOINT_EVENT_TYPES, processStripeEvent } from "@/lib/stripe-sync";
+import {
+  LIVE_ENDPOINT_EVENT_TYPES,
+  processStripeEvent,
+  setStripeProcessFaultForTests,
+} from "@/lib/stripe-sync";
+import {
+  bindLeadAlertFetchForTests,
+  resetLeadAlertsForTests,
+} from "@/lib/lead-alerts";
 import { signStripePayload, verifyStripeSignature } from "@/lib/stripe-signature";
 import {
   listExceptions,
@@ -28,6 +36,8 @@ afterEach(() => {
   resetBlobAccessForTests();
   resetNaplesListStoreMemoryForTests();
   setBillingDedupeStoreForTests(null);
+  setStripeProcessFaultForTests(null);
+  resetLeadAlertsForTests();
   for (const key of Object.keys(process.env)) {
     if (!(key in originalEnv)) delete process.env[key];
   }
@@ -549,6 +559,10 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     });
     vendor = (await listVendors()).find((item) => item.id === "v-ach-1");
     assert.equal(vendor?.claimed, false);
+    const unpaidExceptions = await listExceptions();
+    assert.ok(
+      unpaidExceptions.some((item) => item.title.includes("checkout payment is unpaid")),
+    );
 
     const succeeded = await processStripeEvent({
       id: "evt_ach_async_succeeded",
@@ -711,6 +725,128 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal(result.handled, false);
     assert.equal(result.duplicate, false);
     assert.equal(result.storageUnavailable, undefined);
+  });
+
+  it("retries a webhook after the first delivery throws, then skips a later duplicate", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    const event = {
+      id: "evt_retry_after_throw",
+      type: "customer.subscription.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "sub_retry_throw",
+          status: "incomplete",
+          customer: "cus_retry_throw",
+          items: { data: [] },
+        },
+      },
+    };
+    setStripeProcessFaultForTests(() => {
+      throw new Error("forced processing failure");
+    });
+    const first = await processStripeEvent(event);
+    assert.equal(first.storageUnavailable, true);
+    assert.equal(first.duplicate, false);
+
+    setStripeProcessFaultForTests(null);
+    const retry = await processStripeEvent(event);
+    assert.equal(retry.storageUnavailable, undefined);
+    assert.equal(retry.handled, true);
+    assert.equal(retry.duplicate, false);
+
+    const later = await processStripeEvent(event);
+    assert.equal(later.duplicate, true);
+  });
+
+  it("alerts hello@ and opens a Studio exception when checkout completes unpaid", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    process.env.RESEND_API_KEY = "re_test_unpaid";
+    const calls: Array<{ to?: unknown; subject?: unknown }> = [];
+    bindLeadAlertFetchForTests(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        to?: unknown;
+        subject?: unknown;
+      };
+      calls.push(body);
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+    await upsertVendor(fixtureVendor({ claimed: false, mrr: 50, sealIssued: false }));
+    const result = await processStripeEvent({
+      id: "evt_unpaid_alert",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_unpaid_alert",
+          mode: "subscription",
+          payment_status: "unpaid",
+          customer: "cus_unpaid_alert",
+          customer_email: "owner@fixture.test",
+          subscription: "sub_unpaid_alert",
+          customer_details: { name: "Billing Fixture Co", email: "owner@fixture.test" },
+        },
+      },
+    });
+    assert.equal(result.handled, true);
+    assert.ok(result.createdExceptionId);
+    const vendor = (await listVendors()).find((item) => item.id === "v-billing-1");
+    assert.equal(vendor?.claimed, false);
+    assert.equal(vendor?.sealIssued, false);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0]?.to, ["hello@napleslist.com"]);
+  });
+
+  it("does not grant the seal when a paid checkout activates a vendor", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    const priceId = "price_1UqF8KHCfV0YLnflsvLjbj7u";
+    await upsertVendor(fixtureVendor({ claimed: false, mrr: 0, sealIssued: false }));
+    await processStripeEvent({
+      id: "evt_paid_no_seal",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_paid_no_seal",
+          mode: "subscription",
+          payment_status: "paid",
+          amount_total: 9900,
+          customer: "cus_paid_no_seal",
+          customer_email: "owner@fixture.test",
+          subscription: "sub_paid_no_seal",
+        },
+      },
+    });
+    await processStripeEvent({
+      id: "evt_paid_no_seal_sub",
+      type: "customer.subscription.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "sub_paid_no_seal",
+          status: "active",
+          customer: "cus_paid_no_seal",
+          items: {
+            data: [
+              {
+                quantity: 1,
+                price: {
+                  id: priceId,
+                  unit_amount: 9900,
+                  recurring: { interval: "month", interval_count: 1 },
+                },
+              },
+            ],
+          },
+          metadata: {
+            email: "owner@fixture.test",
+            businessName: "Billing Fixture Co",
+          },
+        },
+      },
+    });
+    const vendor = (await listVendors()).find((item) => item.id === "v-billing-1");
+    assert.equal(vendor?.sealIssued ?? false, false);
   });
 
   it("documents async ACH events on the live endpoint list", () => {
