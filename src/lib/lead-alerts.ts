@@ -212,6 +212,11 @@ export async function sendLeadAlert(
 ): Promise<{ sent: boolean; skipped: boolean; reason: string | null }> {
   const apiKey = readResendApiKey();
   if (!apiKey) {
+    await recordLeadAlertFailure({
+      application,
+      vendor,
+      reason: "RESEND_API_KEY is unset",
+    });
     return { sent: false, skipped: true, reason: "missing-api-key" };
   }
   const result = await postResendEmail(apiKey, buildLeadAlertEmail(application, vendor));

@@ -91,7 +91,7 @@ describe("sitemap and robots", () => {
     }
     for (const rule of rules) {
       assert.equal(rule.allow, "/");
-      assert.deepEqual(rule.disallow, ["/admin", "/api/"]);
+      assert.deepEqual(rule.disallow, ["/admin", "/api/", "/vendor-terms"]);
     }
     assert.equal(config.sitemap, "https://napleslist.com/sitemap.xml");
   });

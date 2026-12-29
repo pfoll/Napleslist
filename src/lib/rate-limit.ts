@@ -129,10 +129,10 @@ export async function consumeFixedWindow(input: {
     const reason = error instanceof Error ? error.message : "rate limit backend failed";
     console.error("[napleslist] Public POST rate limit backend failed", { reason });
     return {
-      allowed: true,
+      allowed: false,
       count: 0,
       limit,
-      remaining: limit,
+      remaining: 0,
       windowSeconds,
       commands,
     };
