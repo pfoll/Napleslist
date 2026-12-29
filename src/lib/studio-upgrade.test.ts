@@ -98,6 +98,9 @@ describe("Studio provenance tags and Launch Readiness gap list", () => {
       "src/lib/studio-provenance.ts",
       "src/lib/vendor-stage-filter.ts",
       "src/lib/demand-radar-kpi.ts",
+      "src/lib/ready-for-review-trade.ts",
+      "src/lib/studio-visual-summaries.ts",
+      "src/lib/studio-command-palette.ts",
     ];
     for (const relative of files) {
       assertNoEmDash(relative, readRepo(relative));

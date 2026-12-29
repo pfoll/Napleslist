@@ -42,6 +42,14 @@ export const STUDIO_PROVENANCE = {
     kind: "Observed",
     title: "Observed directly from live Studio records.",
   },
+  conversionFunnel: {
+    kind: "Observed",
+    title: "Observed from live public analytics when synced; otherwise awaiting traffic.",
+  },
+  pipelineDistribution: {
+    kind: "Observed",
+    title: "Observed directly from live Studio vendor pipeline counts.",
+  },
   liveQuoteRequests: {
     kind: "Observed",
     title: "Observed directly from live Studio records.",

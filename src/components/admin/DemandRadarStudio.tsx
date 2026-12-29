@@ -149,6 +149,15 @@ export function DemandRadarStudio({ initial }: { initial: EnrichedDemandRadarMat
     };
   }, [settingsOpen, selectedCategory]);
 
+  useEffect(() => {
+    function onCloseDrawers() {
+      setSettingsOpen(false);
+      setSelectedCategory(null);
+    }
+    window.addEventListener("studio:close-drawers", onCloseDrawers);
+    return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
+  }, []);
+
   function applyKpi(next: DemandRadarKpiId) {
     if (next === "categories") {
       setPlay("all");

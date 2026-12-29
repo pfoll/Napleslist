@@ -139,3 +139,14 @@ export const STUDIO_TOOL_SUITE_IDS: StudioToolId[] = [
   "treg",
   "realtor-concierge",
 ];
+
+/** Proper display names for Cmd+K and Tool Suite (never raw lowercase slugs). */
+export const STUDIO_TOOL_DISPLAY_NAMES: Record<StudioToolId, string> = {
+  stripe: "Stripe",
+  resend: "Resend",
+  posthog: "PostHog",
+  "google-search-console": "GSC",
+  quo: "Quo",
+  treg: "Treg",
+  "realtor-concierge": "Realtor Concierge",
+};

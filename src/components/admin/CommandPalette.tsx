@@ -56,7 +56,11 @@ export function CommandPalette({
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        onOpenChange(!open);
+        const next = !open;
+        if (next) {
+          window.dispatchEvent(new CustomEvent("studio:close-drawers"));
+        }
+        onOpenChange(next);
         return;
       }
       if (!open) return;
@@ -168,7 +172,10 @@ export function CommandPaletteTrigger({ onClick }: { onClick: () => void }) {
       type="button"
       className="hidden h-9 w-[240px] items-center gap-2 rounded-[10px] border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-3 text-[13px] text-[var(--nl-ink-3)] transition hover:border-[var(--nl-border-strong)] hover:bg-[var(--nl-surface-hover)] lg:flex"
       data-testid="command-palette-trigger"
-      onClick={onClick}
+      onClick={() => {
+        window.dispatchEvent(new CustomEvent("studio:close-drawers"));
+        onClick();
+      }}
       aria-label="Search or jump (Cmd+K)"
     >
       <span aria-hidden="true">⌕</span>

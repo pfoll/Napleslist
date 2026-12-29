@@ -293,6 +293,14 @@ export function VendorStudio({
   }, [drawerOpen]);
 
   useEffect(() => {
+    function onCloseDrawers() {
+      setDrawerOpen(false);
+    }
+    window.addEventListener("studio:close-drawers", onCloseDrawers);
+    return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 8000);
     return () => window.clearTimeout(timer);
@@ -403,14 +411,18 @@ export function VendorStudio({
 
   return (
     <div className="space-y-6 text-[var(--studio-ink)]">
-      <section className="studio-kpi-strip">
+      <section
+        className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:gap-3 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6"
+        data-testid="vendor-stage-kpi-strip"
+        aria-label="Vendor pipeline stages"
+      >
         {STAGES.map((stage) => {
           const active = stageFilter === stage;
           return (
             <button
               key={stage}
               type="button"
-              className={`studio-panel studio-kpi-tile p-3 text-left ${
+              className={`studio-panel studio-kpi-tile min-w-[148px] snap-start p-3 text-left md:min-w-0 ${
                 active ? "studio-kpi-tile-active" : ""
               }`}
               data-testid={`vendor-stage-${stage}`}
@@ -418,7 +430,9 @@ export function VendorStudio({
               aria-pressed={active}
               onClick={() => toggleStage(stage)}
             >
-              <p className="studio-kicker leading-4">{stage}</p>
+              <p className="text-[11px] font-semibold leading-4 tracking-[0.02em] text-[var(--nl-ink-2)] normal-case">
+                {vendorStageLabel(stage)}
+              </p>
               <p className="studio-metric mt-2 text-2xl">
                 {localVendors.filter((vendor) => vendor.pipelineStage === stage).length}
               </p>
@@ -437,7 +451,7 @@ export function VendorStudio({
             data-testid="vendor-stage-filter-pill"
           >
             <span className="rounded-full border border-[var(--studio-line)] bg-white px-3 py-1 text-sm text-[var(--studio-ink)]">
-              Stage: {stageFilter}
+              Stage: {vendorStageLabel(stageFilter)}
             </span>
             <button
               type="button"
@@ -530,12 +544,12 @@ export function VendorStudio({
               <table className="min-w-full border-collapse text-left" data-testid="vendor-table">
                 <thead className="bg-[var(--nl-surface-subtle)]">
                   <tr className="border-b border-[var(--nl-border)] text-[11px] uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
-                    <th className="px-4 py-2.5 font-semibold">Vendor</th>
-                    <th className="hidden px-3 py-2.5 font-semibold sm:table-cell">Trade</th>
-                    <th className="px-3 py-2.5 font-semibold">Stage</th>
-                    <th className="hidden px-3 py-2.5 font-semibold md:table-cell">Tier</th>
-                    <th className="hidden px-3 py-2.5 font-semibold lg:table-cell">License</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">Action</th>
+                    <th className="min-w-[260px] px-4 py-2.5 font-semibold">Vendor</th>
+                    <th className="hidden px-2 py-2.5 font-semibold sm:table-cell">Trade</th>
+                    <th className="px-2 py-2.5 font-semibold">Stage</th>
+                    <th className="hidden px-2 py-2.5 font-semibold md:table-cell">Tier</th>
+                    <th className="hidden px-2 py-2.5 font-semibold lg:table-cell">License</th>
+                    <th className="px-3 py-2.5 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -553,7 +567,7 @@ export function VendorStudio({
                         data-paid={isPaidVendor(vendor) ? "true" : "false"}
                         onClick={() => openDrawer(vendor.id)}
                       >
-                        <td className="max-w-[220px] px-4 py-2">
+                        <td className="min-w-[260px] px-4 py-2">
                           <div className="truncate text-[13.5px] font-medium text-[var(--nl-ink)]">
                             {vendor.displayName}
                           </div>
@@ -561,32 +575,32 @@ export function VendorStudio({
                             {vendor.category}
                           </div>
                         </td>
-                        <td className="hidden px-3 py-2 sm:table-cell">
-                          <span className="inline-flex max-w-[140px] truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                        <td className="hidden px-2 py-2 sm:table-cell">
+                          <span className="inline-flex max-w-[120px] truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
                             {vendor.category}
                           </span>
                         </td>
-                        <td className="px-3 py-2">
-                          <span className="inline-flex max-w-[140px] truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                        <td className="px-2 py-2">
+                          <span className="inline-flex max-w-[120px] truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
                             {vendorStageLabel(vendor.pipelineStage)}
                           </span>
                         </td>
-                        <td className="hidden px-3 py-2 md:table-cell">
+                        <td className="hidden px-2 py-2 md:table-cell">
                           <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] text-[var(--nl-ink)]">
                             {tierLabel(vendor)}
                             {vendor.pipelineStage === "founding-pitch" ? " · Founding" : ""}
                           </span>
                         </td>
-                        <td className="hidden px-3 py-2 lg:table-cell">
+                        <td className="hidden px-2 py-2 lg:table-cell">
                           {showLicense ? (
-                            <span className="inline-flex max-w-[160px] truncate rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            <span className="inline-flex max-w-[140px] truncate rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
                               {vendor.license ? `FL ${vendor.license}` : "FL checked"}
                             </span>
                           ) : (
                             <span className="text-[11px] text-[var(--nl-ink-3)]">-</span>
                           )}
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="px-3 py-2 text-right">
                           <button
                             className="text-[12.5px] font-semibold text-[var(--nl-teal)]"
                             type="button"

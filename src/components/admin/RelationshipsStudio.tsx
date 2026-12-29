@@ -121,6 +121,17 @@ export function RelationshipsStudio({
     };
   }, [addOpen, recordId]);
 
+  useEffect(() => {
+    function onCloseDrawers() {
+      setAddOpen(false);
+      setRecordId(null);
+      setTouchId(null);
+      setHeyId(null);
+    }
+    window.addEventListener("studio:close-drawers", onCloseDrawers);
+    return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
+  }, []);
+
   async function refresh() {
     const response = await fetch("/api/relationships");
     if (!response.ok) return;
