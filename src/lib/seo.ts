@@ -563,17 +563,6 @@ export function localBusinessJsonLd(
   const website = verifiedPublicWebsiteUrl(vendor.website);
   if (website) data.sameAs = [website];
   if (vendor.phone) data.telephone = vendor.phone;
-  if (
-    typeof vendor.rating === "number" &&
-    typeof vendor.reviewCount === "number" &&
-    vendor.reviewCount > 0
-  ) {
-    data.aggregateRating = {
-      "@type": "AggregateRating",
-      ratingValue: vendor.rating,
-      reviewCount: vendor.reviewCount,
-    };
-  }
   const license = recordedLicenseNumber(vendor);
   if (license) {
     data.identifier = {

@@ -1,7 +1,7 @@
 # Naples List Terms of Use
 
-Effective date: January 2, 2027
-Last updated: January 2, 2027
+Effective date: December 29, 2026
+Last updated: December 29, 2026
 
 ## 1. About these terms
 

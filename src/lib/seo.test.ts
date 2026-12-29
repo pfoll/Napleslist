@@ -140,11 +140,7 @@ describe("vendor and category structured data", () => {
     assert.deepEqual(jsonLd.sameAs, [vendor.website]);
     assert.equal(jsonLd.knowsAbout, vendor.category);
     assert.equal(jsonLd.serviceType, vendor.category);
-    assert.deepEqual(jsonLd.aggregateRating, {
-      "@type": "AggregateRating",
-      ratingValue: 4.9,
-      reviewCount: 128,
-    });
+    assert.equal("aggregateRating" in jsonLd, false);
     if (vendor.license) {
       assert.equal((jsonLd.identifier as { value?: string })?.value, vendor.license);
       assert.equal(

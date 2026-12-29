@@ -227,6 +227,23 @@ describe("deterministic public-output lint", () => {
         false,
         `${rel} links to /dining`,
       );
+      assert.equal(
+        /rated\s+\d(?:\.\d+)?\s+stars|\d+\s+Google reviews|aggregateRating/i.test(source),
+        false,
+        `${rel} publishes a star rating or review count`,
+      );
+    }
+  });
+
+  it("published seed catalog has no public ratings or review counts", () => {
+    for (const vendor of publishedSeedPublicVendors()) {
+      assert.equal(vendor.rating, null, vendor.slug);
+      assert.equal(vendor.reviewCount, null, vendor.slug);
+      assert.equal(
+        /rated\s+\d(?:\.\d+)?\s+stars|\d+\s+Google reviews/i.test(vendor.blurb),
+        false,
+        vendor.slug,
+      );
     }
   });
 

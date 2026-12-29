@@ -217,6 +217,20 @@ export function stripEmDashes(value: string): string {
   return value.replace(/\s*—\s*/g, ", ").replace(/—/g, ", ");
 }
 
+/** Public copy must not publish star ratings or review counts. */
+export function stripPublicRatingCopy(value: string): string {
+  return collapseWhitespace(
+    value
+      .replace(
+        /,?\s*rated\s+\d(?:\.\d+)?\s+stars(?:\s+across\s+\d+\s+Google reviews|\s+on Google)?\.?/gi,
+        ".",
+      )
+      .replace(/\b\d(?:\.\d+)?\s+stars?\b/gi, "")
+      .replace(/\b\d+\s+Google reviews\b/gi, "")
+      .replace(/\.\s*\./g, "."),
+  );
+}
+
 function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/,+/g, ",").trim();
 }
@@ -373,9 +387,9 @@ function cleanServices(vendor: Vendor): string[] {
 
 function cleanBlurb(vendor: Vendor): string {
   const enriched = ENRICHED_VENDOR_BLURBS[vendor.slug];
-  if (enriched) return stripEmDashes(enriched);
+  if (enriched) return stripPublicRatingCopy(stripEmDashes(enriched));
   const override = SLUG_OVERRIDES[vendor.slug]?.blurb;
-  if (override) return stripEmDashes(override);
+  if (override) return stripPublicRatingCopy(stripEmDashes(override));
   let blurb = vendor.blurb ?? "";
   blurb = blurb
     .replace(
@@ -395,7 +409,7 @@ function cleanBlurb(vendor: Vendor): string {
     return `${vendor.displayName} provides ${normalizeCategory(vendor.category)} in Naples, FL.`;
   }
   const cleaned = tidyField(blurb) ?? `${vendor.displayName} serves Naples, FL.`;
-  return stripEmDashes(cleaned);
+  return stripPublicRatingCopy(stripEmDashes(cleaned));
 }
 
 export function normalizeCategory(category: string): string {
@@ -521,15 +535,15 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     hours: normalized.hours,
     founded: normalized.founded,
     license: hasRealFlLicense(normalized) ? normalized.license : null,
-    blurb: normalized.blurb,
+    blurb: stripPublicRatingCopy(normalized.blurb),
     listingTier: placed.listingTier,
     preferred: placed.preferred,
     claimed: normalized.claimed,
     verifiedLicense: hasRealFlLicense(normalized),
     licenseVerifiedAt: normalized.licenseVerifiedAt ?? null,
     sealIssued: normalized.sealIssued === true,
-    rating: normalized.rating ?? null,
-    reviewCount: normalized.reviewCount ?? null,
+    rating: null,
+    reviewCount: null,
     updatedAt: normalized.updatedAt,
   };
 }
