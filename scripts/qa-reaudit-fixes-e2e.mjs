@@ -19,7 +19,9 @@ async function waitForServer(url, timeoutMs = 90000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     try {
-      const response = await fetch(url + "/api/health");
+      const response = await fetch(url + "/api/health", {
+        headers: { cookie: `nl_studio=${key}` },
+      });
       if (response.ok) return;
     } catch {
       // still booting
