@@ -8,6 +8,7 @@ import {
   getOpsStorageHealth,
 } from "@/lib/blob-access";
 import { STUDIO_EARLY_ERROR_CAPTURE_SCRIPT } from "@/lib/studio-early-error-queue";
+import { loadCommandPaletteCatalog } from "@/lib/studio-layout-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -52,10 +53,12 @@ export default async function AdminLayout({
     storageDown = !health.storageAvailable;
   }
 
+  const commandCatalog = storageDown ? undefined : await loadCommandPaletteCatalog();
+
   return (
     <>
       <StudioEarlyErrorCaptureScript />
-      <StudioShell preview={!adminKeyConfigured()}>
+      <StudioShell preview={!adminKeyConfigured()} commandCatalog={commandCatalog}>
         <StudioHydrationMismatchProbe />
         {storageDown ? (
           <div

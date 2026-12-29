@@ -19,7 +19,7 @@ import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
 import type { CommandPaletteInput } from "@/lib/studio-command-palette";
 
 const primary = [
-  { href: "/admin", label: "Focus" },
+  { href: "/admin", label: "Today" },
   { href: "/admin/vendors", label: "Vendors" },
   { href: "/admin/demand-radar", label: "Demand Radar" },
   { href: "/admin/relationships", label: "Relationships" },

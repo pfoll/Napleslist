@@ -12,6 +12,7 @@ import {
   redisKeyForLogical,
   redisKeyForPath,
 } from "@/lib/ops-keys";
+import { revisionForOpsText } from "@/lib/ops-revision";
 import { recordOpsCommand } from "@/lib/ops-usage";
 
 function upstashConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -36,6 +37,31 @@ export function decompressOpsPayload(value: string): string {
   const buf = Buffer.from(value, "base64");
   return gunzipSync(buf).toString("utf8");
 }
+
+function etagRedisKey(dataKey: string): string {
+  return `${dataKey}:etag`;
+}
+
+const CAS_SCRIPT = `
+local dataKey = KEYS[1]
+local etagKey = KEYS[2]
+local expected = ARGV[1]
+local payload = ARGV[2]
+local newEtag = ARGV[3]
+local current = redis.call('GET', etagKey)
+if current == false then
+  if expected ~= '' then
+    return 0
+  end
+else
+  if current ~= expected then
+    return 0
+  end
+end
+redis.call('SET', dataKey, payload)
+redis.call('SET', etagKey, newEtag)
+return 1
+`;
 
 function classifyUpstashError(error: unknown): { errorClass: string; message: string } {
   if (error && typeof error === "object" && "message" in error) {
@@ -66,28 +92,63 @@ export function createUpstashOpsStore(
     },
 
     async get(key: string): Promise<OpsStoreGetResult> {
-      const redisKey = redisKeyForPath(key);
-      if (!redisKey) {
-        return {
-          kind: "unavailable",
-          errorClass: "UnknownOpsKey",
-          message: `Unknown ops key: ${key}`,
-        };
+      const items = await this.mget([key]);
+      return items[0]?.result ?? { kind: "missing" };
+    },
+
+    async mget(keys: string[]): Promise<import("@/lib/ops-backend").OpsStoreMgetItem[]> {
+      const mapped = keys.map((key) => ({
+        key,
+        pathKey: key,
+        redisKey: redisKeyForPath(key),
+      }));
+      const unknown = mapped.filter((row) => !row.redisKey);
+      if (unknown.length > 0) {
+        return keys.map((key) => ({
+          key,
+          result: {
+            kind: "unavailable" as const,
+            errorClass: "UnknownOpsKey",
+            message: `Unknown ops key: ${key}`,
+          },
+        }));
       }
       try {
-        recordOpsCommand("get");
-        const value = await redis.get<string>(redisKey);
-        if (value == null) return { kind: "missing" };
-        const encoded = typeof value === "string" ? value : String(value);
-        const text = decompressOpsPayload(encoded);
-        return { kind: "ok", text, size: Buffer.byteLength(text, "utf8") };
+        const redisKeys: string[] = [];
+        for (const row of mapped) {
+          redisKeys.push(row.redisKey!, etagRedisKey(row.redisKey!));
+        }
+        recordOpsCommand("mget", 1);
+        const values = await redis.mget<(string | null)[]>(...redisKeys);
+        return mapped.map((row, index) => {
+          const payloadRaw = values?.[index * 2] ?? null;
+          let etag = values?.[index * 2 + 1] ?? null;
+          if (payloadRaw == null) {
+            return { key: row.key, result: { kind: "missing" as const } };
+          }
+          const encoded =
+            typeof payloadRaw === "string" ? payloadRaw : String(payloadRaw);
+          const text = decompressOpsPayload(encoded);
+          const size = Buffer.byteLength(text, "utf8");
+          const revision =
+            typeof etag === "string" && etag.trim()
+              ? etag.trim()
+              : revisionForOpsText(text);
+          return {
+            key: row.key,
+            result: { kind: "ok" as const, text, size, revision },
+          };
+        });
       } catch (error) {
         const classified = classifyUpstashError(error);
-        return {
-          kind: "unavailable",
-          errorClass: classified.errorClass,
-          message: classified.message,
-        };
+        return keys.map((key) => ({
+          key,
+          result: {
+            kind: "unavailable" as const,
+            errorClass: classified.errorClass,
+            message: classified.message,
+          },
+        }));
       }
     },
 
@@ -96,6 +157,43 @@ export function createUpstashOpsStore(
       if (!redisKey) throw new Error(`Unknown ops key: ${key}`);
       recordOpsCommand("set");
       await redis.set(redisKey, compressOpsPayload(text));
+      await redis.set(etagRedisKey(redisKey), revisionForOpsText(text));
+    },
+
+    async compareAndSet(
+      key: string,
+      expectedRevision: string,
+      text: string,
+    ): Promise<import("@/lib/ops-backend").OpsStoreCompareAndSetResult> {
+      const redisKey = redisKeyForPath(key);
+      if (!redisKey) {
+        return {
+          kind: "unavailable",
+          errorClass: "UnknownOpsKey",
+          message: `Unknown ops key: ${key}`,
+        };
+      }
+      const newEtag = revisionForOpsText(text);
+      const payload = compressOpsPayload(text);
+      try {
+        recordOpsCommand("eval", 1);
+        const result = (await redis.eval(
+          CAS_SCRIPT,
+          [redisKey, etagRedisKey(redisKey)],
+          [expectedRevision, payload, newEtag],
+        )) as number;
+        if (result === 1) {
+          return { kind: "ok", revision: newEtag };
+        }
+        return { kind: "conflict" };
+      } catch (error) {
+        const classified = classifyUpstashError(error);
+        return {
+          kind: "unavailable",
+          errorClass: classified.errorClass,
+          message: classified.message,
+        };
+      }
     },
 
     async listPrefix(prefix: string): Promise<OpsStoreListItem[]> {

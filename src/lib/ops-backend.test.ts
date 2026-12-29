@@ -79,13 +79,21 @@ describe("OpsStore backend seam", () => {
             kind: "ok",
             text: '{"vendors":[],"decisions":[]}',
             size: 30,
+            revision: "rev-seed",
           };
         }
         return { kind: "missing" };
       },
+      async mget(keys) {
+        const results = await Promise.all(keys.map((key) => this.get(key)));
+        return keys.map((key, index) => ({ key, result: results[index]! }));
+      },
       async put(key, text) {
         assert.equal(key, "ops/napleslist-state.json");
         assert.match(text, /"v1"/);
+      },
+      async compareAndSet() {
+        return { kind: "ok" as const, revision: "rev-next" };
       },
       async listPrefix() {
         return [];
@@ -112,6 +120,24 @@ describe("OpsStore backend seam", () => {
       StorageUnavailableError,
     );
     assert.equal(getStorageAvailability().available, false);
+  });
+
+  it("compareAndSet conflicts on stale revision in memory store", async () => {
+    const store = createMemoryOpsStore({ "ops:v1:napleslist-state": "{}" });
+    const first = await store.get("ops/napleslist-state.json");
+    assert.equal(first.kind, "ok");
+    const ok = await store.compareAndSet(
+      "ops/napleslist-state.json",
+      first.revision,
+      '{"v":1}',
+    );
+    assert.equal(ok.kind, "ok");
+    const conflict = await store.compareAndSet(
+      "ops/napleslist-state.json",
+      first.revision,
+      '{"v":2}',
+    );
+    assert.equal(conflict.kind, "conflict");
   });
 
   it("refuses real Upstash hosts in tests without an explicit flag", () => {

@@ -1,5 +1,5 @@
 import { todayIso } from "@/lib/studio-dates";
-import type { ExceptionItem, Vendor } from "@/lib/types";
+import type { ExceptionItem, StudioOpsSettings, Vendor } from "@/lib/types";
 
 export const DETAILING_OUTREACH_PARK_UNTIL = "2027-01-15";
 
@@ -24,6 +24,24 @@ const PARKED_NAME_SET = new Set(
 );
 const PARKED_SLUG_SET = new Set<string>(PARKED_DETAILING_PITCH_SLUGS);
 
+export function resolveDetailingParkConfig(
+  settings?: StudioOpsSettings | null,
+): { until: string; slugs: Set<string> } {
+  const until =
+    settings?.outreachPark?.detailingUntil?.trim() || DETAILING_OUTREACH_PARK_UNTIL;
+  const slugs = new Set(
+    (settings?.outreachPark?.detailingSlugs?.length
+      ? settings.outreachPark.detailingSlugs
+      : [...PARKED_DETAILING_PITCH_SLUGS]
+    ).map((slug) => slug.trim().toLowerCase()),
+  );
+  return { until, slugs };
+}
+
+function parkedSlugSet(settings?: StudioOpsSettings | null): Set<string> {
+  return resolveDetailingParkConfig(settings).slugs;
+}
+
 function normalizeName(value: string | null | undefined): string {
   return String(value ?? "")
     .trim()
@@ -38,10 +56,12 @@ export function isParkedDetailingPitchName(value: string | null | undefined): bo
 
 export function isParkedDetailingVendor(
   vendor: Pick<Vendor, "slug" | "name" | "displayName"> | null | undefined,
+  settings?: StudioOpsSettings | null,
 ): boolean {
   if (!vendor) return false;
+  const slugs = parkedSlugSet(settings);
   return (
-    PARKED_SLUG_SET.has(vendor.slug) ||
+    slugs.has(vendor.slug) ||
     isParkedDetailingPitchName(vendor.displayName) ||
     isParkedDetailingPitchName(vendor.name)
   );
@@ -50,6 +70,7 @@ export function isParkedDetailingVendor(
 export function isParkedDetailingPitch(
   exception: Pick<ExceptionItem, "type" | "entityId" | "entityLabel" | "title">,
   vendors: Array<Pick<Vendor, "id" | "slug" | "name" | "displayName">> = [],
+  settings?: StudioOpsSettings | null,
 ): boolean {
   if (exception.type !== "founding-pitch") return false;
   if (
@@ -61,7 +82,7 @@ export function isParkedDetailingPitch(
     return true;
   }
   const vendor = vendors.find((item) => item.id === exception.entityId);
-  return isParkedDetailingVendor(vendor);
+  return isParkedDetailingVendor(vendor, settings);
 }
 
 export function isOutreachParked(
@@ -77,19 +98,21 @@ export function applyDetailingOutreachPark<
   T extends {
     vendors: Vendor[];
     exceptions: ExceptionItem[];
+    studioSettings?: StudioOpsSettings | null;
   },
 >(state: T, today: string = todayIso()): boolean {
+  const park = resolveDetailingParkConfig(state.studioSettings);
   let changed = false;
   for (const exception of state.exceptions) {
-    if (!isParkedDetailingPitch(exception, state.vendors)) continue;
-    if (today < DETAILING_OUTREACH_PARK_UNTIL) {
-      if (exception.snoozedUntil !== DETAILING_OUTREACH_PARK_UNTIL) {
-        exception.snoozedUntil = DETAILING_OUTREACH_PARK_UNTIL;
+    if (!isParkedDetailingPitch(exception, state.vendors, state.studioSettings)) continue;
+    if (today < park.until) {
+      if (exception.snoozedUntil !== park.until) {
+        exception.snoozedUntil = park.until;
         changed = true;
       }
       continue;
     }
-    if (exception.snoozedUntil === DETAILING_OUTREACH_PARK_UNTIL) {
+    if (exception.snoozedUntil === park.until) {
       exception.snoozedUntil = null;
       changed = true;
     }

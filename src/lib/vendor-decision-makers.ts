@@ -581,6 +581,8 @@ export type ResolveOutreachChannelOptions = {
    * that is not yet on the enrichment record or listing.
    */
   draftEmail?: string | null;
+  /** When false, phone-only vendors default to call instead of SMS (pre-A2P). */
+  smsApproved?: boolean;
 };
 
 /**
@@ -652,8 +654,9 @@ export function resolveOutreachChannel(
     };
   }
 
+  const smsApproved = options?.smsApproved === true;
   return {
-    channel: phone ? "sms" : "email",
+    channel: phone ? (smsApproved ? "sms" : "call") : "email",
     target: phone ?? "",
     greetingName,
     readinessLabel: "Phone-only · Quo",

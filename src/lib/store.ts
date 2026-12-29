@@ -6,6 +6,7 @@ import {
   assertStorageWritable,
   blobTokenPresent,
   getStorageAvailability,
+  compareAndSetPrivateBlobText,
   invalidateBlobTextCache,
   isStorageUnavailableError,
   markStorageUnavailable,
@@ -49,6 +50,7 @@ import type {
   StripePaymentRecord,
   StripeRefundRecord,
   StripeSubscriptionRecord,
+  StudioOpsSettings,
   Subscriber,
   TriageDecision,
   Vendor,
@@ -80,6 +82,8 @@ type StoreShape = {
   processedStripeEvents: string[];
   quoteRequests: Record<string, number>;
   vendorEvents: Record<string, VendorEventCounters>;
+  studioSettings?: StudioOpsSettings;
+  processedFollowUpSubmissions?: string[];
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -445,7 +449,7 @@ async function hydrateFromOpsStore(): Promise<StoreShape> {
   return seeded;
 }
 
-async function ready(): Promise<StoreShape> {
+export async function ready(): Promise<StoreShape> {
   if (
     blobEnabled() &&
     !getStorageAvailability().available &&
@@ -482,14 +486,36 @@ async function ready(): Promise<StoreShape> {
   return state;
 }
 
+export class OpsStoreCompareAndSetConflictError extends Error {
+  readonly status = 409;
+  constructor() {
+    super("Ops storage revision conflict");
+    this.name = "OpsStoreCompareAndSetConflictError";
+  }
+}
+
 async function persist(state: StoreShape): Promise<void> {
   if (blobEnabled()) {
     assertStorageWritable();
   }
   globalStore.__naplesListStore = state;
   if (!blobEnabled()) return;
-  await writeBlobState(state);
+  const fresh = await readPrivateBlobText(BLOB_PATH, { bypassCache: true });
+  throwIfUnavailable(fresh);
+  const expected = fresh.kind === "ok" ? fresh.revision : "";
+  const cas = await compareAndSetPrivateBlobText(BLOB_PATH, expected, JSON.stringify(state));
+  if (cas.kind === "conflict") throw new OpsStoreCompareAndSetConflictError();
   invalidateBlobTextCache(BLOB_PATH);
+}
+
+export async function mutateNaplesListState<T>(
+  apply: (state: StoreShape) => T,
+): Promise<T> {
+  await ready();
+  const state = globalStore.__naplesListStore!;
+  const output = apply(state);
+  await persist(state);
+  return output;
 }
 
 export function resetNaplesListStoreMemoryForTests(): void {
@@ -943,11 +969,49 @@ export async function listInteractions(): Promise<Interaction[]> {
   return (await ready()).interactions;
 }
 
-export async function addInteraction(interaction: Interaction): Promise<Interaction> {
-  const state = await ready();
-  state.interactions.unshift(interaction);
-  await persist(state);
-  return interaction;
+export async function addInteraction(
+  interaction: Interaction,
+  submissionId?: string,
+): Promise<Interaction> {
+  return mutateNaplesListState((state) => {
+    if (submissionId) {
+      const seen = state.processedFollowUpSubmissions ?? [];
+      if (seen.includes(submissionId)) return interaction;
+      state.processedFollowUpSubmissions = [submissionId, ...seen].slice(0, 500);
+    }
+    state.interactions.unshift(interaction);
+    return interaction;
+  });
+}
+
+export async function updateInteractionFollowUp(input: {
+  interactionId: string;
+  submissionId?: string;
+  nextStepDate?: string | null;
+  followUpSnoozedUntil?: string | null;
+  followUpCompletedAt?: string | null;
+}): Promise<Interaction | null> {
+  return mutateNaplesListState((state) => {
+    if (input.submissionId) {
+      const seen = state.processedFollowUpSubmissions ?? [];
+      if (seen.includes(input.submissionId)) return null;
+      state.processedFollowUpSubmissions = [input.submissionId, ...seen].slice(0, 500);
+    }
+    const interaction = state.interactions.find((row) => row.id === input.interactionId);
+    if (!interaction) return null;
+    if (input.nextStepDate !== undefined) interaction.nextStepDate = input.nextStepDate;
+    if (input.followUpSnoozedUntil !== undefined) {
+      interaction.followUpSnoozedUntil = input.followUpSnoozedUntil;
+    }
+    if (input.followUpCompletedAt !== undefined) {
+      interaction.followUpCompletedAt = input.followUpCompletedAt;
+    }
+    return interaction;
+  });
+}
+
+export function studioOpsSettings(state: StoreShape): StudioOpsSettings {
+  return state.studioSettings ?? {};
 }
 
 export async function listIdeas(): Promise<Idea[]> {
