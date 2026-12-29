@@ -450,6 +450,9 @@ export function VendorStudio({
           const channel = channelKey === "e" ? "email" : channelKey === "s" ? "sms" : "call";
           window.setTimeout(() => {
             window.dispatchEvent(new CustomEvent("nl-outreach-channel", { detail: channel }));
+            document
+              .querySelector<HTMLElement>('[data-testid="vendor-drawer-tab-drafts"]')
+              ?.focus();
           }, 0);
           return;
         }

@@ -56,7 +56,7 @@ export function buildVendorTimeline(input: {
     if (exception.entityId !== vendorId) continue;
     entries.push({
       id: `ex-${exception.id}`,
-      at: exception.agentDispatchedAt ?? decisionTimestampFallback(exception.id),
+      at: exception.agentDispatchedAt ?? "",
       label: `Exception · ${exception.type}`,
       detail: exception.title,
       kind: "exception",
@@ -101,12 +101,6 @@ export function buildVendorTimeline(input: {
   return entries.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-function decisionTimestampFallback(id: string): string {
-  const match = id.match(/\d{13}/);
-  if (match) return new Date(Number(match[0])).toISOString();
-  return new Date(0).toISOString();
-}
-
 export function lastTwoTouches(
   entries: VendorTimelineEntry[],
 ): VendorTimelineEntry[] {
@@ -116,5 +110,6 @@ export function lastTwoTouches(
 }
 
 export function formatTimelineStamp(iso: string): string {
+  if (!iso.trim()) return "Date not recorded";
   return formatStudioDateTime(iso);
 }

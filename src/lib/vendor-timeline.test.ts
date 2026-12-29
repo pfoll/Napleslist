@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildVendorTimeline, lastTwoTouches } from "@/lib/vendor-timeline";
+import { buildVendorTimeline, formatTimelineStamp, lastTwoTouches } from "@/lib/vendor-timeline";
 import type { Interaction, Vendor } from "@/lib/types";
 
 const vendor: Vendor = {
@@ -71,5 +71,53 @@ describe("vendor-timeline", () => {
     const strip = lastTwoTouches(entries);
     assert.equal(strip.length, 2);
     assert.equal(strip[0]?.id, "int-b");
+  });
+
+  it("does not stamp an undated exception with the Unix epoch", () => {
+    const entries = buildVendorTimeline({
+      vendor,
+      interactions: [],
+      decisions: [],
+      exceptions: [
+        {
+          id: "ex-vicky-reputation",
+          type: "reputation",
+          entityId: "v1",
+          entityLabel: "Acme HVAC",
+          title: "Insurance not confirmed",
+          why: "",
+          confidence: 0.5,
+          evidence: [],
+          impact: "",
+          revenueImpact: 0,
+          recommendation: "",
+          status: "open",
+          reasonCode: "TRUST_LOW_RATING",
+          scoring: {
+            mrrAtStake: 0,
+            dealKind: "basic",
+            inactiveEntity: false,
+            wrongContact: false,
+            parkedUrl: false,
+            lowReview: true,
+            preferredListing: false,
+            hoursToDeadline: 96,
+            ownerOperated: true,
+            liveProfile: true,
+            unverified: true,
+            anchorsOpen: 1,
+            preferredOpen: 2,
+            lastPreferredSeat: false,
+            effortMinutes: 10,
+            listingTier: "basic",
+          },
+        },
+      ],
+      applications: [],
+      stripePayments: [],
+      stripeSubscriptions: [],
+    });
+    assert.equal(entries[0]?.at, "");
+    assert.equal(formatTimelineStamp(entries[0]?.at ?? ""), "Date not recorded");
   });
 });
