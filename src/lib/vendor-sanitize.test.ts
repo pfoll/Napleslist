@@ -177,4 +177,60 @@ describe("normalizeVendorRecord and sanitizePublicVendor", () => {
     assert.equal(lighting.verifiedLicense, false);
     assert.equal(bath.verifiedLicense, false);
   });
+
+  it("applies Hansen SLUG_OVERRIDES over Blob-stored duplicate display names", () => {
+    const blobStyle = dirtyVendor({
+      slug: "hansen-painting-hansen-painting-inc",
+      name: "Hansen Painting (Hansen Painting Inc.)",
+      displayName: "Hansen Painting (Hansen Painting Inc.)",
+      license: "Website states 'Licensed & Insured'; no license number found",
+    });
+    const normalized = normalizeVendorRecord(blobStyle);
+    assert.equal(normalized.name, "Hansen Painting Inc.");
+    assert.equal(normalized.displayName, "Hansen Painting Inc.");
+    assert.equal(normalized.slug, "hansen-painting-hansen-painting-inc");
+
+    const publicVendor = sanitizePublicVendor(blobStyle);
+    assert.equal(publicVendor.name, "Hansen Painting Inc.");
+    assert.equal(publicVendor.displayName, "Hansen Painting Inc.");
+    assert.equal(publicVendor.slug, "hansen-painting-hansen-painting-inc");
+  });
+
+  it("applies other SLUG_OVERRIDES name fields over stale Blob labels", () => {
+    const jackrabbit = normalizeVendorRecord(
+      dirtyVendor({
+        slug: "jackrabbit-air-conditioning",
+        name: "JackRabbit Air Conditioning (stale Blob label)",
+        displayName: "JackRabbit Air Conditioning",
+      }),
+    );
+    assert.equal(jackrabbit.name, "JackRabbit Air Conditioning");
+
+    const mejia = normalizeVendorRecord(
+      dirtyVendor({
+        slug: "mejia-tree-services",
+        name: "Possibly Mejia Tree Service L.L.C (Naples) — not confirmed",
+        displayName: "Mejia Tree Services",
+      }),
+    );
+    assert.equal(mejia.name, "Mejia Tree Services");
+
+    const olp = normalizeVendorRecord(
+      dirtyVendor({
+        slug: "outdoor-lighting-perspectives-olp-naples",
+        name: "Outdoor Lighting Perspectives (OLP) Naples",
+        displayName: "Outdoor Lighting Perspectives (OLP) Naples",
+      }),
+    );
+    assert.equal(olp.name, "Outdoor Lighting Perspectives of Naples");
+
+    const bath = normalizeVendorRecord(
+      dirtyVendor({
+        slug: "master-bath-remodeling",
+        name: "Master Bath Remodeling (directory listing)",
+        displayName: "Master Bath Remodeling",
+      }),
+    );
+    assert.equal(bath.name, "Master Bath Remodeling");
+  });
 });

@@ -426,10 +426,19 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
   );
   const verifiedLicense =
     vendor.studioLicenseChecked === true || hasRealFlLicense(license);
-  const displayName = stripEmDashes(vendor.displayName).trim() || vendor.displayName;
+  // SLUG_OVERRIDES win over Blob-stored name/displayName so seed corrections
+  // still apply when ops/napleslist-state.json holds a stale label.
+  const displayNameRaw = override.displayName ?? vendor.displayName;
+  const displayName =
+    stripEmDashes(displayNameRaw).trim() || displayNameRaw;
+  const nameRaw =
+    override.name !== undefined
+      ? override.name
+      : cleanName({ ...vendor, displayName });
+  const name = stripEmDashes(nameRaw).trim() || displayName;
   const next: Vendor = {
     ...vendor,
-    name: cleanName({ ...vendor, displayName }),
+    name,
     displayName,
     category,
     services:
@@ -467,6 +476,7 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     next.category = MOBILE_DETAILING_CATEGORY;
   }
   next.blurb = stripEmDashes(next.blurb);
+  next.name = stripEmDashes(next.name);
   next.displayName = stripEmDashes(next.displayName);
   return next;
 }
