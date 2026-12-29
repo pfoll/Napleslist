@@ -46,8 +46,11 @@ export function completedReviewDecisions(
     .slice(0, 3);
 }
 
+/** Matches Studio record IDs like v10, v-10, v-nlc2-..., ex-..., d-... */
 function looksLikeInternalId(value: string): boolean {
-  return /^(v-|ex-|d-)/i.test(value) || /^v-\d+$/i.test(value);
+  const raw = String(value ?? "").trim();
+  if (!raw || /\s/.test(raw)) return false;
+  return /^(v-?[a-z0-9-]+|ex-[a-z0-9-]+|d-[a-z0-9-]+)$/i.test(raw);
 }
 
 function readableEntityLabel(
@@ -56,8 +59,8 @@ function readableEntityLabel(
   exceptions: ExceptionItem[],
 ): string {
   const raw = String(decision.entityId ?? "").trim();
-  if (raw && !looksLikeInternalId(raw)) return raw;
 
+  // Always look up the vendor by any ID form first (v10, v-nlc2-..., slug, name).
   const byVendor = vendors.find(
     (vendor) =>
       vendor.id === raw ||
@@ -76,6 +79,8 @@ function readableEntityLabel(
   if (byException?.entityLabel) return byException.entityLabel;
   if (byException?.title) return byException.title;
 
+  // Readable free-text entity ids are fine; never surface raw record IDs.
+  if (raw && !looksLikeInternalId(raw)) return raw;
   return "a Studio action";
 }
 

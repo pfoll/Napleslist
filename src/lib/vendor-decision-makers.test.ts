@@ -330,6 +330,34 @@ describe("private vendor decision makers", () => {
     assert.equal(firstNameFromContact("Kurt Mills"), "Kurt");
   });
 
+  it("counts saved-draft emails in resolveOutreachChannel for both drawers", () => {
+    const phoneOnly = sampleVendor({
+      slug: "fixture-draft-email",
+      displayName: "Fixture Draft Email Co",
+      phone: "(239) 555-9444",
+      email: null,
+    });
+    const phoneDm: VendorDecisionMakerRecord = {
+      vendorSlug: "fixture-draft-email",
+      companyName: "Fixture Draft Email Co",
+      contactName: null,
+      contactRole: null,
+      email: null,
+      emailType: "none",
+      phone: "(239) 555-9444",
+      recommendedChannel: "sms",
+      personalizationHook: null,
+    };
+    const withoutDraft = resolveOutreachChannel(phoneOnly, phoneDm);
+    const withDraft = resolveOutreachChannel(phoneOnly, phoneDm, {
+      draftEmail: "saved@fixture-draft.example",
+    });
+    assert.equal(withoutDraft.channel, "sms");
+    assert.equal(withDraft.channel, "email");
+    assert.equal(withDraft.target, "saved@fixture-draft.example");
+    assert.equal(withDraft.readinessLabel, "Office Email");
+  });
+
   it("uses one resolveOutreachChannel path for Focus, Vendors, and readiness", () => {
     const directVendor = sampleVendor({
       slug: "fixture-direct-email",

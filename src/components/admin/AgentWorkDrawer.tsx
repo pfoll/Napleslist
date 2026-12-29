@@ -7,16 +7,15 @@ import {
   OutreachComposer,
   type OutreachComposerValue,
 } from "@/components/admin/OutreachComposer";
+import { seedFocusDrawerOutreach } from "@/lib/drawer-outreach";
 import {
   decisionMakerFromVendor,
-  normalizeOutreachChannel,
   normalizeOutreachDeliverable,
 } from "@/lib/outreach-channel";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
 import {
   contactFieldsFromDecisionMaker,
   decisionMakerCardFromRecord,
-  resolveOutreachChannel,
 } from "@/lib/vendor-decision-makers";
 import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
 
@@ -115,17 +114,25 @@ export function DraftReviewCard({
     ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor)
     : decisionMakerFromVendor(vendor ?? fallbackVendor);
 
-  // Prefer the shared channel resolver over a stale persisted deliverable channel
-  // so Focus matches Vendors for the same vendor + decision-maker record.
+  // Focus drawer seed path: keep operator-saved drafts; otherwise match Vendors
+  // via the shared resolver (including email on a saved draft `to`).
   const initialDraft = useMemo<OutreachComposerValue>(() => {
-    const resolved = resolveOutreachChannel(vendor ?? fallbackVendor, enrichment);
-    const sameChannel =
-      normalizeOutreachChannel(normalized.channel, normalized.to) === resolved.channel;
+    const seeded = seedFocusDrawerOutreach(
+      vendor ?? fallbackVendor,
+      enrichment,
+      {
+        channel: normalized.channel,
+        to: normalized.to,
+        subject: normalized.subject,
+        body: normalized.body,
+        heyDraftUrl: deliverable?.heyDraftUrl ?? null,
+      },
+    );
     return {
-      channel: resolved.channel,
-      to: resolved.target || (sameChannel ? normalized.to : ""),
-      subject: resolved.channel === "email" ? (sameChannel ? normalized.subject : "") : "",
-      body: sameChannel ? normalized.body : "",
+      channel: seeded.channel,
+      to: seeded.to,
+      subject: seeded.subject,
+      body: seeded.body,
     };
   }, [
     enrichment,
@@ -135,6 +142,7 @@ export function DraftReviewCard({
     normalized.to,
     normalized.subject,
     normalized.body,
+    deliverable?.heyDraftUrl,
   ]);
 
   const checkoutLinks = deliverable?.checkoutLinks?.length

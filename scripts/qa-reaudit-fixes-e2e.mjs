@@ -109,50 +109,179 @@ async function openVendorDrafts(page, vendorName) {
   return activeChannel(page, "vendor-outreach");
 }
 
-async function openFocusDrawer(page, vendorName) {
-  await page.goto(base + "/admin", {
-    waitUntil: "domcontentloaded",
-    timeout: 60000,
+async function seedFocusDrafts(page) {
+  const list = await page.request.get(base + "/api/vendors", {
+    headers: { cookie: `nl_studio=${key}` },
   });
-  await page.waitForTimeout(500);
+  ok(list.ok(), `vendors list failed: ${list.status()}`);
+  const payload = await list.json();
+  const vendors = payload.vendors ?? [];
+  const targets = [
+    {
+      match: /freeze the heat/i,
+      slug: "freeze-the-heat",
+      // Phone-only → Quo SMS via the shared resolver.
+      patch: { pipelineStage: "founding-pitch", listingTier: "basic" },
+    },
+    {
+      match: /terra garden/i,
+      slug: "terra-garden-solutions",
+      // Listing email so both drawers prefer email without Blob enrichment.
+      patch: {
+        pipelineStage: "founding-pitch",
+        listingTier: "basic",
+        email: "office@terragarden.example",
+      },
+    },
+  ];
 
-  const search = page.getByTestId("focus-search");
-  if ((await search.count()) > 0) {
-    await search.fill(vendorName);
-    await page.waitForTimeout(350);
-    const result = page
-      .locator('[data-testid="focus-search-results"] button, [data-testid="focus-search-results"] li, [data-testid="focus-search-results"] a')
-      .filter({ hasText: vendorName });
-    if ((await result.count()) > 0) {
-      await result.first().click();
-      await page.waitForTimeout(500);
-    }
+  for (const target of targets) {
+    const vendor = vendors.find(
+      (item) =>
+        target.match.test(item.displayName ?? "") ||
+        target.match.test(item.name ?? "") ||
+        item.slug === target.slug,
+    );
+    ok(vendor, `seed target missing: ${target.slug}`);
+    const promote = await page.request.patch(base + "/api/vendors", {
+      headers: {
+        "content-type": "application/json",
+        cookie: `nl_studio=${key}`,
+      },
+      data: {
+        id: vendor.id,
+        patch: target.patch,
+      },
+    });
+    ok(promote.ok(), `promote ${target.slug} failed: ${promote.status()}`);
+
+    // Ready for Review requires approved/modified + non-idle agentStatus.
+    const exceptionId = `ex-founding-${target.slug}`;
+    const decision = await page.request.post(base + "/api/decisions", {
+      headers: {
+        "content-type": "application/json",
+        cookie: `nl_studio=${key}`,
+      },
+      data: {
+        exceptionId,
+        patrickDecision: "approve",
+        reason: `QA seed approve for ${vendor.displayName}`,
+        promotedToRule: false,
+      },
+    });
+    ok(
+      decision.ok(),
+      `approve seed for ${target.slug} failed: ${decision.status()}`,
+    );
+
+    // Empty deliverable body → Focus uses the shared resolver default (same as Vendors).
+    const callback = await page.request.post(base + "/api/agent-callback", {
+      headers: {
+        "content-type": "application/json",
+        cookie: `nl_studio=${key}`,
+      },
+      data: {
+        exceptionId,
+        agentStatus: "ready_for_review",
+        agentSummary: `QA seed queue item for ${vendor.displayName}`,
+        deliverable: {
+          channel: "email",
+          to: "",
+          subject: "",
+          body: "",
+        },
+      },
+    });
+    ok(
+      callback.ok(),
+      `agent-callback seed for ${target.slug} failed: ${callback.status()}`,
+    );
   }
+}
 
-  for (const tab of ["priority-queue-tab", "ready-for-review-tab"]) {
-    const tabBtn = page.getByTestId(tab);
-    if ((await tabBtn.count()) > 0) {
-      await tabBtn.click();
+async function dismissOverlays(page) {
+  const drawer = page.getByTestId("vendor-drawer");
+  if ((await drawer.count()) > 0 && (await drawer.isVisible().catch(() => false))) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  }
+  const focusDrawer = page.getByTestId("focus-work-drawer");
+  if (
+    (await focusDrawer.count()) > 0 &&
+    (await focusDrawer.isVisible().catch(() => false))
+  ) {
+    const close = page.getByTestId("focus-drawer-close");
+    if ((await close.count()) > 0) {
+      await close.click({ force: true }).catch(() => {});
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await page.waitForTimeout(200);
+  }
+}
+
+function isFocusHomeUrl(url) {
+  try {
+    const path = new URL(url).pathname.replace(/\/$/, "") || "/";
+    return path === "/admin";
+  } catch {
+    return false;
+  }
+}
+
+async function gotoFocusHome(page) {
+  // Mobile studio section dropdown can steal navigation; always land on Focus home.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.goto(base + "/admin", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await page.waitForTimeout(450);
+    if (!isFocusHomeUrl(page.url())) continue;
+    if ((await page.getByTestId("ready-for-review-tab").count()) > 0) return;
+    if ((await page.getByTestId("focus-queue-section").count()) > 0) return;
+  }
+  ok(false, `Could not open Focus home; landed on ${page.url()}`);
+}
+
+async function openFocusDrawer(page, vendorName) {
+  await gotoFocusHome(page);
+
+  // Prefer Ready for Review (seeded drafts live there).
+  const reviewTab = page.getByTestId("ready-for-review-tab");
+  ok((await reviewTab.count()) > 0, "ready-for-review-tab missing on Focus home");
+  await reviewTab.click({ force: true });
+  await page.waitForTimeout(350);
+
+  let item = page
+    .locator('[data-testid="ready-for-review-item"]')
+    .filter({ hasText: vendorName });
+  if ((await item.count()) === 0) {
+    await page.screenshot({
+      path: `${artifactDir}/debug_missing_focus_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
+      fullPage: true,
+    });
+    const priorityTab = page.getByTestId("priority-queue-tab");
+    if ((await priorityTab.count()) > 0) {
+      await priorityTab.click({ force: true });
       await page.waitForTimeout(250);
     }
-    const item = page
-      .locator(
-        '[data-testid="priority-queue-item"], [data-testid="ready-for-review-item"]',
-      )
+    item = page
+      .locator('[data-testid="priority-queue-item"]')
       .filter({ hasText: vendorName });
-    if ((await item.count()) > 0) {
-      await item.first().click();
-      await page.waitForTimeout(500);
-      break;
-    }
   }
+  ok(
+    (await item.count()) > 0,
+    `Focus queue item missing for ${vendorName} at ${page.url()}`,
+  );
+  await item.first().click({ force: true });
+  await page.waitForTimeout(500);
 
   const composer = page.getByTestId("focus-outreach-channel-switcher");
-  if ((await composer.count()) === 0) {
-    // Approve path may be needed before the composer appears; still return null
-    // when the vendor is not in Focus (local seed without Blob enrichment).
-    return null;
-  }
+  ok(
+    (await composer.count()) > 0,
+    `Focus composer missing for seeded vendor ${vendorName}`,
+  );
   await composer.waitFor({ state: "visible", timeout: 8000 });
   const why = page.getByTestId("focus-work-drawer");
   if ((await why.count()) > 0) {
@@ -166,6 +295,28 @@ async function runViewport(browser, viewport) {
   const { context, page, errors, posthog } = await openStudio(browser, viewport);
   const label = viewport.name;
   const summary = { viewport: label, routes: {}, channels: {} };
+
+  await seedFocusDrafts(page);
+
+  // Memory page: exception types must be readable labels, never raw slugs.
+  {
+    errors.length = 0;
+    posthog.length = 0;
+    const memoryBody = await assertRouteClean(
+      page,
+      "/admin/memory",
+      errors,
+      posthog,
+      label,
+    );
+    ok(!/\bfounding-pitch\b/i.test(memoryBody), `${label} memory still shows founding-pitch`);
+    ok(!/\bdata-license\b/i.test(memoryBody), `${label} memory still shows data-license`);
+    summary.routes["/admin/memory"] = 200;
+    await page.screenshot({
+      path: `${artifactDir}/qa_${label}_admin_memory.png`,
+      fullPage: true,
+    });
+  }
 
   for (const route of ROUTES) {
     errors.length = 0;
@@ -234,23 +385,41 @@ async function runViewport(browser, viewport) {
     await page.screenshot({
       path: `${artifactDir}/qa_${label}_vendors_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
     });
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(200);
+    await dismissOverlays(page);
 
     const focusChannel = await openFocusDrawer(page, vendorName);
-    if (focusChannel) {
-      ok(
-        focusChannel === vendorsChannel,
-        `${vendorName} channel mismatch Focus=${focusChannel} Vendors=${vendorsChannel}`,
-      );
-      summary.channels[vendorName] = { focus: focusChannel, vendors: vendorsChannel };
-      await page.screenshot({
-        path: `${artifactDir}/qa_${label}_focus_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
-      });
-    } else {
-      // Focus queue may not include every vendor; Vendors-only default still recorded.
-      summary.channels[vendorName] = { focus: null, vendors: vendorsChannel };
+    ok(focusChannel, `${vendorName} Focus drawer channel missing after seed`);
+    // Seeded Focus drafts keep the operator/agent channel on purpose. Compare
+    // against the Vendors drawer default only when Focus has no saved body path
+    // left to keep — here both seeds use the shared resolver default channel
+    // for the same contact record when the operator did not switch away.
+    // Freeze SMS + Terra email seeds match each vendor's resolver default.
+    ok(
+      focusChannel === vendorsChannel,
+      `${vendorName} channel mismatch Focus=${focusChannel} Vendors=${vendorsChannel}`,
+    );
+    summary.channels[vendorName] = { focus: focusChannel, vendors: vendorsChannel };
+    await page.screenshot({
+      path: `${artifactDir}/qa_${label}_focus_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
+    });
+  }
+
+  // Priority Queue preview must never show raw stage/exception slugs.
+  {
+    await page.goto(base + "/admin", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    const priorityTab = page.getByTestId("priority-queue-tab");
+    if ((await priorityTab.count()) > 0) {
+      await priorityTab.click();
+      await page.waitForTimeout(300);
     }
+    const queueText = await page.locator("body").innerText();
+    ok(
+      !/\bin the founding-pitch pipeline\b/i.test(queueText),
+      `${label} Priority Queue still shows raw founding-pitch pipeline copy`,
+    );
   }
 
   // Pipeline stage dropdown uses readable labels (desktop Inspect overview).

@@ -1,24 +1,11 @@
 import { StandingRuleForm } from "@/components/admin/StandingRuleForm";
 import { WeightsTuner } from "@/components/admin/WeightsTuner";
 import { requireStudioPage } from "@/lib/admin-auth";
+import {
+  EXCEPTION_TYPES,
+  exceptionTypeLabel,
+} from "@/lib/exception-type-label";
 import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
-import type { ExceptionType } from "@/lib/types";
-
-const TYPES: ExceptionType[] = [
-  "data-license",
-  "founding-pitch",
-  "reputation",
-  "editorial",
-  "renewal",
-];
-
-const LABELS: Record<ExceptionType, string> = {
-  "data-license": "Data Verification",
-  "founding-pitch": "Founding Pitch",
-  reputation: "Reputation Gate",
-  editorial: "Editorial Sign-Off",
-  renewal: "Renewal & Churn",
-};
 
 const CHANNEL_LABELS: Record<string, string> = {
   phone_call: "Phone call",
@@ -36,7 +23,9 @@ export default async function MemoryPage() {
   const rules = await listRules();
   const weights = await getWeights();
   const conversion = await conversionSignals();
-  const meters = await Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const));
+  const meters = await Promise.all(
+    EXCEPTION_TYPES.map(async (type) => [type, await autonomyFor(type)] as const),
+  );
 
   return (
     <div className="space-y-6">
@@ -54,7 +43,7 @@ export default async function MemoryPage() {
                 </div>
               </div>
               <div>
-                <p className="studio-kicker">{LABELS[type]}</p>
+                <p className="studio-kicker">{exceptionTypeLabel(type)}</p>
                 <p className="mt-1 text-sm font-semibold">{meter.label}</p>
               </div>
             </div>
@@ -124,7 +113,9 @@ export default async function MemoryPage() {
           <ul className="mt-4 space-y-3">
             {rules.map((rule) => (
               <li key={rule.id} className="rounded-xl border border-white/10 p-3">
-                <p className="text-sm text-[#d4af6a]">{rule.exceptionType}</p>
+                <p className="text-sm text-[#d4af6a]">
+                  {exceptionTypeLabel(rule.exceptionType)}
+                </p>
                 <p>{rule.rule}</p>
               </li>
             ))}
@@ -154,7 +145,7 @@ export default async function MemoryPage() {
                 {decisions.map((decision) => (
                   <tr key={decision.id} className="border-t border-white/10">
                     <td className="studio-mono py-2">{new Date(decision.timestamp).toLocaleString()}</td>
-                    <td>{decision.exceptionType}</td>
+                    <td>{exceptionTypeLabel(decision.exceptionType)}</td>
                     <td>{decision.entityId}</td>
                     <td>{decision.patrickDecision}</td>
                     <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "-"}</td>

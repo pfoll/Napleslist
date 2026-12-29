@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { seedDrawerOutreach } from "@/lib/drawer-outreach";
 import {
   QUO_FROM_HREF,
   QUO_FROM_LABEL,
@@ -9,7 +10,6 @@ import {
   channelSupportsSubject,
   countSmsSegments,
   isValidEmail,
-  normalizeOutreachChannel,
   quoSmsStatusNote,
   resolveContact,
   type OutreachChannel,
@@ -104,16 +104,24 @@ export function OutreachComposer({
     ],
   );
 
-  // Both Focus and Vendors drawers share resolveOutreachChannel for the default.
-  // Persisted deliverable channel never overrides the shared contact rule.
-  const resolvedDefault = resolved?.channel ?? "email";
-
-  const initialChannel = normalizeOutreachChannel(
-    resolvedDefault,
-    resolved?.target || contact.email || contact.phone,
+  const [channel, setChannel] = useState<OutreachChannel>(
+    () =>
+      vendor
+        ? seedDrawerOutreach({
+            vendor,
+            decisionMaker: enrichment,
+            savedDraft: initial
+              ? {
+                  channel: initial.channel,
+                  to: initial.to,
+                  subject: initial.subject,
+                  body: initial.body,
+                  heyDraftUrl,
+                }
+              : null,
+          }).channel
+        : "email",
   );
-
-  const [channel, setChannel] = useState<OutreachChannel>(initialChannel);
   const [to, setTo] = useState(initial?.to ?? "");
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
@@ -123,41 +131,34 @@ export function OutreachComposer({
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Seed draft when vendor / enrichment changes. Always start on the shared
-  // resolveOutreachChannel default so Focus and Vendors stay in lockstep.
+  // Shared Focus + Vendors seed: resolver default when no operator-saved draft;
+  // keep operator-saved drafts; replace over-limit SMS with the short template.
   useEffect(() => {
-    const nextResolved = vendor
-      ? resolveOutreachChannel(vendor, enrichment)
-      : null;
-    const nextChannel = nextResolved?.channel ?? "email";
-    setChannel(nextChannel);
     if (!vendor) {
+      setChannel("email");
       setTo(initial?.to ?? "");
-      setSubject(nextChannel === "email" ? (initial?.subject ?? "") : "");
+      setSubject(initial?.subject ?? "");
       setBody(initial?.body ?? "");
       return;
     }
-    const options = {
-      greetFirstName: nextResolved?.greetingName ?? null,
-      toEmail: nextResolved?.directEmail ?? nextResolved?.officeEmail ?? null,
-      phoneOverride: nextResolved?.phone ?? null,
-    };
-    const draft = buildChannelDraft(nextChannel, vendor, options);
-    // Only reuse a persisted body when it already matches the shared default channel.
-    const reuseBody =
-      Boolean(initial?.body) &&
-      (!initial?.channel ||
-        normalizeOutreachChannel(initial.channel, initial.to) === nextChannel);
-    setTo(nextResolved?.target || draft.to);
-    setSubject(
-      nextChannel === "email"
-        ? reuseBody
-          ? initial?.subject || draft.subject
-          : draft.subject
-        : "",
-    );
-    setBody(reuseBody && initial?.body ? initial.body : draft.body);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor/enrichment/persisted body
+    const seeded = seedDrawerOutreach({
+      vendor,
+      decisionMaker: enrichment,
+      savedDraft: initial
+        ? {
+            channel: initial.channel,
+            to: initial.to,
+            subject: initial.subject,
+            body: initial.body,
+            heyDraftUrl,
+          }
+        : null,
+    });
+    setChannel(seeded.channel);
+    setTo(seeded.to);
+    setSubject(seeded.subject);
+    setBody(seeded.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor/enrichment/persisted draft
   }, [
     vendor?.id,
     enrichment?.vendorSlug,
@@ -168,9 +169,11 @@ export function OutreachComposer({
     enrichment?.officeEmail,
     enrichment?.phone,
     enrichment?.recommendedChannel,
+    initial?.channel,
     initial?.body,
     initial?.subject,
     initial?.to,
+    heyDraftUrl,
   ]);
 
   const value = useMemo<OutreachComposerValue>(
