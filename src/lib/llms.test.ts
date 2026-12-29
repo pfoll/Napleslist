@@ -84,7 +84,7 @@ describe("llms.txt builders", () => {
     assert.match(text, /^Last updated: \d{4}-\d{2}-\d{2}$/m);
     assert.equal(text.includes("https://napleslist.com/llms-full.txt"), true);
     assert.equal(text.includes("https://napleslist.com/guides"), true);
-    assert.equal(neighborhoods.length, 6);
+    assert.equal(neighborhoods.length, 9);
     assert.equal(guides.length, 19);
     assert.equal(text.includes("### How much do hurricane shutters cost in Naples?"), true);
     assert.equal(text.includes("### How much does mold inspection and remediation cost in Naples?"), true);

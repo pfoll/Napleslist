@@ -247,6 +247,23 @@ function assignNeighborhoodSlices<T extends Vendor>(
   return selected;
 }
 
+export function neighborhoodCategoryFallback<T extends Vendor>(
+  vendors: T[],
+  neighborhood: Neighborhood | NeighborhoodSlug | string,
+  selected: T[],
+): boolean {
+  const hub = resolveNeighborhood(neighborhood);
+  if (!hub || !selected.length) return false;
+  const mentionsArea = selected.some((vendor) =>
+    vendorMentionsNeighborhood(vendor, hub.name),
+  );
+  if (mentionsArea) return false;
+  const areaPool = vendorsServingNeighborhood(vendors, hub.name).filter((vendor) =>
+    vendorMentionsNeighborhood(vendor, hub.name),
+  );
+  return areaPool.length === 0;
+}
+
 export function selectNeighborhoodVendors<T extends Vendor>(
   vendors: T[],
   neighborhood: Neighborhood | NeighborhoodSlug | string,

@@ -1,6 +1,10 @@
 import { listCategoryGuides } from "@/data/category-guides";
 import { getCategoryPageUpgrade } from "@/data/category-page-upgrades";
-import { listNeighborhoods } from "@/data/neighborhoods";
+import {
+  listNeighborhoods,
+  neighborhoodAreaServed,
+  type Neighborhood,
+} from "@/data/neighborhoods";
 import { newsletterIssueUrl } from "@/data/newsletter";
 import { publishedNewsletterIssues } from "@/lib/newsletter";
 import { pricing } from "@/config/pricing";
@@ -375,6 +379,12 @@ export function buildSitemapEntries(
     { url: absoluteUrl("/for-vendors"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/newsletter"), lastModified: newsletterDate, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/guides"), lastModified: guidesDate, changeFrequency: "weekly", priority: 0.8 },
+    {
+      url: absoluteUrl("/neighborhoods"),
+      lastModified: latestIsoDate([CONTENT_BASELINE_DATE, ...neighborhoodDates]),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
     { url: absoluteUrl("/cheat-sheet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/privacy"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/terms"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
@@ -755,16 +765,38 @@ export function neighborhoodFaqJsonLd(
   return categoryFaqJsonLd(faqs);
 }
 
-export function neighborhoodCollectionJsonLd(
-  neighborhood: { name: string; slug: string; description: string },
-  vendors: Array<Pick<Vendor, "slug" | "displayName">>,
-) {
-  const url = absoluteUrl(`/neighborhoods/${neighborhood.slug}`);
-  const areaServed = `${neighborhood.name}, Naples, FL`;
+export function neighborhoodsIndexJsonLd(neighborhoods: Neighborhood[]) {
+  const description =
+    "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.";
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: neighborhoodPageTitle(neighborhood.name),
+    name: "Naples Neighborhood Home Services | Naples List",
+    url: absoluteUrl("/neighborhoods"),
+    description,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: neighborhoods.length,
+      itemListElement: neighborhoods.map((neighborhood, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(`/neighborhoods/${neighborhood.slug}`),
+        name: neighborhood.name,
+      })),
+    },
+  };
+}
+
+export function neighborhoodCollectionJsonLd(
+  neighborhood: Pick<Neighborhood, "name" | "slug" | "description" | "title" | "areaServed">,
+  vendors: Array<Pick<Vendor, "slug" | "displayName">>,
+) {
+  const url = absoluteUrl(`/neighborhoods/${neighborhood.slug}`);
+  const areaServed = neighborhoodAreaServed(neighborhood as Neighborhood);
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: neighborhood.title,
     description: neighborhood.description,
     url,
     about: {

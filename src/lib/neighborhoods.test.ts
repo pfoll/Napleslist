@@ -30,6 +30,9 @@ const EXPECTED = [
   ["north-naples", "North Naples"],
   ["briarwood", "Briarwood"],
   ["port-royal", "Port Royal"],
+  ["golden-gate-estates", "Golden Gate Estates"],
+  ["east-naples", "East Naples"],
+  ["marco-island", "Marco Island"],
 ] as const;
 
 const FIXTURE_CATEGORIES = [
@@ -74,20 +77,29 @@ function fixtureCatalog(count = 58): Vendor[] {
 }
 
 describe("naples neighborhood hubs", () => {
-  it("publishes all six neighborhood slugs with unique SEO copy and zero em dashes", () => {
+  it("publishes all neighborhood slugs with unique SEO copy and zero em dashes", () => {
     assert.deepEqual([...NEIGHBORHOOD_SLUGS], EXPECTED.map(([slug]) => slug));
-    assert.equal(listNeighborhoods().length, 6);
+    assert.equal(listNeighborhoods().length, 9);
     const titles = new Set<string>();
     const descriptions = new Set<string>();
     for (const [slug, name] of EXPECTED) {
       const neighborhood = getNeighborhood(slug);
       assert.ok(neighborhood, slug);
       assert.equal(neighborhood?.name, name);
-      assert.equal(
-        neighborhoodPageTitle(name),
-        `Home Services in ${name}, Naples FL | Naples List`,
-      );
-      assert.equal(neighborhood?.title, neighborhoodPageTitle(name));
+      if (slug === "marco-island") {
+        assert.equal(neighborhood?.title, "Home Services on Marco Island, FL | Naples List");
+      } else if (slug === "golden-gate-estates") {
+        assert.equal(
+          neighborhood?.title,
+          "Home Services in Golden Gate Estates, Naples | Naples List",
+        );
+      } else {
+        assert.equal(
+          neighborhoodPageTitle(name),
+          `Home Services in ${name}, Naples FL | Naples List`,
+        );
+        assert.equal(neighborhood?.title, neighborhoodPageTitle(name));
+      }
       titles.add(neighborhood!.title);
       descriptions.add(neighborhood!.description);
       const blob = JSON.stringify(neighborhood);
@@ -95,9 +107,10 @@ describe("naples neighborhood hubs", () => {
       assert.match(neighborhood!.description, new RegExp(name));
       assert.equal(neighborhood!.faqs.length, 3, slug);
       assert.ok(neighborhood!.priorityCategories.length >= 4, slug);
+      assert.ok(neighborhood!.relatedGuideSlugs.length >= 3, slug);
     }
-    assert.equal(titles.size, 6);
-    assert.equal(descriptions.size, 6);
+    assert.equal(titles.size, 9);
+    assert.equal(descriptions.size, 9);
   });
 
   it("keeps pairwise neighborhood copy overlap strictly under 35 percent", () => {
@@ -111,7 +124,7 @@ describe("naples neighborhood hubs", () => {
         assert.equal(faq.answer.includes("—"), false);
       }
     }
-    assert.equal(questions.size, 18);
+    assert.equal(questions.size, 27);
 
     for (let i = 0; i < hubs.length; i += 1) {
       for (let j = i + 1; j < hubs.length; j += 1) {
@@ -163,7 +176,7 @@ describe("naples neighborhood hubs", () => {
     const catalogs = [seedVendors, fixtureCatalog(58)];
     for (const catalog of catalogs) {
       const pairs = neighborhoodPairwiseVendorOverlap(catalog, 10);
-      assert.equal(pairs.length, 15);
+      assert.equal(pairs.length, 36);
       for (const pair of pairs) {
         const left = selectNeighborhoodVendors(catalog, pair.left, 10);
         const right = selectNeighborhoodVendors(catalog, pair.right, 10);
@@ -184,9 +197,13 @@ describe("naples neighborhood hubs", () => {
       const faqJsonLd = neighborhoodFaqJsonLd(neighborhood.faqs);
       assert.equal(jsonLd["@context"], "https://schema.org");
       assert.equal(jsonLd["@type"], "CollectionPage");
-      assert.equal(jsonLd.areaServed, `${neighborhood.name}, Naples, FL`);
+      const areaServed =
+        neighborhood.slug === "marco-island"
+          ? "Marco Island, FL"
+          : `${neighborhood.name}, Naples, FL`;
+      assert.equal(jsonLd.areaServed, areaServed);
       assert.equal(jsonLd.url, `https://napleslist.com/neighborhoods/${neighborhood.slug}`);
-      assert.equal(jsonLd.about.name, `${neighborhood.name}, Naples, FL`);
+      assert.equal(jsonLd.about.name, areaServed);
       assert.equal(jsonLd.mainEntity["@type"], "ItemList");
       assert.equal(jsonLd.mainEntity.numberOfItems, vendors.length);
       assert.ok(vendors.length >= 8 && vendors.length <= 12, neighborhood.slug);
@@ -209,7 +226,7 @@ describe("naples neighborhood hubs", () => {
     }
   });
 
-  it("renders curated vendors, FAQs, CollectionPage JSON-LD, and Top 7 category links", () => {
+  it("renders curated vendors, FAQs, CollectionPage JSON-LD, and per-hub trade links", () => {
     const page = readFileSync(
       new URL("../app/neighborhoods/[slug]/page.tsx", import.meta.url),
       "utf8",
@@ -218,22 +235,13 @@ describe("naples neighborhood hubs", () => {
     assert.equal(page.includes("neighborhoodFaqJsonLd"), true);
     assert.equal(page.includes("generateMetadata"), true);
     assert.equal(page.includes("pageSocialMetadata"), true);
-    assert.equal(page.includes("TOP_CATEGORY_GUIDE_SLUGS"), true);
+    assert.equal(page.includes("priorityCategories"), true);
+    assert.equal(page.includes("relatedGuides"), true);
+    assert.equal(page.includes("Related guides"), true);
     assert.equal(page.includes("selectNeighborhoodVendors"), true);
     assert.equal(page.includes("View all {publicVendors.length} Naples home-service pros"), true);
-    assert.equal(page.includes("Home"), true);
-    assert.equal(page.includes("/services"), true);
+    assert.equal(page.includes("/neighborhoods"), true);
+    assert.equal(page.includes("TOP_CATEGORY_GUIDE_SLUGS"), false);
     assert.equal(page.includes("—"), false);
-    for (const slug of [
-      "air-duct-dryer-vent-cleaning",
-      "mobile-detailing-ceramic-coating",
-      "mold-inspection-remediation",
-      "hurricane-shutters",
-      "lawn-landscaping",
-      "impact-windows-doors",
-      "painting",
-    ]) {
-      assert.equal(page.includes("TOP_CATEGORY_GUIDE_SLUGS") || page.includes(slug), true);
-    }
   });
 });

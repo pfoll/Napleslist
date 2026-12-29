@@ -85,6 +85,12 @@ function collectIndexableMeta() {
       description:
         "Local Naples and Collier County homeowner guides: cost ranges, hurricane-season prep, snowbird house closing, and hiring checks.",
     },
+    {
+      url: "https://napleslist.com/neighborhoods",
+      title: "Naples Neighborhood Home Services | Naples List",
+      description:
+        "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.",
+    },
   ];
 
   for (const issue of newsletterIssues) {
@@ -105,8 +111,8 @@ function collectIndexableMeta() {
   for (const neighborhood of listNeighborhoods()) {
     pages.push({
       url: `https://napleslist.com/neighborhoods/${neighborhood.slug}`,
-      title: neighborhoodPageTitle(neighborhood.name),
-      description: neighborhoodPageDescription(neighborhood.name, neighborhood.description),
+      title: neighborhood.title,
+      description: neighborhood.description,
     });
   }
   for (const category of activeServiceCategories(seedVendors)) {
@@ -241,18 +247,18 @@ describe("SEO baseline invariants", () => {
     assert.equal(String(terra.blurb).includes("329-7657"), false);
   });
 
-  it("redirects /neighborhoods and noindexes directory pages", () => {
+  it("serves a neighborhoods index and noindexes directory pages", () => {
     const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
     assert.equal(
       config.includes('{ source: "/neighborhoods", destination: "/services", permanent: true }'),
-      true,
-    );
-    assert.equal(
-      config.includes('{ source: "/neighborhoods/", destination: "/services", permanent: true }'),
-      true,
+      false,
     );
     const page = readFileSync(new URL("../app/neighborhoods/page.tsx", import.meta.url), "utf8");
-    assert.equal(page.includes('permanentRedirect("/services")'), true);
+    assert.equal(page.includes("Naples Area Neighborhoods"), true);
+    assert.equal(page.includes("neighborhoodsIndexJsonLd"), true);
+    assert.equal(page.includes('permanentRedirect("/services")'), false);
+    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
+    assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
     const directory = readFileSync(
       new URL("../app/directory/[category]/page.tsx", import.meta.url),
       "utf8",
@@ -261,7 +267,6 @@ describe("SEO baseline invariants", () => {
     assert.equal(directory.includes("follow: true"), true);
     const robots = readFileSync(new URL("../app/robots.ts", import.meta.url), "utf8");
     assert.equal(robots.toLowerCase().includes("directory"), false);
-    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
     assert.equal(urls.some((url) => url.includes("/directory/")), false);
   });
 
