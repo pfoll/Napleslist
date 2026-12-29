@@ -1,4 +1,6 @@
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import { sendStripeUnpaidCheckoutAlert } from "@/lib/lead-alerts";
+import { todayIso } from "@/lib/studio-dates";
 import {
   getBillingDedupeStore,
   type BillingEventRecord,
@@ -343,6 +345,60 @@ function vendorPatchForPayment(input: {
     stripeSubscriptionId:
       input.subscriptionId ?? input.vendor.stripeSubscriptionId ?? null,
     email: input.vendor.email,
+    activatedAt: input.vendor.activatedAt ?? todayIso(),
+  };
+}
+
+let stripeProcessFaultForTests: (() => void) | null = null;
+
+export function setStripeProcessFaultForTests(fault: (() => void) | null): void {
+  stripeProcessFaultForTests = fault;
+}
+
+function unpaidCheckoutException(input: {
+  checkoutSessionId: string | null;
+  customerId: string | null;
+  email: string | null;
+  businessName: string | null;
+}): ExceptionItem {
+  const entityLabel = input.businessName || input.email || "New Stripe customer";
+  const entityToken = normalizeName(
+    input.customerId || input.email || input.checkoutSessionId || "x",
+  ).replace(/\s+/g, "-");
+  return {
+    id: `ex-stripe-unpaid-${entityToken}`,
+    type: "founding-pitch",
+    entityId: `stripe-unpaid-${input.customerId || input.email || input.checkoutSessionId || "x"}`,
+    entityLabel,
+    title: `${entityLabel} checkout payment is unpaid`,
+    why: "checkout.session.completed arrived with payment_status unpaid. The vendor stays inactive until the payment clears.",
+    confidence: 0.95,
+    evidence: [{ label: "Studio vendors", href: "/admin/vendors" }],
+    impact: "ACH pending · listing unpublished",
+    revenueImpact: 0,
+    recommendation:
+      "Watch for the bank transfer to clear. Do not activate the vendor from this unpaid checkout.",
+    status: "open",
+    reasonCode: "REV_FOUNDING_BATCH",
+    scoring: {
+      mrrAtStake: 0,
+      dealKind: "preferred",
+      inactiveEntity: true,
+      wrongContact: false,
+      parkedUrl: false,
+      lowReview: false,
+      preferredListing: true,
+      hoursToDeadline: 4,
+      ownerOperated: true,
+      liveProfile: false,
+      unverified: true,
+      anchorsOpen: 1,
+      preferredOpen: 2,
+      lastPreferredSeat: false,
+      effortMinutes: 15,
+      listingTier: "preferred",
+    },
+    agentStatus: "idle",
   };
 }
 
@@ -416,14 +472,22 @@ export async function processStripeEvent(
   }
   if (claim === "duplicate") {
     const existing = await dedupe.getEvent(eventId);
+    if (existing?.state !== "processed") {
+      return {
+        handled: false,
+        duplicate: false,
+        eventType,
+        vendorId: null,
+        createdExceptionId: null,
+        storageUnavailable: true,
+      };
+    }
     return {
       handled: true,
       duplicate: true,
       eventType,
       vendorId: null,
       createdExceptionId: null,
-      // Already processed or pending — acknowledge duplicates with 200.
-      ...(existing?.state === "pending" ? {} : {}),
     };
   }
 
@@ -439,6 +503,7 @@ export async function processStripeEvent(
   }
 
   try {
+    stripeProcessFaultForTests?.();
     const object = asRecord(asRecord(event.data)?.object) ?? {};
     const vendors = await listVendors();
     const ledger = await listStripeSubscriptions();
@@ -781,6 +846,17 @@ export async function processStripeEvent(
       mode === "payment"
     ) {
       if (paymentStatus && paymentStatus !== "paid") {
+        if (eventType === "checkout.session.completed" && paymentStatus === "unpaid") {
+          return finishUnpaidCheckout({
+            dedupe,
+            eventId,
+            eventType,
+            checkoutSessionId,
+            customerId,
+            email,
+            businessName,
+          });
+        }
         await dedupe.markProcessed(eventId);
         return {
           handled: true,
@@ -870,6 +946,17 @@ export async function processStripeEvent(
       mode === "subscription" &&
       paymentStatus !== "paid"
     ) {
+      if (paymentStatus === "unpaid") {
+        return finishUnpaidCheckout({
+          dedupe,
+          eventId,
+          eventType,
+          checkoutSessionId,
+          customerId,
+          email,
+          businessName,
+        });
+      }
       await dedupe.markProcessed(eventId);
       return {
         handled: true,
@@ -1171,7 +1258,12 @@ export async function processStripeEvent(
       createdExceptionId: committed.duplicate ? null : exception?.id ?? null,
     };
   } catch {
-    // Processing failed after durable intake — signal 503 so Stripe retries.
+    // Processing failed after the pending claim. Clear it so the Stripe retry is not skipped.
+    try {
+      await dedupe.releaseEvent(eventId);
+    } catch {
+      // The pending TTL still lets a later retry reclaim the event.
+    }
     return {
       handled: false,
       duplicate: false,
@@ -1181,4 +1273,39 @@ export async function processStripeEvent(
       storageUnavailable: true,
     };
   }
+}
+
+async function finishUnpaidCheckout(input: {
+  dedupe: NonNullable<ReturnType<typeof getBillingDedupeStore>>;
+  eventId: string;
+  eventType: string;
+  checkoutSessionId: string | null;
+  customerId: string | null;
+  email: string | null;
+  businessName: string | null;
+}): Promise<StripeProcessResult> {
+  let exception: ExceptionItem | undefined = unpaidCheckoutException(input);
+  const alreadyOpen = await existingOnboardingException(exception.entityId);
+  if (alreadyOpen) exception = undefined;
+  const committed = await commitStripeProcessing({
+    eventId: input.eventId,
+    exception,
+    skipVendorActivation: true,
+  });
+  if (!committed.duplicate) {
+    await sendStripeUnpaidCheckoutAlert({
+      eventId: input.eventId,
+      sessionId: input.checkoutSessionId,
+      email: input.email,
+      businessName: input.businessName,
+    });
+  }
+  await input.dedupe.markProcessed(input.eventId);
+  return {
+    handled: true,
+    duplicate: committed.duplicate,
+    eventType: input.eventType,
+    vendorId: null,
+    createdExceptionId: committed.duplicate ? null : exception?.id ?? null,
+  };
 }

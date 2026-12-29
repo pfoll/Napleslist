@@ -206,6 +206,39 @@ async function recordLeadAlertFailure(input: {
   }
 }
 
+export async function sendStripeUnpaidCheckoutAlert(input: {
+  eventId: string;
+  sessionId: string | null;
+  email: string | null;
+  businessName: string | null;
+}): Promise<{ sent: boolean; skipped: boolean; reason: string | null }> {
+  const apiKey = readResendApiKey();
+  if (!apiKey) {
+    return { sent: false, skipped: true, reason: "RESEND_API_KEY is unset" };
+  }
+  const label = input.businessName || input.email || "A Stripe customer";
+  const result = await postResendEmail(apiKey, {
+    from: LEAD_ALERT_FROM,
+    to: [LEAD_ALERT_TO],
+    reply_to: PUBLIC_CONTACT_EMAIL,
+    subject: `Unpaid Stripe checkout for ${label}`,
+    text: [
+      `${label} finished checkout, but Stripe reported payment_status unpaid.`,
+      "The vendor was not activated.",
+      `Event: ${input.eventId}`,
+      input.sessionId ? `Checkout session: ${input.sessionId}` : null,
+      input.email ? `Email: ${input.email}` : null,
+      "Bank transfers can take 3-5 business days to clear. Review the Studio exception before granting access.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  });
+  if (!result.ok) {
+    return { sent: false, skipped: false, reason: result.reason };
+  }
+  return { sent: true, skipped: false, reason: null };
+}
+
 export async function sendLeadAlert(
   application: Application,
   vendor?: Vendor | null,

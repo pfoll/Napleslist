@@ -1,4 +1,11 @@
-import { addCalendarDays, calendarDaysBetween, isCalendarDate, todayIso } from "@/lib/studio-dates";
+import {
+  addCalendarDays,
+  addCalendarMonths,
+  calendarDaysBetween,
+  isCalendarDate,
+  todayIso,
+} from "@/lib/studio-dates";
+import { isPaidVendor } from "@/lib/vendor-stage-filter";
 import type { StudioBatchState } from "@/lib/studio-ops-batch";
 import type { RelationshipContact } from "@/lib/relationships";
 import {
@@ -15,7 +22,10 @@ export type TodayFollowUpKind =
   | "exception"
   | "application"
   | "billing"
-  | "license";
+  | "license"
+  | "coi"
+  | "revoke"
+  | "renewal";
 
 export type TodayQueueItem = {
   id: string;
@@ -36,6 +46,8 @@ export type TodayAgenda = {
   callsDue: TodayQueueItem[];
   followUps: TodayQueueItem[];
   licenseAlerts: TodayQueueItem[];
+  revokeTasks: TodayQueueItem[];
+  renewalReminders: TodayQueueItem[];
   openReviews: TodayQueueItem[];
 };
 
@@ -74,24 +86,76 @@ function derivedUnansweredFollowUp(
   return due;
 }
 
-function licenseAlertFor(
+function expiryAlertFor(
   vendor: Vendor,
   today: string,
+  kind: "license" | "coi",
+  expiresRaw: string | null | undefined,
   horizonDays = 45,
 ): TodayQueueItem | null {
-  const expires = vendor.licenseExpiresAt?.trim();
+  const expires = expiresRaw?.trim();
   if (!expires || !isCalendarDate(expires)) return null;
   const days = calendarDaysBetween(today, expires);
   if (days > horizonDays) return null;
   return {
-    id: `license-${vendor.id}`,
+    id: `${kind}-${vendor.id}`,
     vendorId: vendor.id,
     vendorSlug: vendor.slug,
     label: vendor.displayName,
-    subtitle: `License expires ${expires}`,
-    kind: "license",
+    subtitle: kind === "license" ? `License expires ${expires}` : `COI expires ${expires}`,
+    kind,
     dueDate: expires,
     overdue: expires < today,
+  };
+}
+
+function revokeTaskFor(vendor: Vendor, today: string): TodayQueueItem | null {
+  const lapsed: string[] = [];
+  const licenseExpires = vendor.licenseExpiresAt?.trim();
+  if (licenseExpires && isCalendarDate(licenseExpires)) {
+    const revokeOn = addCalendarDays(licenseExpires, 14);
+    if (today >= revokeOn) lapsed.push(`license expired ${licenseExpires}`);
+  }
+  const coiExpires = vendor.coiExpiresAt?.trim();
+  if (coiExpires && isCalendarDate(coiExpires)) {
+    const revokeOn = addCalendarDays(coiExpires, 14);
+    if (today >= revokeOn) lapsed.push(`COI expired ${coiExpires}`);
+  }
+  if (lapsed.length === 0) return null;
+  const dueCandidates = [licenseExpires, coiExpires]
+    .filter((value): value is string => Boolean(value && isCalendarDate(value)))
+    .map((value) => addCalendarDays(value, 14))
+    .sort();
+  return {
+    id: `revoke-${vendor.id}`,
+    vendorId: vendor.id,
+    vendorSlug: vendor.slug,
+    label: vendor.displayName,
+    subtitle: `Revoke seal: ${lapsed.join("; ")}`,
+    kind: "revoke",
+    dueDate: dueCandidates[0] ?? today,
+    overdue: true,
+  };
+}
+
+function renewalReminderFor(vendor: Vendor, today: string): TodayQueueItem | null {
+  if (!isPaidVendor(vendor)) return null;
+  const activated = vendor.activatedAt?.trim();
+  if (!activated || !isCalendarDate(activated)) return null;
+  const termEnd = addCalendarMonths(activated, 12);
+  const daysUntil = calendarDaysBetween(today, termEnd);
+  if (daysUntil > 60) return null;
+  const window = daysUntil > 30 ? 60 : 30;
+  const dueDate = addCalendarDays(termEnd, -window);
+  return {
+    id: `renewal-${window}-${vendor.id}`,
+    vendorId: vendor.id,
+    vendorSlug: vendor.slug,
+    label: vendor.displayName,
+    subtitle: `Founding term ends ${termEnd}. ${window}-day renewal reminder.`,
+    kind: "renewal",
+    dueDate,
+    overdue: today > termEnd,
   };
 }
 
@@ -124,6 +188,8 @@ export function buildTodayAgenda(input: {
   const followUps: TodayQueueItem[] = [];
   const callsDue: TodayQueueItem[] = [];
   const licenseAlerts: TodayQueueItem[] = [];
+  const revokeTasks: TodayQueueItem[] = [];
+  const renewalReminders: TodayQueueItem[] = [];
   const openReviews: TodayQueueItem[] = [];
 
   for (const interaction of interactions) {
@@ -237,14 +303,25 @@ export function buildTodayAgenda(input: {
       dueDate: today,
       overdue: true,
     });
-    const license = licenseAlertFor(vendor, today);
+    const license = expiryAlertFor(vendor, today, "license", vendor.licenseExpiresAt);
     if (license) licenseAlerts.push(license);
+    const coi = expiryAlertFor(vendor, today, "coi", vendor.coiExpiresAt);
+    if (coi) licenseAlerts.push(coi);
   }
 
   for (const vendor of vendors) {
-    if (licenseAlerts.some((item) => item.vendorId === vendor.id)) continue;
-    const license = licenseAlertFor(vendor, today);
-    if (license) licenseAlerts.push(license);
+    if (!licenseAlerts.some((item) => item.id === `license-${vendor.id}`)) {
+      const license = expiryAlertFor(vendor, today, "license", vendor.licenseExpiresAt);
+      if (license) licenseAlerts.push(license);
+    }
+    if (!licenseAlerts.some((item) => item.id === `coi-${vendor.id}`)) {
+      const coi = expiryAlertFor(vendor, today, "coi", vendor.coiExpiresAt);
+      if (coi) licenseAlerts.push(coi);
+    }
+    const revoke = revokeTaskFor(vendor, today);
+    if (revoke) revokeTasks.push(revoke);
+    const renewal = renewalReminderFor(vendor, today);
+    if (renewal) renewalReminders.push(renewal);
   }
 
   const dispatchedDecisions = decisions.filter((row) => row.agentStatus === "dispatched");
@@ -271,6 +348,8 @@ export function buildTodayAgenda(input: {
       a.dueDate.localeCompare(b.dueDate),
     ),
     licenseAlerts: licenseAlerts.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+    revokeTasks: revokeTasks.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+    renewalReminders: renewalReminders.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
     openReviews: dedupeByVendor(openReviews),
   };
 }

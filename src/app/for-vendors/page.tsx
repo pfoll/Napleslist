@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
@@ -54,9 +55,10 @@ const CPC_ROWS = [
 export default async function ForVendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ claim?: string; enrolled?: string }>;
+  searchParams: Promise<{ claim?: string; enrolled?: string; payment?: string }>;
 }) {
-  const { claim, enrolled } = await searchParams;
+  const { claim, enrolled, payment } = await searchParams;
+  const paymentPending = enrolled === "pending" || payment === "pending";
   const publicVendors = await getCachedPublicVendors();
   const claimBusinessName = claim
     ? publicVendors.find((vendor) => vendor.slug === claim)?.displayName ??
@@ -86,7 +88,19 @@ export default async function ForVendorsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
-      {enrolled === "true" ? (
+      {paymentPending ? (
+        <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
+          <div className="container-nl">
+            <p className="eyebrow text-[#1f7a4d]">Payment pending</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#1f2a2e]">
+              Payment received, bank transfers take 3-5 business days to clear.
+            </h2>
+            <p className="mt-2 max-w-3xl text-[var(--muted)]">
+              Your seat stays inactive until the bank transfer clears. Patrick will follow up after the payment is confirmed.
+            </p>
+          </div>
+        </section>
+      ) : enrolled === "true" ? (
         <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
           <div className="container-nl">
             <p className="eyebrow text-[#1f7a4d]">Enrollment confirmed</p>
@@ -269,6 +283,15 @@ export default async function ForVendorsPage({
               </p>
             ) : null}
             <p className="mt-3 text-[var(--muted)]">{tier.summary}</p>
+            {tier.id !== "basic" ? (
+              <p className="mt-3 text-sm text-[var(--muted)]">
+                Paid seats follow the{" "}
+                <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+                  Vendor Membership Agreement
+                </Link>
+                .
+              </p>
+            ) : null}
             <ul className="mt-4 space-y-2">
               {tier.includes.map((item) => (
                 <li key={item}>· {item}</li>
@@ -309,8 +332,25 @@ export default async function ForVendorsPage({
                 </StripeCheckoutButton>
               ) : null}
             </div>
+            {tier.id !== "basic" ? (
+              <p className="mt-3 text-sm">
+                <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+                  Read the vendor terms
+                </Link>{" "}
+                before you pay.
+              </p>
+            ) : null}
           </article>
         ))}
+      </section>
+      <section className="container-nl pb-4">
+        <p className="text-sm text-[var(--muted)]">
+          Pricing and payment are covered by the{" "}
+          <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+            Vendor Membership Agreement
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="container-nl py-16">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireStudioPage } from "@/lib/admin-auth";
 import { readLatestReferralSnapshot } from "@/lib/referral-store";
+import { referralCountLabel } from "@/lib/referral-labels";
 import {
   snapshotIsStale,
   REFERRAL_COUNT_KEYS,
@@ -81,7 +82,7 @@ export default async function AdminReferralsPage() {
             <tr>
               <th className="py-2">Vendor</th>
               {REFERRAL_COUNT_KEYS.map((key) => (
-                <th key={key} className="py-2">{key}</th>
+                <th key={key} className="py-2">{referralCountLabel(key)}</th>
               ))}
               <th className="py-2">Report</th>
             </tr>
@@ -109,7 +110,7 @@ export default async function AdminReferralsPage() {
               {vendorRows.flatMap((vendor) =>
                 vendor.daily.map((day) => (
                   <li key={`${vendor.vendorId}-${day.date}`}>
-                    {vendor.slug} {day.date}: views {day.profile_view}, calls {day.call_click}, sites {day.website_click}, quotes {day.quote_request}
+                    {vendor.slug} {day.date}: Profile views {day.profile_view}, Calls {day.call_click}, Website visits {day.website_click}, Quote requests {day.quote_request}, Texts {day.sms_click}, Newsletter clicks {day.newsletter_click}
                   </li>
                 )),
               )}
@@ -127,7 +128,7 @@ export default async function AdminReferralsPage() {
                 <tr>
                   <th className="py-2">Category</th>
                   {REFERRAL_COUNT_KEYS.map((key) => (
-                    <th key={key} className="py-2">{key}</th>
+                    <th key={key} className="py-2">{referralCountLabel(key)}</th>
                   ))}
                 </tr>
               </thead>

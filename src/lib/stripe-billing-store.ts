@@ -2,6 +2,8 @@ import { Redis } from "@upstash/redis";
 import { recordOpsCommand } from "@/lib/ops-usage";
 
 const EVENT_TTL_SECONDS = 40 * 24 * 60 * 60; // ≥ 35 days
+/** Pending claims expire quickly so a crash cannot block Stripe retries. */
+export const PENDING_EVENT_TTL_SECONDS = 5 * 60;
 const EVENT_PREFIX = "ops:v1:billing:event:";
 
 export type BillingEventRecord = {
@@ -17,6 +19,8 @@ export type BillingDedupeStore = {
   /** SETNX-style claim. Returns true if this caller owns the event. */
   claimEvent(eventId: string, record: BillingEventRecord): Promise<"claimed" | "duplicate" | "unavailable">;
   markProcessed(eventId: string): Promise<void>;
+  /** Drop a pending claim after processing fails so Stripe can retry. */
+  releaseEvent(eventId: string): Promise<void>;
   getEvent(eventId: string): Promise<BillingEventRecord | null>;
 };
 
@@ -31,11 +35,20 @@ function memoryMap(): Map<string, BillingEventRecord> {
   return g.__naplesBillingMemory;
 }
 
+function pendingIsStale(record: BillingEventRecord, now = Date.now()): boolean {
+  if (record.state !== "pending") return false;
+  const received = Date.parse(record.receivedAt);
+  if (!Number.isFinite(received)) return true;
+  return now - received >= PENDING_EVENT_TTL_SECONDS * 1000;
+}
+
 export function createMemoryBillingDedupeStore(): BillingDedupeStore {
   return {
     async claimEvent(eventId, record) {
       const map = memoryMap();
-      if (map.has(eventId)) return "duplicate";
+      const existing = map.get(eventId);
+      if (existing?.state === "processed") return "duplicate";
+      if (existing?.state === "pending" && !pendingIsStale(existing)) return "duplicate";
       map.set(eventId, record);
       return "claimed";
     },
@@ -43,6 +56,11 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
       const map = memoryMap();
       const existing = map.get(eventId);
       if (existing) map.set(eventId, { ...existing, state: "processed" });
+    },
+    async releaseEvent(eventId) {
+      const map = memoryMap();
+      const existing = map.get(eventId);
+      if (existing?.state === "pending") map.delete(eventId);
     },
     async getEvent(eventId) {
       return memoryMap().get(eventId) ?? null;
@@ -52,6 +70,19 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
 
 function upstashConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.KV_REST_API_URL?.trim() && env.KV_REST_API_TOKEN?.trim());
+}
+
+function parseRecord(raw: unknown): BillingEventRecord | null {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as BillingEventRecord;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof raw === "object") return raw as BillingEventRecord;
+  return null;
 }
 
 export function createUpstashBillingDedupeStore(
@@ -69,9 +100,25 @@ export function createUpstashBillingDedupeStore(
         const key = `${EVENT_PREFIX}${eventId}`;
         const ok = await redis.set(key, JSON.stringify(record), {
           nx: true,
-          ex: EVENT_TTL_SECONDS,
+          ex: PENDING_EVENT_TTL_SECONDS,
         });
-        return ok ? "claimed" : "duplicate";
+        if (ok) return "claimed";
+        recordOpsCommand("get");
+        const existing = parseRecord(await redis.get<string>(key));
+        if (!existing) {
+          const retry = await redis.set(key, JSON.stringify(record), {
+            nx: true,
+            ex: PENDING_EVENT_TTL_SECONDS,
+          });
+          return retry ? "claimed" : "duplicate";
+        }
+        if (existing.state === "processed") return "duplicate";
+        if (existing.state === "pending" && pendingIsStale(existing)) {
+          recordOpsCommand("set");
+          await redis.set(key, JSON.stringify(record), { ex: PENDING_EVENT_TTL_SECONDS });
+          return "claimed";
+        }
+        return "duplicate";
       } catch {
         return "unavailable";
       }
@@ -79,10 +126,8 @@ export function createUpstashBillingDedupeStore(
     async markProcessed(eventId) {
       recordOpsCommand("get");
       const key = `${EVENT_PREFIX}${eventId}`;
-      const raw = await redis.get<string>(key);
-      if (!raw) return;
-      const parsed =
-        typeof raw === "string" ? (JSON.parse(raw) as BillingEventRecord) : (raw as BillingEventRecord);
+      const parsed = parseRecord(await redis.get<string>(key));
+      if (!parsed) return;
       recordOpsCommand("set");
       await redis.set(
         key,
@@ -90,13 +135,17 @@ export function createUpstashBillingDedupeStore(
         { ex: EVENT_TTL_SECONDS },
       );
     },
+    async releaseEvent(eventId) {
+      recordOpsCommand("get");
+      const key = `${EVENT_PREFIX}${eventId}`;
+      const parsed = parseRecord(await redis.get<string>(key));
+      if (parsed?.state !== "pending") return;
+      recordOpsCommand("del");
+      await redis.del(key);
+    },
     async getEvent(eventId) {
       recordOpsCommand("get");
-      const raw = await redis.get<string>(`${EVENT_PREFIX}${eventId}`);
-      if (!raw) return null;
-      return typeof raw === "string"
-        ? (JSON.parse(raw) as BillingEventRecord)
-        : (raw as BillingEventRecord);
+      return parseRecord(await redis.get<string>(`${EVENT_PREFIX}${eventId}`));
     },
   };
 }

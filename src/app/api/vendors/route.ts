@@ -2,9 +2,17 @@ import { NextResponse } from "next/server";
 import { runStorageAware } from "@/lib/storage-http";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
-import { deleteVendor, ensureFoundingPitchQueue, getVendorBySlug, listVendorEvents, listVendors, updateVendor, upsertVendor } from "@/lib/store";
+import { deleteVendor, ensureFoundingPitchQueue, getVendorById, getVendorBySlug, listVendorEvents, listVendors, updateVendor, upsertVendor } from "@/lib/store";
 import { normalizeVendorCategory } from "@/lib/store";
+import { todayIso } from "@/lib/studio-dates";
 import type { Vendor } from "@/lib/types";
+import { sealIssueBlockReason } from "@/lib/vendor-vetting";
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullable()
+  .optional();
 
 const vendorSchema = z.object({
   id: z.string().optional(),
@@ -39,6 +47,20 @@ const vendorSchema = z.object({
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
   studioLicenseChecked: z.boolean().optional(),
+  licenseVerifiedAt: isoDate,
+  licenseExpiresAt: isoDate,
+  licenseCheckNotes: z.string().nullable().optional(),
+  coiCarrier: z.string().nullable().optional(),
+  coiExpiresAt: isoDate,
+  coiVerifiedAt: isoDate,
+  coiNotes: z.string().nullable().optional(),
+  reviewScanDone: z.boolean().optional(),
+  reviewScanAt: isoDate,
+  reviewScanNotes: z.string().nullable().optional(),
+  sealIssued: z.boolean().optional(),
+  sealIssuedAt: isoDate,
+  sealRevokedAt: isoDate,
+  activatedAt: isoDate,
   demandCategory: z.string().nullable().optional(),
   billingStatus: z.enum(["active", "past_due", "canceled"]).optional(),
   stripeCustomerId: z.string().nullable().optional(),
@@ -101,8 +123,30 @@ export async function POST(request: Request) {
       verifiedLicense: data.verifiedLicense ?? existing?.verifiedLicense ?? false,
       studioLicenseChecked:
         data.studioLicenseChecked ?? existing?.studioLicenseChecked ?? false,
+      licenseVerifiedAt: data.licenseVerifiedAt ?? existing?.licenseVerifiedAt ?? null,
+      licenseExpiresAt: data.licenseExpiresAt ?? existing?.licenseExpiresAt ?? null,
+      licenseCheckNotes: data.licenseCheckNotes ?? existing?.licenseCheckNotes ?? null,
+      coiCarrier: data.coiCarrier ?? existing?.coiCarrier ?? null,
+      coiExpiresAt: data.coiExpiresAt ?? existing?.coiExpiresAt ?? null,
+      coiVerifiedAt: data.coiVerifiedAt ?? existing?.coiVerifiedAt ?? null,
+      coiNotes: data.coiNotes ?? existing?.coiNotes ?? null,
+      reviewScanDone: data.reviewScanDone ?? existing?.reviewScanDone ?? false,
+      reviewScanAt: data.reviewScanAt ?? existing?.reviewScanAt ?? null,
+      reviewScanNotes: data.reviewScanNotes ?? existing?.reviewScanNotes ?? null,
+      sealIssued: data.sealIssued ?? existing?.sealIssued ?? false,
+      sealIssuedAt: data.sealIssuedAt ?? existing?.sealIssuedAt ?? null,
+      sealRevokedAt: data.sealRevokedAt ?? existing?.sealRevokedAt ?? null,
+      activatedAt: data.activatedAt ?? existing?.activatedAt ?? null,
       demandCategory: data.demandCategory ?? existing?.demandCategory ?? null,
     };
+    if (vendor.sealIssued === true && existing?.sealIssued !== true) {
+      const blocked = sealIssueBlockReason(vendor);
+      if (blocked) {
+        return NextResponse.json({ error: blocked }, { status: 400 });
+      }
+      vendor.sealIssuedAt = vendor.sealIssuedAt ?? todayIso();
+      vendor.sealRevokedAt = null;
+    }
     try {
       const saved = await upsertVendor(vendor);
       await ensureFoundingPitchQueue();
@@ -157,7 +201,32 @@ export async function PATCH(request: Request) {
         Object.prototype.hasOwnProperty.call(submitted, key),
       ),
     ) as Partial<Vendor>;
-    const vendor = await updateVendor(parsed.data.id, patch);
+    const current = await getVendorById(parsed.data.id);
+    if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (patch.sealIssued === true && current.sealIssued !== true) {
+      const blocked = sealIssueBlockReason({ ...current, ...patch });
+      if (blocked) {
+        return NextResponse.json({ error: blocked }, { status: 400 });
+      }
+      patch.sealIssuedAt = patch.sealIssuedAt ?? todayIso();
+      patch.sealRevokedAt = null;
+    }
+    if (patch.sealIssued === false && current.sealIssued === true) {
+      patch.sealRevokedAt = patch.sealRevokedAt ?? todayIso();
+    }
+    let vendor: Vendor | undefined;
+    try {
+      vendor = await updateVendor(parsed.data.id, patch);
+    } catch (error) {
+      const status =
+        error && typeof error === "object" && "status" in error
+          ? Number((error as { status: number }).status)
+          : 400;
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Could not save vendor" },
+        { status: status || 400 },
+      );
+    }
     if (!vendor) return NextResponse.json({ error: "Not found" }, { status: 404 });
     await ensureFoundingPitchQueue();
     return NextResponse.json({ vendor });

@@ -103,6 +103,8 @@ export function TodayStudio({
       agenda.callsDue.length +
       agenda.followUps.length +
       agenda.licenseAlerts.length +
+      agenda.revokeTasks.length +
+      agenda.renewalReminders.length +
       agenda.openReviews.length,
     [agenda],
   );
@@ -188,7 +190,19 @@ export function TodayStudio({
       <Section
         title="License expiry (45 days)"
         items={agenda.licenseAlerts}
-        empty="No licenses expiring in the next 45 days."
+        empty="No licenses or COI policies expiring in the next 45 days."
+        today={today}
+      />
+      <Section
+        title="Seal revoke tasks"
+        items={agenda.revokeTasks}
+        empty="No license or COI expiry has been lapsed for 14 days."
+        today={today}
+      />
+      <Section
+        title="Renewal reminders"
+        items={agenda.renewalReminders}
+        empty="No paid founding terms are 60 or 30 days from renewal."
         today={today}
       />
       <Section
