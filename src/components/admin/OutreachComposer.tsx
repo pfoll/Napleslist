@@ -396,7 +396,7 @@ export function OutreachComposer({
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
           {isEmail ? (
             <button type="button" className={primary} disabled={!canAct} data-testid={tid("save-hey")} onClick={() => void saveHey()}>
               {busy === "save_hey_draft" ? "Saving to HEY..." : channelCtaLabel("email")}
@@ -410,7 +410,7 @@ export function OutreachComposer({
           {channel === "call" ? (
             <>
               {telHref ? (
-                <a href={telHref} className={primary} data-testid={tid("open-quo")}>Open in Quo</a>
+                <a href={telHref} className={`${primary} mr-1`} data-testid={tid("open-quo")}>Open in Quo</a>
               ) : (
                 <button type="button" className={primary} disabled data-testid={tid("open-quo")}>Open in Quo</button>
               )}

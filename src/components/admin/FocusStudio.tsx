@@ -480,11 +480,14 @@ export function FocusStudio({
 
           <div className="mt-auto pt-3">
             <div className="border-t border-[var(--nl-border)] pt-2.5" data-testid="pipeline-contact-readiness">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[12.5px] font-medium text-[var(--nl-ink)]">Contact Readiness</h3>
-                <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--nl-ink-3)]">
-                  {pipeline.contactReadiness.provenance}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold text-[var(--nl-ink)]">Contact Readiness</p>
+                <ProvenancePill
+                  tag={{
+                    kind: pipeline.contactReadiness.provenance,
+                    title: "Counted from the contact and decision-maker details recorded for each vendor.",
+                  }}
+                />
               </div>
               <dl className="mt-1.5 grid grid-cols-3 gap-2">
                 {([

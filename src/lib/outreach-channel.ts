@@ -334,6 +334,11 @@ function tradeLabel(category: string | null | undefined): string {
     .join(" ");
 }
 
+/** Drops a legal-name aside such as "Hansen Painting (Hansen Painting Inc.)". */
+function shortName(value: string): string {
+  return value.replace(/\s*\([^)]*\)\s*$/, "").trim() || value;
+}
+
 function greeting(name?: string | null): string {
   const first = clean(name)?.split(/\s+/)[0];
   return first ? `Hi ${first}, ` : "Hi, ";
@@ -361,7 +366,7 @@ Naples List`,
 
 export function buildQuoSmsDraft(vendor: CopyVendor, firstName?: string | null): string {
   const hi = greeting(firstName);
-  const business = vendor.displayName;
+  const business = shortName(vendor.displayName);
   const trade = tradeLabel(vendor.category);
   const url = `napleslist.com/services/${vendor.slug}`;
   const candidates = [
@@ -400,7 +405,7 @@ export function buildQuoCallBullets(vendor: CopyVendor, name?: string | null): s
   const trade = tradeLabel(vendor.category);
   return [
     `Opener: ${greeting(name)}this is Patrick with Naples List. We connect local pros with ${callOpenerHook(vendor.category)}, with no lead auctions.`,
-    `Why ${vendor.displayName}: you're already listed on our ${trade} page. Our Founding Class opens Jan 15 with a few $99/mo Preferred seats and one Anchor seat for the trade.`,
+    `Why ${shortName(vendor.displayName)}: you're already listed on our ${trade} page. Our Founding Class opens Jan 15 with a few $99/mo Preferred seats and one Anchor seat for the trade.`,
     `Ask: Would you be open to me sending your live profile and the seat details so you can look before deciding?`,
   ].map(cleanOutreachCopy);
 }
