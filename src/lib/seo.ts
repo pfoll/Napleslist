@@ -500,6 +500,7 @@ const FL_LICENSE_CREDENTIAL_NAMES: Record<string, string> = {
   CCC: "Florida Certified Roofing Contractor",
   CUC: "Florida Certified Underground Utility Contractor",
   EC: "Florida Electrical Contractor",
+  ER: "Florida Registered Electrical Contractor",
   SCC: "Florida Specialty Structure Contractor",
   MRSA: "Florida Mold Assessor",
   MRSR: "Florida Mold Remediator",
@@ -522,7 +523,7 @@ function recordedLicenseNumber(
 
 function floridaLicenseCredentialName(license: string): string {
   const match = license.match(
-    /\b(CAC|CFC|CMC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|LCC|CUC|EC|RG|RF|RP|RB|RA|CF)(?=[\s#,]|$|\d)/i,
+    /\b(CAC|CFC|CMC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|LCC|CUC|EC|ER|RG|RF|RP|RB|RA|CF)(?=[\s#,]|$|\d)/i,
   );
   const prefix = match?.[1]?.toUpperCase() ?? "";
   return FL_LICENSE_CREDENTIAL_NAMES[prefix] ?? "Florida contractor license";

@@ -144,6 +144,7 @@ describe("normalizeVendorRecord and sanitizePublicVendor", () => {
       false,
     );
     assert.equal(hasRealFlLicense({ license: "CAC1822020, CFC1433227" }), true);
+    assert.equal(hasRealFlLicense({ license: "ER13016525" }), true);
     assert.equal(
       hasRealFlLicense(
         normalizeVendorRecord(
