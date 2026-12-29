@@ -53,12 +53,17 @@ function looksLikeInternalId(value: string): boolean {
   return /^(v-?[a-z0-9-]+|ex-[a-z0-9-]+|d-[a-z0-9-]+)$/i.test(raw);
 }
 
-function readableEntityLabel(
-  decision: DecisionRecord,
+/**
+ * Resolve Decision Ledger / learning-loop entity ids to a vendor name.
+ * Handles v10, v1, v-nlc2-<slug>, v-<timestamp>, and exception-linked ids.
+ */
+export function resolveStudioEntityLabel(
+  entityId: string | null | undefined,
   vendors: Vendor[],
-  exceptions: ExceptionItem[],
+  exceptions: ExceptionItem[] = [],
+  exceptionId?: string | null,
 ): string {
-  const raw = String(decision.entityId ?? "").trim();
+  const raw = String(entityId ?? "").trim();
 
   // Always look up the vendor by any ID form first (v10, v-nlc2-..., slug, name).
   const byVendor = vendors.find(
@@ -66,13 +71,14 @@ function readableEntityLabel(
       vendor.id === raw ||
       vendor.slug === raw ||
       vendor.displayName === raw ||
-      vendor.name === raw,
+      vendor.name === raw ||
+      (raw.startsWith("v-nlc2-") && vendor.slug === raw.slice("v-nlc2-".length)),
   );
   if (byVendor) return byVendor.displayName;
 
   const byException = exceptions.find(
     (item) =>
-      item.id === decision.exceptionId ||
+      (exceptionId && item.id === exceptionId) ||
       item.entityId === raw ||
       item.id === raw,
   );
@@ -82,6 +88,19 @@ function readableEntityLabel(
   // Readable free-text entity ids are fine; never surface raw record IDs.
   if (raw && !looksLikeInternalId(raw)) return raw;
   return "a Studio action";
+}
+
+function readableEntityLabel(
+  decision: DecisionRecord,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[],
+): string {
+  return resolveStudioEntityLabel(
+    decision.entityId,
+    vendors,
+    exceptions,
+    decision.exceptionId,
+  );
 }
 
 function decisionLabel(

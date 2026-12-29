@@ -20,6 +20,7 @@ export function DecisionMakerCard({
   model: DecisionMakerCardModel;
   testId?: string;
 }) {
+  const channelLabel = model.savedDraftLabel ?? model.emailTypeBadge;
   return (
     <section
       className="rounded-[14px] border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] p-3.5"
@@ -38,12 +39,15 @@ export function DecisionMakerCard({
         >
           {model.badge}
         </span>
-        {model.emailTypeBadge ? (
+        {channelLabel ? (
           <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${emailTypeBadgeClass(model.emailTypeBadge)}`}
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${emailTypeBadgeClass(
+              model.savedDraftLabel ? "Direct Email" : model.emailTypeBadge,
+            )}`}
             data-testid="decision-maker-email-type"
+            data-channel={model.channel}
           >
-            {model.emailTypeBadge}
+            {channelLabel}
           </span>
         ) : null}
       </div>
@@ -79,7 +83,7 @@ export function DecisionMakerCard({
                 ? "Office email"
                 : "Email"}
           </dt>
-          <dd className="studio-mono text-[var(--nl-ink)]" data-testid="decision-maker-email">
+          <dd className="studio-mono min-w-0 break-all text-[var(--nl-ink)]" data-testid="decision-maker-email">
             {model.email ?? "Not recorded"}
           </dd>
         </div>

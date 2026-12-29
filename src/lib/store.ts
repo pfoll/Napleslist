@@ -218,6 +218,11 @@ export function mergeDeliverable(
   current: AgentDeliverable | undefined,
   incoming: Partial<AgentDeliverable>,
 ): AgentDeliverable {
+  const operatorSaved =
+    incoming.operatorSaved === true ||
+    current?.operatorSaved === true ||
+    Boolean(incoming.heyDraftUrl ?? current?.heyDraftUrl) ||
+    Boolean(incoming.heyDraftId ?? current?.heyDraftId);
   const merged = {
     channel: incoming.channel ?? current?.channel ?? "email",
     to: incoming.to ?? current?.to ?? "",
@@ -232,6 +237,7 @@ export function mergeDeliverable(
       incoming.heyDraftId !== undefined
         ? incoming.heyDraftId
         : (current?.heyDraftId ?? null),
+    operatorSaved: operatorSaved || undefined,
     updatedAt: incoming.updatedAt ?? new Date().toISOString(),
   };
   // Normalize channel (phone never typed as email) and purge stale Jan 2 copy.
@@ -860,6 +866,7 @@ export async function saveDeliverableEdits(input: {
       checkoutLinks: existing.deliverable?.checkoutLinks,
       heyDraftUrl: existing.deliverable?.heyDraftUrl ?? null,
       heyDraftId: existing.deliverable?.heyDraftId ?? null,
+      operatorSaved: true,
       updatedAt: new Date().toISOString(),
     },
   });

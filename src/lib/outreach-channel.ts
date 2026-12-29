@@ -61,6 +61,10 @@ export type DecisionMakerCardModel = {
   enrichNote: string | null;
   /** Private enrichment badge when a decision-maker record is present. */
   emailTypeBadge?: EmailTypeBadge | null;
+  /** Channel the drawers open on, from the shared drawer resolver. */
+  channel?: OutreachChannel;
+  /** Replaces the badge when an operator-saved draft decides the channel. */
+  savedDraftLabel?: string | null;
   personalizationHook?: string | null;
 };
 
@@ -306,6 +310,7 @@ export function normalizeOutreachDeliverable(
     checkoutLinks: deliverable?.checkoutLinks,
     heyDraftUrl: deliverable?.heyDraftUrl ?? null,
     heyDraftId: deliverable?.heyDraftId ?? null,
+    operatorSaved: deliverable?.operatorSaved === true || undefined,
     updatedAt: deliverable?.updatedAt,
   };
 }

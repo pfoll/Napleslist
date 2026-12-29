@@ -5,7 +5,17 @@ import {
   EXCEPTION_TYPES,
   exceptionTypeLabel,
 } from "@/lib/exception-type-label";
-import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
+import { resolveStudioEntityLabel } from "@/lib/studio-learning-loop";
+import { formatStudioLedgerDateTime } from "@/lib/studio-dates";
+import {
+  autonomyFor,
+  conversionSignals,
+  getWeights,
+  listDecisions,
+  listExceptions,
+  listRules,
+  listVendors,
+} from "@/lib/store";
 
 const CHANNEL_LABELS: Record<string, string> = {
   phone_call: "Phone call",
@@ -19,10 +29,15 @@ export default async function MemoryPage() {
   if (!(await requireStudioPage())) {
     return null;
   }
-  const decisions = await listDecisions();
-  const rules = await listRules();
-  const weights = await getWeights();
-  const conversion = await conversionSignals();
+  const [decisions, rules, weights, conversion, vendors, exceptions] =
+    await Promise.all([
+      listDecisions(),
+      listRules(),
+      getWeights(),
+      conversionSignals(),
+      listVendors(),
+      listExceptions(),
+    ]);
   const meters = await Promise.all(
     EXCEPTION_TYPES.map(async (type) => [type, await autonomyFor(type)] as const),
   );
@@ -144,9 +159,18 @@ export default async function MemoryPage() {
               <tbody>
                 {decisions.map((decision) => (
                   <tr key={decision.id} className="border-t border-white/10">
-                    <td className="studio-mono py-2">{new Date(decision.timestamp).toLocaleString()}</td>
+                    <td className="studio-mono py-2">
+                      {formatStudioLedgerDateTime(decision.timestamp)}
+                    </td>
                     <td>{exceptionTypeLabel(decision.exceptionType)}</td>
-                    <td>{decision.entityId}</td>
+                    <td>
+                      {resolveStudioEntityLabel(
+                        decision.entityId,
+                        vendors,
+                        exceptions,
+                        decision.exceptionId,
+                      )}
+                    </td>
                     <td>{decision.patrickDecision}</td>
                     <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "-"}</td>
                     <td>{decision.promotedToRule ? decision.ruleText : "-"}</td>

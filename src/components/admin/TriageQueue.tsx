@@ -11,11 +11,16 @@ import {
   flattenGroupedQueue,
   groupPriorityQueue,
 } from "@/lib/queue-groups";
-import { decisionMakerFromVendor } from "@/lib/outreach-channel";
+import {
+  resolveVendorDrawerOutreach,
+  type OutreachDraftSource,
+} from "@/lib/drawer-outreach";
 import { isReadyForReviewItem } from "@/lib/queue-review";
-import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
+import {
+  resolveFoundingWhyNow,
+  resolveReadyForReviewTrade,
+} from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
-import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
 import { humanizeExceptionTypeSlugsInCopy } from "@/lib/exception-type-label";
 import {
   humanizeStageSlugsInCopy,
@@ -68,8 +73,11 @@ function decisionToast(decision: TriageDecision) {
   return "Decision recorded";
 }
 
+const NO_DRAFT_SOURCES: OutreachDraftSource[] = [];
+
 export function TriageQueue({
   exceptions,
+  hiddenDraftSources = NO_DRAFT_SOURCES,
   telemetry,
   initialWeights,
   autonomyByType,
@@ -82,6 +90,8 @@ export function TriageQueue({
   reviewCountHint = 0,
 }: {
   exceptions: ExceptionItem[];
+  /** Drafts on exceptions hidden from Focus, so both drawers pick the same one. */
+  hiddenDraftSources?: OutreachDraftSource[];
   telemetry: Telemetry;
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
@@ -143,6 +153,14 @@ export function TriageQueue({
   const selectedVendor = selectedException
     ? vendors.find((item) => item.id === selectedException.entityId) ?? null
     : null;
+  const selectedOutreach = useMemo(() => {
+    if (!selectedVendor) return null;
+    const liveIds = new Set(items.map((item) => item.id));
+    return resolveVendorDrawerOutreach(selectedVendor, forVendor(selectedVendor), [
+      ...items,
+      ...hiddenDraftSources.filter((source) => !liveIds.has(source.id)),
+    ]);
+  }, [selectedVendor, items, hiddenDraftSources, forVendor]);
   const selectedPriorityScore = selectedException
     ? rankExceptions([selectedException], initialWeights, ruleReadyByType, market)[0]
         ?.priority
@@ -434,7 +452,12 @@ export function TriageQueue({
                           {priority.bucket} · {priority.score.toFixed(0)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">{oneLine(exception.why)}</p>
+                      <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">{oneLine(
+                        resolveFoundingWhyNow(
+                          exception,
+                          vendors.find((vendor) => vendor.id === exception.entityId),
+                        ),
+                      )}</p>
                     </button>
                   ))}
                 </div>
@@ -568,17 +591,10 @@ export function TriageQueue({
                   {selectedException.title}
                 </h2>
 
-                {selectedVendor ? (
+                {selectedOutreach ? (
                   <div className="mt-5">
                     <DecisionMakerCard
-                      model={
-                        (() => {
-                          const enrichment = forVendor(selectedVendor);
-                          return enrichment
-                            ? decisionMakerCardFromRecord(enrichment, selectedVendor)
-                            : decisionMakerFromVendor(selectedVendor);
-                        })()
-                      }
+                      model={selectedOutreach.card}
                       testId="focus-decision-maker-card"
                     />
                   </div>
@@ -586,7 +602,7 @@ export function TriageQueue({
 
                 <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
                 <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
-                  {twoSentences(selectedException.why)}
+                  {twoSentences(resolveFoundingWhyNow(selectedException, selectedVendor))}
                 </p>
 
                 {selectedPriorityScore ? (
@@ -607,6 +623,7 @@ export function TriageQueue({
                     key={selectedException.id}
                     exception={selectedException}
                     vendor={selectedVendor}
+                    resolved={selectedOutreach}
                     onExceptionUpdate={replaceException}
                     showDecisionMaker={false}
                   />

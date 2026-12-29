@@ -58,3 +58,19 @@ export function resolveReadyForReviewTrade(
 
   return "Trade pending";
 }
+
+/**
+ * Why now copy for founding pitches, including already-approved ones, always
+ * names the vendor's current category.
+ */
+export function resolveFoundingWhyNow(
+  exception: Pick<ExceptionItem, "type" | "why">,
+  vendor?: Pick<Vendor, "category"> | null,
+): string {
+  const why = String(exception.why ?? "");
+  const category = String(vendor?.category ?? "").trim();
+  if (exception.type !== "founding-pitch" || !category) return why;
+  const stale = why.match(/ is a basic (.+?) listing in the /)?.[1];
+  if (!stale || stale === category) return why;
+  return why.split(stale).join(category);
+}

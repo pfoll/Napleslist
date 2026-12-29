@@ -4,7 +4,12 @@ import { requireStudioPage } from "@/lib/admin-auth";
 import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
-import { listMetrics, listVendorEvents, listVendors } from "@/lib/store";
+import {
+  listExceptions,
+  listMetrics,
+  listVendorEvents,
+  listVendors,
+} from "@/lib/store";
 import {
   parsePaidParam,
   parseSingleParam,
@@ -33,6 +38,7 @@ export default async function AdminVendorsPage({
         vendors={await listVendors()}
         metrics={await listMetrics()}
         events={await listVendorEvents()}
+        exceptions={await listExceptions()}
         categoryCpc={resolveCategoryCpcRows(radar)}
         reportingMonth={reportingMonthLabel()}
         initialStage={parseVendorStageParam(params.stage)}
