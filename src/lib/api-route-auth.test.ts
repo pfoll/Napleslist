@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetRateLimitForTests } from "./rate-limit";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 type HttpMethod = (typeof HTTP_METHODS)[number];
@@ -211,6 +212,7 @@ function expectsSuccessfulPublicProbe(relativePath: string, method: HttpMethod) 
 }
 
 afterEach(() => {
+  resetRateLimitForTests();
   if (ORIGINAL_ADMIN === undefined) delete process.env.ADMIN_ACCESS_KEY;
   else process.env.ADMIN_ACCESS_KEY = ORIGINAL_ADMIN;
   if (ORIGINAL_STRIPE === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;

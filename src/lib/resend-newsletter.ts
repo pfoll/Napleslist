@@ -97,6 +97,13 @@ export function readResendGeneralSegmentId(
   return trimEnv(env.RESEND_GENERAL_SEGMENT_ID);
 }
 
+/** Welcome mail stays off unless NEWSLETTER_WELCOME_EMAIL_ENABLED=1. */
+export function isNewsletterWelcomeEmailEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return trimEnv(env.NEWSLETTER_WELCOME_EMAIL_ENABLED) === "1";
+}
+
 export function emailDomain(email: string): string {
   const normalized = String(email ?? "").trim().toLowerCase();
   const at = normalized.lastIndexOf("@");
@@ -472,16 +479,20 @@ export async function syncNewsletterSignupToResend(input: {
       });
     }
 
-    const welcomeSent = await sendWelcomeEmail({
-      apiKey,
-      email,
-      name: input.name,
-    });
+    const welcomeEnabled = isNewsletterWelcomeEmailEnabled();
+    const welcomeSent = welcomeEnabled
+      ? await sendWelcomeEmail({
+          apiKey,
+          email,
+          name: input.name,
+        })
+      : false;
 
-    if (!contactSynced || !welcomeSent) {
+    if (!contactSynced || (welcomeEnabled && !welcomeSent)) {
       console.error("[napleslist] Resend newsletter sync incomplete", {
         contactSynced,
         welcomeSent,
+        welcomeEnabled,
         segmentResolved: Boolean(segmentId),
       });
     }
@@ -489,7 +500,7 @@ export async function syncNewsletterSignupToResend(input: {
     return {
       attempted: true,
       skipped: false,
-      reason: contactSynced && welcomeSent ? "synced" : "resend-error",
+      reason: contactSynced && (!welcomeEnabled || welcomeSent) ? "synced" : "resend-error",
       contactSynced,
       welcomeSent,
       segmentId,

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { POST } from "../app/api/vendor-events/route";
+import { resetRateLimitForTests } from "./rate-limit";
 import {
   getVendorBySlug,
   getVendorEvents,
   incrementVendorEvent,
 } from "./store";
 import { applyVendorEvent, emptyVendorEventCounters } from "./vendor-events";
+
+afterEach(() => {
+  resetRateLimitForTests();
+});
 
 describe("vendor event counters", () => {
   it("increments each ROI counter and stamps lastEventAt", () => {

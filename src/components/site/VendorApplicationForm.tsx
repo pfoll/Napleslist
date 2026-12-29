@@ -39,6 +39,7 @@ export function VendorApplicationForm({
         category: form.get("category"),
         vendorSlug: claimSlug,
         message: form.get("message"),
+        company_website: form.get("company_website"),
       }),
     });
     setStatus(response.ok ? "ok" : "error");
@@ -70,6 +71,14 @@ export function VendorApplicationForm({
       <input name="email" type="email" required placeholder="Email" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
       <input name="phone" placeholder="Phone" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
       <input name="category" placeholder="Trade category" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
+      <input
+        name="company_website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+        defaultValue=""
+      />
       <textarea name="message" required placeholder="Tell us about the business" className="min-h-28 w-full rounded-xl border border-[var(--border)] px-4 py-3" />
       <button className="btn btn-teal" type="submit">
         Send inquiry

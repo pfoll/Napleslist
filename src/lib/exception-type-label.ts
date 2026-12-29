@@ -7,6 +7,7 @@ const EXCEPTION_TYPE_LABELS: Record<ExceptionType, string> = {
   editorial: "Editorial Sign-Off",
   renewal: "Renewal & Churn",
   billing: "Billing Review",
+  "lead-alert": "Lead Alert",
 };
 
 export const EXCEPTION_TYPES = Object.keys(

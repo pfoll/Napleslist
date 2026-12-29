@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { DELETE, POST } from "../app/api/newsletter/route";
+import { resetRateLimitForTests } from "./rate-limit";
 import { bindResendFetchForTests, resetResendNewsletterForTests } from "./resend-newsletter";
 import { addSubscriber, listSubscribers } from "./store";
 
@@ -10,6 +11,7 @@ const ADMIN_KEY = "studio-test-key-newsletter";
 
 afterEach(() => {
   resetResendNewsletterForTests();
+  resetRateLimitForTests();
   if (ORIGINAL_ADMIN === undefined) delete process.env.ADMIN_ACCESS_KEY;
   else process.env.ADMIN_ACCESS_KEY = ORIGINAL_ADMIN;
   if (ORIGINAL_RESEND === undefined) delete process.env.RESEND_API_KEY;

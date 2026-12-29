@@ -257,7 +257,8 @@ export type ExceptionType =
   | "reputation"
   | "editorial"
   | "renewal"
-  | "billing";
+  | "billing"
+  | "lead-alert";
 
 export type ExceptionStatus = "open" | "approved" | "modified" | "deferred" | "rejected";
 
