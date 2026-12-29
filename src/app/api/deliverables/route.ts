@@ -15,7 +15,7 @@ const schema = z.object({
   exceptionId: z.string().min(1),
   action: z.enum(["save_edits", "save_hey_draft", "mark_sent"]),
   deliverable: z.object({
-    channel: z.enum(["email", "sms_call"]),
+    channel: z.enum(["email", "sms", "call", "sms_call"]),
     to: z.string(),
     subject: z.string(),
     body: z.string(),
@@ -101,9 +101,18 @@ export async function POST(request: Request) {
       agentSummary: "Marked sent and logged in Calls & Emails",
     });
     const vendor = await getVendorById(saved.exception.entityId);
+    const rawChannel = parsed.data.deliverable.channel;
     const channel =
-      parsed.data.deliverable.channel === "email" ? "email" : "sms";
+      rawChannel === "email"
+        ? "email"
+        : rawChannel === "call"
+          ? "phone_call"
+          : "sms";
     const recipient = parsed.data.deliverable.to.trim() || "no recipient on file";
+    const subjectNote =
+      rawChannel === "email" && parsed.data.deliverable.subject.trim()
+        ? parsed.data.deliverable.subject.trim()
+        : "";
     const interaction = await addInteraction({
       id: `int-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       vendorId: vendor?.id ?? saved.exception.entityId,
@@ -112,7 +121,7 @@ export async function POST(request: Request) {
       channel,
       direction: "outbound",
       outcome: "no_answer",
-      summary: `Marked sent from Studio to ${recipient}. ${parsed.data.deliverable.subject}`.trim(),
+      summary: `Marked sent from Studio to ${recipient}.${subjectNote ? ` ${subjectNote}` : ""}`.trim(),
       lessonLearned: "",
       nextStepDate: null,
       createdAt: new Date().toISOString(),

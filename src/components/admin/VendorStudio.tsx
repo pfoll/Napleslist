@@ -3,14 +3,15 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
+import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
+import { embedHtml } from "@/lib/outreach";
 import {
-  embedHtml,
-  foundingEmail,
-  foundingPhoneScript,
-  foundingSms,
-} from "@/lib/outreach";
+  decisionMakerFromVendor,
+  splitLicenseNumbers,
+} from "@/lib/outreach-channel";
 import {
   formatMonthlyRoiReceipt,
   type CategoryCpcInput,
@@ -529,6 +530,7 @@ export function VendorStudio({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filter vendors"
+            data-testid="vendor-search"
             className="min-h-11 w-full max-w-sm rounded-lg border border-[var(--studio-line)] bg-white px-3 text-[var(--studio-ink)]"
           />
         </div>
@@ -591,11 +593,24 @@ export function VendorStudio({
                             {vendor.pipelineStage === "founding-pitch" ? " · Founding" : ""}
                           </span>
                         </td>
-                        <td className="hidden px-2 py-2 lg:table-cell">
+                        <td className="hidden min-w-[160px] max-w-[220px] px-2 py-2 lg:table-cell">
                           {showLicense ? (
-                            <span className="inline-flex max-w-[140px] truncate rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
-                              {vendor.license ? `FL ${vendor.license}` : "FL checked"}
-                            </span>
+                            <div
+                              className="flex flex-wrap gap-1"
+                              data-testid="vendor-license-pills"
+                            >
+                              {(vendor.license
+                                ? splitLicenseNumbers(vendor.license)
+                                : ["FL checked"]
+                              ).map((license) => (
+                                <span
+                                  key={license}
+                                  className="inline-flex whitespace-nowrap rounded-full border border-[rgba(14,86,100,0.25)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]"
+                                >
+                                  {license}
+                                </span>
+                              ))}
+                            </div>
                           ) : (
                             <span className="text-[11px] text-[var(--nl-ink-3)]">-</span>
                           )}
@@ -824,6 +839,10 @@ function OverviewTab({
 }) {
   return (
     <div className="space-y-5">
+      <DecisionMakerCard
+        model={decisionMakerFromVendor(vendor)}
+        testId="vendor-decision-maker-card"
+      />
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
       {vendor.billingStatus ? (
         <p className="studio-mono text-xs text-[var(--studio-gold)]">
@@ -917,11 +936,24 @@ function DraftsTab({
   reportingMonth: string;
 }) {
   return (
-    <div>
-      <p className="studio-kicker">Founding outreach</p>
-      <CopyBlock title="Cold email" value={foundingEmail(vendor)} />
-      <CopyBlock title="24-hr SMS follow-up" value={foundingSms(vendor)} />
-      <CopyBlock title="30-second phone script" value={foundingPhoneScript(vendor)} />
+    <div className="space-y-5">
+      <DecisionMakerCard
+        model={decisionMakerFromVendor(vendor)}
+        testId="vendor-drafts-decision-maker-card"
+      />
+      <div>
+        <p className="studio-kicker">Founding outreach</p>
+        <p className="mt-1 text-sm text-[var(--studio-muted)]">
+          Channel-aware drafts for Email, Quo SMS, and Quo Call.
+        </p>
+        <div className="mt-4">
+          <OutreachComposer
+            vendor={vendor}
+            showProgressActions={false}
+            testIdPrefix="vendor-outreach"
+          />
+        </div>
+      </div>
       <CopyBlock
         title="Monthly ROI receipt"
         value={formatMonthlyRoiReceipt(vendor, counters, categoryCpc, reportingMonth)}

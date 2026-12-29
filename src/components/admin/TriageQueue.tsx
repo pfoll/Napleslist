@@ -5,10 +5,12 @@ import {
   DraftReviewCard,
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
+import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
 import {
   flattenGroupedQueue,
   groupPriorityQueue,
 } from "@/lib/queue-groups";
+import { decisionMakerFromVendor } from "@/lib/outreach-channel";
 import { isReadyForReviewItem } from "@/lib/queue-review";
 import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
@@ -127,6 +129,9 @@ export function TriageQueue({
   }, [reviewItems]);
 
   const selectedException = items.find((item) => item.id === selectedId);
+  const selectedVendor = selectedException
+    ? vendors.find((item) => item.id === selectedException.entityId) ?? null
+    : null;
   const selectedPriorityScore = selectedException
     ? rankExceptions([selectedException], initialWeights, ruleReadyByType, market)[0]
         ?.priority
@@ -551,6 +556,16 @@ export function TriageQueue({
                 <h2 id="focus-drawer-title" className="mt-2 font-serif text-3xl leading-tight">
                   {selectedException.title}
                 </h2>
+
+                {selectedVendor ? (
+                  <div className="mt-5">
+                    <DecisionMakerCard
+                      model={decisionMakerFromVendor(selectedVendor)}
+                      testId="focus-decision-maker-card"
+                    />
+                  </div>
+                ) : null}
+
                 <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
                 <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
                   {twoSentences(selectedException.why)}
@@ -573,7 +588,9 @@ export function TriageQueue({
                   <DraftReviewCard
                     key={selectedException.id}
                     exception={selectedException}
+                    vendor={selectedVendor}
                     onExceptionUpdate={replaceException}
+                    showDecisionMaker={false}
                   />
                 ) : (
                   <div className="mt-8">

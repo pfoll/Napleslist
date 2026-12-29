@@ -4,6 +4,10 @@ import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
+import {
+  normalizeOutreachDeliverable,
+  sanitizeStaleDeadlineCopy,
+} from "@/lib/outreach-channel";
 import { applyDetailingOutreachPark } from "@/lib/outreach-park";
 import { todayIso } from "@/lib/studio-dates";
 import {
@@ -151,7 +155,7 @@ const DEFAULT_SCORING: ExceptionItem["scoring"] = {
 };
 
 function normalizeException(exception: ExceptionItem): ExceptionItem {
-  return {
+  const base: ExceptionItem = {
     ...exception,
     id: exception.id || "ex-unknown",
     entityId: exception.entityId || "",
@@ -163,6 +167,18 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     agentStatus: exception.agentStatus ?? "idle",
     snoozedUntil: exception.snoozedUntil ?? null,
   };
+  if (base.deliverable) {
+    base.deliverable = normalizeOutreachDeliverable(base.deliverable);
+  }
+  if (base.title) base.title = sanitizeStaleDeadlineCopy(base.title);
+  if (base.why) base.why = sanitizeStaleDeadlineCopy(base.why);
+  if (base.recommendation) {
+    base.recommendation = sanitizeStaleDeadlineCopy(base.recommendation);
+  }
+  if (base.agentSummary) {
+    base.agentSummary = sanitizeStaleDeadlineCopy(base.agentSummary);
+  }
+  return base;
 }
 
 function foundingPitchExceptionsNeedPersist(
@@ -202,7 +218,7 @@ export function mergeDeliverable(
   current: AgentDeliverable | undefined,
   incoming: Partial<AgentDeliverable>,
 ): AgentDeliverable {
-  return {
+  const merged = {
     channel: incoming.channel ?? current?.channel ?? "email",
     to: incoming.to ?? current?.to ?? "",
     subject: incoming.subject ?? current?.subject ?? "",
@@ -218,6 +234,8 @@ export function mergeDeliverable(
         : (current?.heyDraftId ?? null),
     updatedAt: incoming.updatedAt ?? new Date().toISOString(),
   };
+  // Normalize channel (phone never typed as email) and purge stale Jan 2 copy.
+  return normalizeOutreachDeliverable(merged);
 }
 
 function applyAgentPatch(

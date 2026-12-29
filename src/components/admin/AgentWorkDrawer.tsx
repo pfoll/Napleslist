@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import {
+  OutreachComposer,
+  type OutreachComposerValue,
+} from "@/components/admin/OutreachComposer";
+import {
+  decisionMakerFromVendor,
+  normalizeOutreachChannel,
+  normalizeOutreachDeliverable,
+} from "@/lib/outreach-channel";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
-import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
-import type {
-  AgentStatus,
-  DeliverableChannel,
-  ExceptionItem,
-} from "@/lib/types";
+import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
 
 const STEPS = [
   "Sent to Grok Bot",
@@ -18,13 +23,6 @@ const STEPS = [
 
 const IN_FLIGHT: AgentStatus[] = ["dispatched", "working", "saving_draft"];
 
-type DraftForm = {
-  channel: DeliverableChannel;
-  to: string;
-  subject: string;
-  body: string;
-};
-
 function stepIndex(status?: AgentStatus) {
   if (status === "completed" || status === "saving_draft") return 4;
   if (status === "ready_for_review") return 3;
@@ -33,54 +31,71 @@ function stepIndex(status?: AgentStatus) {
   return 0;
 }
 
-function formFrom(exception: ExceptionItem): DraftForm {
-  return {
-    channel: exception.deliverable?.channel ?? "email",
-    to: exception.deliverable?.to ?? "",
-    subject: exception.deliverable?.subject ?? "",
-    body: exception.deliverable?.body ?? "",
-  };
-}
-
-function wordCount(value: string) {
-  const trimmed = value.trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
-}
-
 export function isAgentWorkInFlight(status?: AgentStatus) {
   return IN_FLIGHT.includes(status ?? "idle");
 }
 
 export function DraftReviewCard({
   exception,
+  vendor = null,
   onExceptionUpdate,
+  showDecisionMaker = true,
 }: {
   exception: ExceptionItem;
+  vendor?: Vendor | null;
   onExceptionUpdate: (exception: ExceptionItem) => void;
+  showDecisionMaker?: boolean;
 }) {
-  const [form, setForm] = useState<DraftForm>(formFrom(exception));
-  const [dirty, setDirty] = useState(false);
+  const normalized = useMemo(
+    () =>
+      normalizeOutreachDeliverable(exception.deliverable, {
+        email: vendor?.email,
+        phone: vendor?.phone,
+        phoneHref: vendor?.phoneHref,
+      }),
+    [exception.deliverable, vendor?.email, vendor?.phone, vendor?.phoneHref],
+  );
+
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const [copied, setCopied] = useState<"script" | string | null>(null);
 
   const deliverable = exception.deliverable;
+  const decisionMaker = vendor
+    ? decisionMakerFromVendor(vendor)
+    : decisionMakerFromVendor({
+        id: exception.entityId,
+        slug: exception.entityId,
+        name: exception.entityLabel,
+        displayName: exception.entityLabel,
+        category: "Uncategorized",
+        services: [],
+        website: null,
+        phone: isPhoneFallback(normalized.to) ? normalized.to : null,
+        phoneHref: null,
+        email: normalized.to.includes("@") ? normalized.to : null,
+        address: null,
+        serviceArea: null,
+        hours: null,
+        founded: null,
+        license: null,
+        blurb: "",
+        listingTier: "basic",
+        preferred: false,
+        claimed: false,
+        pipelineStage: "researched",
+        mrr: 0,
+        verifiedLicense: false,
+      });
 
-  useEffect(() => {
-    if (dirty) return;
-    setForm({
-      channel: deliverable?.channel ?? "email",
-      to: deliverable?.to ?? "",
-      subject: deliverable?.subject ?? "",
-      body: deliverable?.body ?? "",
-    });
-  }, [
-    dirty,
-    deliverable?.body,
-    deliverable?.channel,
-    deliverable?.subject,
-    deliverable?.to,
-  ]);
+  const initialDraft = useMemo<OutreachComposerValue>(
+    () => ({
+      channel: normalizeOutreachChannel(normalized.channel, normalized.to),
+      to: normalized.to,
+      subject: normalized.subject,
+      body: normalized.body,
+    }),
+    [normalized.channel, normalized.to, normalized.subject, normalized.body],
+  );
 
   const checkoutLinks = deliverable?.checkoutLinks?.length
     ? deliverable.checkoutLinks
@@ -88,7 +103,6 @@ export function DraftReviewCard({
         .filter((link) => link.external)
         .map((link) => ({ label: link.label, url: link.href }));
   const currentStep = stepIndex(exception.agentStatus);
-  const phoneOnly = !form.to.trim();
   const showEditor = Boolean(
     deliverable ||
       exception.agentStatus === "ready_for_review" ||
@@ -97,14 +111,13 @@ export function DraftReviewCard({
   );
   const working = isAgentWorkInFlight(exception.agentStatus);
 
-  async function copyValue(id: "script" | string, value: string) {
-    await navigator.clipboard.writeText(value);
-    setCopied(id);
-    window.setTimeout(() => setCopied((current) => (current === id ? null : current)), 1600);
-  }
-
-  async function runAction(action: "save_edits" | "save_hey_draft" | "mark_sent") {
-    setBusy(action);
+  async function runAction(
+    action: "save_edits" | "save_hey_draft" | "mark_sent" | "approve_sms",
+    value: OutreachComposerValue,
+  ) {
+    const apiAction =
+      action === "approve_sms" ? "save_edits" : action;
+    setBusy(action === "approve_sms" ? "approve_sms" : action);
     setMessage("");
     try {
       const response = await fetch("/api/deliverables", {
@@ -112,8 +125,13 @@ export function DraftReviewCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           exceptionId: exception.id,
-          action,
-          deliverable: form,
+          action: apiAction,
+          deliverable: {
+            channel: value.channel,
+            to: value.to,
+            subject: value.channel === "email" ? value.subject : "",
+            body: value.body,
+          },
         }),
       });
       const data = (await response.json()) as {
@@ -124,14 +142,18 @@ export function DraftReviewCard({
       };
       if (data.exception) {
         onExceptionUpdate(data.exception);
-        setDirty(false);
-        setForm(formFrom(data.exception));
       }
       if (!response.ok || data.ok === false) {
         setMessage(data.webhook?.reason || data.error || "Could not update that draft.");
         return;
       }
-      if (action === "save_edits") setMessage("Edits saved.");
+      if (action === "save_edits" || action === "approve_sms") {
+        setMessage(
+          action === "approve_sms"
+            ? "Quo SMS draft approved and saved."
+            : "Edits saved.",
+        );
+      }
       if (action === "save_hey_draft") {
         setMessage("Asked Grok Bot to save this draft in HEY.");
       }
@@ -147,7 +169,11 @@ export function DraftReviewCard({
 
   return (
     <div className="mt-8">
-      <div className="flex items-center gap-2">
+      {showDecisionMaker ? (
+        <DecisionMakerCard model={decisionMaker} testId="focus-decision-maker-card" />
+      ) : null}
+
+      <div className={`${showDecisionMaker ? "mt-6" : ""} flex items-center gap-2`}>
         {STEPS.map((label, index) => {
           const step = index + 1;
           const done =
@@ -160,7 +186,11 @@ export function DraftReviewCard({
             <div key={label} className="flex min-w-0 flex-1 items-center gap-2">
               <div
                 className={`h-1.5 flex-1 rounded-full ${
-                  done ? "bg-emerald-400/80" : active ? "bg-[#d4af6a]" : "bg-white/10"
+                  done
+                    ? "bg-emerald-400/80"
+                    : active
+                      ? "bg-[var(--nl-gold)]"
+                      : "bg-[var(--nl-border)]"
                 }`}
                 title={label}
               />
@@ -168,7 +198,7 @@ export function DraftReviewCard({
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-[#8aa0a8]">
+      <p className="mt-2 text-xs text-[var(--nl-ink-3)]">
         {exception.agentStatus === "saving_draft"
           ? "Saving HEY Draft"
           : exception.agentStatus === "failed"
@@ -185,155 +215,46 @@ export function DraftReviewCard({
 
       {showEditor ? (
         <div className="mt-6 space-y-4">
-          {form.channel === "email" ? (
-            <p className="text-sm text-[#9bb0b6]" data-testid="studio-founder-from">
-              From: {STUDIO_FOUNDER_FROM}
-            </p>
-          ) : null}
-          <label className="block text-sm text-[#9bb0b6]">
-            To
-            <input
-              value={form.to}
-              onChange={(event) => {
-                setDirty(true);
-                setForm((current) => ({ ...current, to: event.target.value }));
-              }}
-              placeholder="Email or phone"
-              className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-[#090d10] px-3 text-white"
-            />
-          </label>
-          <label className="block text-sm text-[#9bb0b6]">
-            Subject
-            <input
-              value={form.subject}
-              onChange={(event) => {
-                setDirty(true);
-                setForm((current) => ({ ...current, subject: event.target.value }));
-              }}
-              className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-[#090d10] px-3 text-white"
-            />
-          </label>
-          <label className="block text-sm text-[#9bb0b6]">
-            <span className="flex items-center justify-between gap-3">
-              <span>Message Body</span>
-              <span className="studio-mono text-xs">{wordCount(form.body)} words</span>
-            </span>
-            <textarea
-              value={form.body}
-              onChange={(event) => {
-                setDirty(true);
-                setForm((current) => ({ ...current, body: event.target.value }));
-              }}
-              className="mt-2 min-h-52 w-full rounded-xl border border-white/10 bg-[#090d10] p-3 text-[15px] leading-7 text-white"
-            />
-          </label>
+          <OutreachComposer
+            vendor={vendor}
+            initial={initialDraft}
+            busy={busy}
+            message={message}
+            heyDraftUrl={deliverable?.heyDraftUrl ?? null}
+            testIdPrefix="focus-outreach"
+            onSaveHeyDraft={(value) => void runAction("save_hey_draft", value)}
+            onApproveSms={(value) => void runAction("approve_sms", value)}
+            onQueueSms={(value) => void runAction("approve_sms", value)}
+            onSaveEdits={(value) => void runAction("save_edits", value)}
+            onMarkSent={(value) => void runAction("mark_sent", value)}
+          />
 
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={form.channel}
-              onChange={(event) => {
-                setDirty(true);
-                setForm((current) => ({
-                  ...current,
-                  channel: event.target.value as DeliverableChannel,
-                }));
-              }}
-              className="min-h-9 rounded-full border border-white/10 bg-[#090d10] px-3 text-xs text-white"
-            >
-              <option value="email">Email</option>
-              <option value="sms_call">SMS / Call</option>
-            </select>
-            {checkoutLinks.map((link) => (
-              <span
-                key={`${link.label}-${link.url}`}
-                className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-xs"
-              >
+          {checkoutLinks.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {checkoutLinks.map((link) => (
                 <a
+                  key={`${link.label}-${link.url}`}
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[#9ec9d1] no-underline hover:underline"
+                  className="inline-flex items-center rounded-full border border-[var(--nl-border)] px-2.5 py-1 text-xs text-[var(--nl-teal)] no-underline hover:underline"
                 >
                   {link.label}
                 </a>
-                <button
-                  type="button"
-                  className="text-[#d4af6a]"
-                  onClick={() => void copyValue(link.url, link.url)}
-                >
-                  {copied === link.url ? "Copied ✓" : "Copy"}
-                </button>
-              </span>
-            ))}
-          </div>
-
-          {phoneOnly ? (
-            <p className="text-xs text-[#8aa0a8]">
-              No recipient yet. You can still save a HEY draft and add the email there, or copy the script for a phone-only vendor.
-            </p>
+              ))}
+            </div>
           ) : null}
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              className="btn border border-[#d4af6a]/45 bg-emerald-600 text-white"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => void runAction("save_hey_draft")}
-            >
-              {busy === "save_hey_draft" ? "Saving to HEY…" : "Save to HEY Drafts"}
-            </button>
-            {deliverable?.heyDraftUrl ? (
-              <a
-                href={deliverable.heyDraftUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn border border-emerald-300/40 bg-emerald-500/10 text-emerald-200 shadow-[0_0_20px_rgba(52,211,153,0.28)]"
-              >
-                Open Draft in HEY ↗
-              </a>
-            ) : null}
-            <button
-              className="btn btn-ghost"
-              type="button"
-              onClick={() =>
-                void copyValue(
-                  "script",
-                  [
-                    form.channel === "email" ? `From: ${STUDIO_FOUNDER_FROM}` : "",
-                    form.subject,
-                    form.body,
-                  ]
-                    .filter(Boolean)
-                    .join("\n\n"),
-                )
-              }
-            >
-              {copied === "script" ? "Copied ✓" : "Copy Text"}
-            </button>
-            <button
-              className="rounded-full px-3 py-2 text-sm text-[#9bb0b6] hover:text-white"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => void runAction("save_edits")}
-            >
-              {busy === "save_edits" ? "Saving…" : "Save Edits"}
-            </button>
-            <button
-              className="rounded-full px-3 py-2 text-sm text-[#9bb0b6] hover:text-white"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => void runAction("mark_sent")}
-            >
-              {busy === "mark_sent" ? "Logging…" : "Mark Sent"}
-            </button>
-          </div>
-          {message ? <p className="text-sm text-[#d4af6a]">{message}</p> : null}
         </div>
       ) : (
-        <p className="mt-6 text-sm leading-7 text-[#8aa0a8]">
-          {exception.agentSummary || "Grok Bot is drafting. The editable review card will appear here when it is ready."}
+        <p className="mt-6 text-sm leading-7 text-[var(--nl-ink-3)]">
+          {exception.agentSummary ||
+            "Grok Bot is drafting. The editable review card will appear here when it is ready."}
         </p>
       )}
     </div>
   );
+}
+
+function isPhoneFallback(value: string) {
+  return Boolean(value) && !value.includes("@") && (value.match(/\d/g)?.length ?? 0) >= 7;
 }

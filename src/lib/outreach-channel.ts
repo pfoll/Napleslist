@@ -1,0 +1,443 @@
+import { PUBLIC_CONCIERGE_PHONE, PUBLIC_CONCIERGE_PHONE_HREF } from "@/lib/public-contact";
+import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
+import type { AgentDeliverable, DeliverableChannel, Vendor } from "@/lib/types";
+
+/** Studio outreach modes Patrick switches between in the Execution / Drafts drawers. */
+export type OutreachChannel = "email" | "sms" | "call";
+
+export const QUO_FROM_LABEL = `Quo ${PUBLIC_CONCIERGE_PHONE}`;
+export const QUO_FROM_HREF = PUBLIC_CONCIERGE_PHONE_HREF;
+export const QUO_SMS_STATUS_NOTE = "A2P 10DLC unlocks Jan 4 · Outreach opens Jan 15";
+export const SMS_CHAR_LIMIT = 320;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+const PHONE_DIGIT_RE = /\d/g;
+/** Stale pre-Jan 15 deadline fragments that must never render in Studio. */
+const STALE_JAN2_RE =
+  /\(\s*Closes\s+Jan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*(?:202[6-7])?\s*\)|\bCloses\s+Jan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*(?:202[6-7])?\b|\bJan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*2027\b|\bJan(?:uary)?\s*2(?:st|nd|rd|th)?\b/gi;
+
+const GSM7_BASIC =
+  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ ÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+const GSM7_EXTENDED = "^{}\\[~]|€";
+
+export type ContactFields = {
+  email?: string | null;
+  phone?: string | null;
+  phoneHref?: string | null;
+  /** Optional recorded decision-maker fields (never fabricate). */
+  decisionMakerName?: string | null;
+  decisionMakerTitle?: string | null;
+  decisionMakerEmail?: string | null;
+  decisionMakerPhone?: string | null;
+};
+
+export type ResolvedContact = {
+  email: string | null;
+  phone: string | null;
+  phoneHref: string | null;
+  hasEmail: boolean;
+  hasPhone: boolean;
+  phoneOnly: boolean;
+};
+
+export type DecisionMakerCardModel = {
+  badge: "Verified decision maker" | "Generic company line";
+  verified: boolean;
+  name: string | null;
+  title: string | null;
+  email: string | null;
+  phone: string | null;
+  enrichNote: string | null;
+};
+
+export type SmsMetrics = {
+  chars: number;
+  segments: number;
+  encoding: "gsm7" | "ucs2";
+  overLimit: boolean;
+  label: string;
+};
+
+export type NormalizedDeliverable = AgentDeliverable & {
+  channel: OutreachChannel;
+};
+
+function trimOrNull(value: string | null | undefined): string | null {
+  const trimmed = String(value ?? "").trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Strict email check: must contain @ and look like a mailbox, never a phone. */
+export function isValidEmail(value: string | null | undefined): boolean {
+  const trimmed = trimOrNull(value);
+  if (!trimmed || !trimmed.includes("@")) return false;
+  return EMAIL_RE.test(trimmed);
+}
+
+/** Phone-like values: enough digits, no @. */
+export function isPhoneLike(value: string | null | undefined): boolean {
+  const trimmed = trimOrNull(value);
+  if (!trimmed || trimmed.includes("@")) return false;
+  const digits = trimmed.match(PHONE_DIGIT_RE)?.join("") ?? "";
+  return digits.length >= 7;
+}
+
+export function phoneDigitCount(value: string | null | undefined): number {
+  return (String(value ?? "").match(PHONE_DIGIT_RE) ?? []).length;
+}
+
+export function resolveContact(fields: ContactFields): ResolvedContact {
+  const email = isValidEmail(fields.email) ? trimOrNull(fields.email) : null;
+  const phone = isPhoneLike(fields.phone) ? trimOrNull(fields.phone) : null;
+  const phoneHref = trimOrNull(fields.phoneHref);
+  const hasEmail = Boolean(email);
+  const hasPhone = Boolean(phone) || isPhoneLike(phoneHref);
+  return {
+    email,
+    phone,
+    phoneHref,
+    hasEmail,
+    hasPhone,
+    phoneOnly: hasPhone && !hasEmail,
+  };
+}
+
+/**
+ * Patrick's exact default channel rule:
+ * real email -> email; phone-only -> sms. Never default phone-only to email.
+ */
+export function defaultOutreachChannel(fields: ContactFields): OutreachChannel {
+  const contact = resolveContact(fields);
+  if (contact.hasEmail) return "email";
+  if (contact.hasPhone) return "sms";
+  return "email";
+}
+
+/** Map legacy `sms_call` and any persisted channel onto the clean 3-way switcher. */
+export function normalizeOutreachChannel(
+  channel: DeliverableChannel | OutreachChannel | string | null | undefined,
+  to?: string | null,
+): OutreachChannel {
+  const raw = String(channel ?? "").trim().toLowerCase();
+  if (raw === "call" || raw === "phone_call" || raw === "phone") return "call";
+  if (raw === "sms" || raw === "sms_call" || raw === "text") return "sms";
+  if (raw === "email") {
+    // Never keep a phone number typed as email.
+    if (isPhoneLike(to) && !isValidEmail(to)) return "sms";
+    return "email";
+  }
+  if (isPhoneLike(to) && !isValidEmail(to)) return "sms";
+  if (isValidEmail(to)) return "email";
+  return "email";
+}
+
+export function channelSupportsSubject(channel: OutreachChannel): boolean {
+  return channel === "email";
+}
+
+export function channelCtaLabel(channel: OutreachChannel): string {
+  if (channel === "email") return "Save to HEY Drafts";
+  if (channel === "sms") return "Approve Quo SMS Draft";
+  return "Log Call Outcome";
+}
+
+export function channelSecondaryCtaLabel(channel: OutreachChannel): string | null {
+  if (channel === "sms") return "Queue for Quo SMS";
+  if (channel === "call") return "Open in Quo";
+  return null;
+}
+
+function isGsm7Char(char: string): boolean {
+  return GSM7_BASIC.includes(char) || GSM7_EXTENDED.includes(char);
+}
+
+export function smsEncoding(body: string): "gsm7" | "ucs2" {
+  for (const char of body) {
+    if (!isGsm7Char(char)) return "ucs2";
+  }
+  return "gsm7";
+}
+
+function gsm7SeptetLength(body: string): number {
+  let length = 0;
+  for (const char of body) {
+    if (GSM7_EXTENDED.includes(char)) length += 2;
+    else length += 1;
+  }
+  return length;
+}
+
+/** Accurate SMS segment count for GSM-7 / UCS-2, including concatenated segments. */
+export function countSmsSegments(body: string): SmsMetrics {
+  const encoding = smsEncoding(body);
+  // Display char count uses visible code points; segment math uses encoding units.
+  const displayChars = [...body].length;
+  let units = 0;
+  let segments = 0;
+  if (encoding === "gsm7") {
+    units = gsm7SeptetLength(body);
+    segments = units === 0 ? 0 : units <= 160 ? 1 : Math.ceil(units / 153);
+  } else {
+    // UCS-2 counts UTF-16 code units (emoji = 2).
+    units = body.length;
+    segments = units === 0 ? 0 : units <= 70 ? 1 : Math.ceil(units / 67);
+  }
+  return {
+    chars: displayChars,
+    segments,
+    encoding,
+    overLimit: displayChars > SMS_CHAR_LIMIT,
+    label: `${displayChars} chars · ${segments} SMS segment${segments === 1 ? "" : "s"}`,
+  };
+}
+
+export function stripEmDashes(value: string): string {
+  return value.replace(/\u2014/g, "-").replace(/&mdash;/gi, "-");
+}
+
+/**
+ * Runtime sanitizer for persisted Blob drafts / seeds that still mention the
+ * stale Jan 2 deadline. Replaces with Founding Class / Jan 15 window phrasing.
+ */
+export function sanitizeStaleDeadlineCopy(value: string): string {
+  if (!value) return value;
+  let next = value;
+  next = next.replace(
+    /\(\s*Closes\s+Jan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*(?:202[6-7])?\s*\)/gi,
+    "(Founding Class opens Jan 15)",
+  );
+  next = next.replace(
+    /\bCloses\s+Jan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*(?:202[6-7])?\b/gi,
+    "Founding Class opens Jan 15",
+  );
+  next = next.replace(/\bJan(?:uary)?\s*2(?:st|nd|rd|th)?,?\s*2027\b/gi, "Jan 15, 2027");
+  // Bare "Jan 2" deadline fragments (after more specific replacements).
+  next = next.replace(/\bJan(?:uary)?\s*2(?:st|nd|rd|th)?\b/gi, "Jan 15");
+  return stripEmDashes(next);
+}
+
+export function containsStaleJan2(value: string | null | undefined): boolean {
+  if (!value) return false;
+  STALE_JAN2_RE.lastIndex = 0;
+  return STALE_JAN2_RE.test(value);
+}
+
+/**
+ * Normalize a persisted deliverable so phone numbers are never typed as email,
+ * subjects are cleared for SMS/Call, and stale Jan 2 copy is purged.
+ */
+export function normalizeOutreachDeliverable(
+  deliverable: Partial<AgentDeliverable> | null | undefined,
+  contact?: ContactFields,
+): NormalizedDeliverable {
+  const toRaw = trimOrNull(deliverable?.to) ?? "";
+  const inferredTo =
+    toRaw ||
+    (contact
+      ? resolveContact(contact).email ?? resolveContact(contact).phone ?? ""
+      : "");
+  const channel = normalizeOutreachChannel(
+    deliverable?.channel ?? (contact ? defaultOutreachChannel(contact) : "email"),
+    inferredTo || toRaw,
+  );
+
+  let to = inferredTo || toRaw;
+  if (channel === "email") {
+    // Never put a phone number in an email To field.
+    if (isPhoneLike(to) && !isValidEmail(to)) {
+      to = contact && isValidEmail(contact.email) ? String(contact.email).trim() : "";
+    }
+  } else if (isValidEmail(to) && contact && isPhoneLike(contact.phone)) {
+    to = String(contact.phone).trim();
+  } else if (!to && contact && isPhoneLike(contact.phone)) {
+    to = String(contact.phone).trim();
+  }
+
+  const subject =
+    channel === "email"
+      ? sanitizeStaleDeadlineCopy(deliverable?.subject ?? "")
+      : "";
+  const body = sanitizeStaleDeadlineCopy(deliverable?.body ?? "");
+
+  return {
+    channel,
+    to,
+    subject,
+    body,
+    checkoutLinks: deliverable?.checkoutLinks,
+    heyDraftUrl: deliverable?.heyDraftUrl ?? null,
+    heyDraftId: deliverable?.heyDraftId ?? null,
+    updatedAt: deliverable?.updatedAt,
+  };
+}
+
+export function resolveDecisionMaker(fields: ContactFields): DecisionMakerCardModel {
+  const name = trimOrNull(fields.decisionMakerName);
+  const title = trimOrNull(fields.decisionMakerTitle);
+  const directEmail = isValidEmail(fields.decisionMakerEmail)
+    ? trimOrNull(fields.decisionMakerEmail)
+    : null;
+  const directPhone = isPhoneLike(fields.decisionMakerPhone)
+    ? trimOrNull(fields.decisionMakerPhone)
+    : null;
+  const company = resolveContact(fields);
+
+  if (name) {
+    return {
+      badge: "Verified decision maker",
+      verified: true,
+      name,
+      title,
+      email: directEmail ?? company.email,
+      phone: directPhone ?? company.phone,
+      enrichNote: null,
+    };
+  }
+
+  return {
+    badge: "Generic company line",
+    verified: false,
+    name: null,
+    title: null,
+    email: company.email,
+    phone: company.phone,
+    enrichNote: "Enrich owner contact",
+  };
+}
+
+export function decisionMakerFromVendor(vendor: Vendor): DecisionMakerCardModel {
+  return resolveDecisionMaker({
+    email: vendor.email,
+    phone: vendor.phone,
+    phoneHref: vendor.phoneHref,
+    decisionMakerName: vendor.decisionMakerName,
+    decisionMakerTitle: vendor.decisionMakerTitle,
+    decisionMakerEmail: vendor.decisionMakerEmail,
+    decisionMakerPhone: vendor.decisionMakerPhone,
+  });
+}
+
+export type ContactReadinessSummary = {
+  directEmailReady: number;
+  phoneOnlyQuoReady: number;
+  needsDecisionMaker: number;
+  total: number;
+  provenance: "Observed";
+};
+
+/** Observed contact readiness counts for the Focus Pipeline Distribution card. */
+export function buildContactReadiness(vendors: Vendor[]): ContactReadinessSummary {
+  let directEmailReady = 0;
+  let phoneOnlyQuoReady = 0;
+  let needsDecisionMaker = 0;
+  for (const vendor of vendors) {
+    const contact = resolveContact(vendor);
+    const dm = decisionMakerFromVendor(vendor);
+    if (contact.hasEmail) directEmailReady += 1;
+    else if (contact.hasPhone) phoneOnlyQuoReady += 1;
+    if (!dm.verified) needsDecisionMaker += 1;
+  }
+  return {
+    directEmailReady,
+    phoneOnlyQuoReady,
+    needsDecisionMaker,
+    total: vendors.length,
+    provenance: "Observed",
+  };
+}
+
+/** Split comma-separated FL license strings into individual display pills. */
+export function splitLicenseNumbers(license: string | null | undefined): string[] {
+  const raw = trimOrNull(license);
+  if (!raw) return [];
+  return raw
+    .split(/[,;|/]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => (part.toUpperCase().startsWith("FL ") ? part : `FL ${part}`));
+}
+
+export function profileUrlFor(vendor: Pick<Vendor, "slug">): string {
+  return `https://napleslist.com/services/${vendor.slug}`;
+}
+
+/** Concise SMS-ready founding copy (<= 320 chars, zero em dashes). */
+export function buildQuoSmsDraft(vendor: Pick<Vendor, "displayName" | "category" | "slug">): string {
+  const body = stripEmDashes(
+    `Patrick with Naples List. ${vendor.displayName} is live on the ${vendor.category} list: ${profileUrlFor(vendor)}. Founding Preferred $99/mo (capped at 3) opens Jan 15. Hold a seat through Jan 31?`,
+  );
+  return body.length <= SMS_CHAR_LIMIT ? body : body.slice(0, SMS_CHAR_LIMIT).trim();
+}
+
+/** Tight 3-bullet call script / opener for Quo Call mode. */
+export function buildQuoCallScript(vendor: Pick<Vendor, "displayName" | "category" | "slug">): string {
+  return stripEmDashes(
+    [
+      `• Opener: Hi, this is Patrick with Naples List. We keep a short curated ${vendor.category} list for Naples homeowners who do not shop on price.`,
+      `• Seat: ${vendor.displayName} is already live at napleslist.com/services/${vendor.slug}. Founding Preferred is $99/mo, capped at 3 per trade, opening Jan 15.`,
+      `• Close: I can send the Roman laurel badge kit and hold a seat through Jan 31 if you want to look before deciding.`,
+    ].join("\n"),
+  );
+}
+
+export function buildFoundingEmailFields(vendor: Pick<Vendor, "displayName" | "category" | "slug" | "email">): {
+  from: string;
+  to: string;
+  subject: string;
+  body: string;
+} {
+  const subject = sanitizeStaleDeadlineCopy(
+    `A quieter way for ${vendor.displayName} to reach Naples homeowners`,
+  );
+  const body = sanitizeStaleDeadlineCopy(
+    `${vendor.displayName},
+
+Naples List is the locals' guide for homeowners who do not shop on price. We do not auction leads, and we do not run a race to the bottom.
+
+Your public profile is already live:
+${profileUrlFor(vendor)}
+
+We are opening a small number of founding seats in ${vendor.category}: one Exclusive Category Anchor, and no more than three Preferred Vendors. Founding Preferred is $99/mo, locked for 12 months. The Founding Class window opens Jan 15.
+
+If you want the seat, reply and we will send the Roman laurel badge kit and the first month's placement.
+
+Patrick
+Naples List`,
+  );
+  return {
+    from: STUDIO_FOUNDER_FROM,
+    to: isValidEmail(vendor.email) ? String(vendor.email).trim() : "",
+    subject,
+    body,
+  };
+}
+
+export function buildChannelDraft(
+  channel: OutreachChannel,
+  vendor: Vendor,
+): { to: string; subject: string; body: string; from: string } {
+  const contact = resolveContact(vendor);
+  if (channel === "email") {
+    const fields = buildFoundingEmailFields(vendor);
+    return fields;
+  }
+  if (channel === "sms") {
+    return {
+      from: QUO_FROM_LABEL,
+      to: contact.phone ?? "",
+      subject: "",
+      body: buildQuoSmsDraft(vendor),
+    };
+  }
+  return {
+    from: QUO_FROM_LABEL,
+    to: contact.phone ?? "",
+    subject: "",
+    body: buildQuoCallScript(vendor),
+  };
+}
+
+/** Persistable channel value for APIs (drops legacy sms_call). */
+export function toDeliverableChannel(channel: OutreachChannel): DeliverableChannel {
+  return channel;
+}
