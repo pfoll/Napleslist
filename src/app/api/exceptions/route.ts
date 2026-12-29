@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
+import { requestHasAdminKey } from "@/lib/admin-auth";
 import { loadMarketSignalContext } from "@/lib/demand-radar-ops";
 import { activeFocusExceptions } from "@/lib/outreach-park";
 import { getWeights, listExceptions, listVendors } from "@/lib/store";
 import { todayIso } from "@/lib/studio-dates";
 import { attachVendorMarketContext, rankExceptions } from "@/lib/triage-scoring";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!requestHasAdminKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const weights = await getWeights();
   const [exceptions, vendors, market] = await Promise.all([
     listExceptions(),

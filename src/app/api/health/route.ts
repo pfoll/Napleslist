@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { REVENUE_GOAL } from "@/config/pricing";
+import { requestHasAdminKey } from "@/lib/admin-auth";
 import { grokWebhookReady } from "@/lib/grok-webhook";
 import { conversionSignals, revenueSummary, storageStatus } from "@/lib/store";
 import {
@@ -7,7 +8,10 @@ import {
   stripeWebhookConfigured,
 } from "@/lib/stripe-links";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!requestHasAdminKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const summary = await revenueSummary();
   const storage = storageStatus();
   return NextResponse.json({

@@ -27,7 +27,8 @@ async function waitForServer(base, timeoutMs = 45000) {
   while (Date.now() - started < timeoutMs) {
     try {
       const response = await fetch(base + "/api/health");
-      if (response.ok) return;
+      // 401 still means the server is up (health is admin-gated).
+      if (response.status) return;
     } catch {
       // Server is still booting.
     }

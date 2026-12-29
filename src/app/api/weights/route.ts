@@ -15,7 +15,10 @@ const schema = z.object({
   demandRadar: z.number().optional(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!requestHasAdminKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json({
     weights: await getWeights(),
     defaults: DEFAULT_WEIGHTS,
