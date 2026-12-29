@@ -41,7 +41,9 @@ export function parsePostalAddress(
   };
   if (!address?.trim()) return empty;
 
-  const cleaned = stripAddressNoise(address);
+  // Multi-office listings may join offices with ";". Schema uses the first.
+  const primary = address.split(";")[0] ?? address;
+  const cleaned = stripAddressNoise(primary);
   const match = cleaned.match(
     /^(?:(.*),\s*)?([^,]+),\s*(FL|Florida)\s+(\d{5})(?:-\d{4})?$/i,
   );

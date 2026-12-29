@@ -49,7 +49,7 @@ export const liveCatalogVendors: Vendor[] = [
     "listingTier": "basic",
     "preferred": false,
     "claimed": false,
-    "pipelineStage": "researched",
+    "pipelineStage": "founding-pitch",
     "mrr": 0,
     "verifiedLicense": false,
     "rating": null,
