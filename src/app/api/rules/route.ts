@@ -16,7 +16,10 @@ const schema = z.object({
   sourceDecisionId: z.string().optional(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!requestHasAdminKey(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json({ rules: await listRules(), weights: await getWeights() });
 }
 
