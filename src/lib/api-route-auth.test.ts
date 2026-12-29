@@ -36,6 +36,7 @@ const ROUTE_CLASSIFICATION: Record<
   "src/app/api/demand-radar/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/exceptions/route.ts": { GET: "admin" },
   "src/app/api/health/route.ts": { GET: "admin" },
+  "src/app/api/ping/route.ts": { GET: "public" },
   "src/app/api/ideas/route.ts": { GET: "admin", POST: "admin", PATCH: "admin" },
   "src/app/api/interactions/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/newsletter/route.ts": {
@@ -201,10 +202,11 @@ function assertNoPrivateData(label: string, body: string) {
 
 function expectsSuccessfulPublicProbe(relativePath: string, method: HttpMethod) {
   return (
-    method === "POST" &&
-    (relativePath.endsWith("newsletter/route.ts") ||
-      relativePath.endsWith("applications/route.ts") ||
-      relativePath.endsWith("vendor-events/route.ts"))
+    (method === "GET" && relativePath.endsWith("ping/route.ts")) ||
+    (method === "POST" &&
+      (relativePath.endsWith("newsletter/route.ts") ||
+        relativePath.endsWith("applications/route.ts") ||
+        relativePath.endsWith("vendor-events/route.ts")))
   );
 }
 
@@ -341,6 +343,10 @@ describe("API route auth classification", () => {
           }
 
           if (relativePath.endsWith("vendor-events/route.ts")) {
+            assert.deepEqual(payload, { ok: true }, label);
+          }
+
+          if (relativePath.endsWith("ping/route.ts")) {
             assert.deepEqual(payload, { ok: true }, label);
           }
         }
