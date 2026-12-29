@@ -64,6 +64,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Pelican Bay",
         "href": "/neighborhoods/pelican-bay"
+      },
+      {
+        "label": "Golden Gate Estates",
+        "href": "/neighborhoods/golden-gate-estates"
       }
     ]
   },
@@ -207,6 +211,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Old Naples",
         "href": "/neighborhoods/old-naples"
+      },
+      {
+        "label": "Marco Island",
+        "href": "/neighborhoods/marco-island"
       }
     ]
   },
@@ -256,6 +264,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Old Naples",
         "href": "/neighborhoods/old-naples"
+      },
+      {
+        "label": "Golden Gate Estates",
+        "href": "/neighborhoods/golden-gate-estates"
       }
     ]
   },
@@ -399,6 +411,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Port Royal",
         "href": "/neighborhoods/port-royal"
+      },
+      {
+        "label": "East Naples",
+        "href": "/neighborhoods/east-naples"
       }
     ]
   },
@@ -448,6 +464,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Old Naples",
         "href": "/neighborhoods/old-naples"
+      },
+      {
+        "label": "Marco Island",
+        "href": "/neighborhoods/marco-island"
       }
     ]
   },

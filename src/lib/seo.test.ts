@@ -37,6 +37,7 @@ describe("sitemap and robots", () => {
     assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
+    assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
     for (const slug of [
       "pelican-bay",
       "park-shore",
@@ -44,6 +45,9 @@ describe("sitemap and robots", () => {
       "north-naples",
       "briarwood",
       "port-royal",
+      "golden-gate-estates",
+      "east-naples",
+      "marco-island",
     ]) {
       assert.ok(urls.includes(`https://napleslist.com/neighborhoods/${slug}`));
     }

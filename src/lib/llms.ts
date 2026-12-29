@@ -206,6 +206,7 @@ export function buildLlmsTxt(
     "",
     "## Neighborhood hubs",
     "",
+    `- [Naples area neighborhoods](${absoluteUrl("/neighborhoods")})`,
     ...neighborhoods.map(
       (neighborhood) =>
         `- [${cleanCopy(neighborhood.name)}](${absoluteUrl(`/neighborhoods/${neighborhood.slug}`)})`,
@@ -295,6 +296,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
 
   lines.push("## Neighborhood hubs");
   lines.push("");
+  lines.push(`- [Naples area neighborhoods](${absoluteUrl("/neighborhoods")})`);
   for (const neighborhood of neighborhoods) {
     lines.push(
       `- [${cleanCopy(neighborhood.name)}](${absoluteUrl(`/neighborhoods/${neighborhood.slug}`)})`,

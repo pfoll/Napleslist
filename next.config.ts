@@ -57,8 +57,6 @@ const nextConfig: NextConfig = {
       { source: "/directory/restaurant", destination: "/services", permanent: true },
       { source: "/directory/dining", destination: "/services", permanent: true },
       { source: "/categories", destination: "/services", permanent: true },
-      { source: "/neighborhoods", destination: "/services", permanent: true },
-      { source: "/neighborhoods/", destination: "/services", permanent: true },
       { source: "/briarwood", destination: "/neighborhoods/briarwood", permanent: true },
       { source: "/badges/naples-list-preferred-vendor-2027-light.svg", destination: "/badges/naples-list-founding-partner-2027-seal.png", permanent: true },
       { source: "/badges/naples-list-preferred-vendor-2027-dark.svg", destination: "/badges/naples-list-founding-partner-2027-seal.png", permanent: true },
