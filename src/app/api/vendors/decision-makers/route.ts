@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { requestHasAdminKey } from "@/lib/admin-auth";
+import { listVendors } from "@/lib/store";
 import {
+  importVendorDecisionMakers,
   listVendorDecisionMakers,
-  parseVendorDecisionMakersPayload,
-  saveVendorDecisionMakers,
+  planVendorDecisionMakerImport,
 } from "@/lib/vendor-decision-makers";
 
 function unauthorized() {
@@ -18,28 +19,52 @@ export async function GET(request: Request) {
 async function upsert(request: Request) {
   if (!requestHasAdminKey(request)) return unauthorized();
   const body = await request.json().catch(() => null);
-  const parsed = parseVendorDecisionMakersPayload(body);
-  if (
-    parsed.records.length === 0 &&
-    body &&
-    typeof body === "object" &&
-    !Array.isArray(body) &&
-    !("records" in body) &&
-    !("vendors" in body)
-  ) {
+  const vendors = await listVendors();
+  const preview = planVendorDecisionMakerImport(body, vendors);
+
+  if (!preview.recognized) {
     return NextResponse.json(
-      { error: "Expected { records: [...] } or { vendors: [...] }" },
-      { status: 400 },
+      {
+        error: preview.reason ?? "Unrecognized decision-maker JSON shape.",
+        matched: 0,
+        unmatched: 0,
+        written: 0,
+        unmatchedNames: [],
+        records: [],
+      },
+      { status: 422 },
     );
   }
+
+  if (preview.written === 0) {
+    return NextResponse.json(
+      {
+        error: preview.reason ?? "No decision-maker rows were written.",
+        matched: preview.matched,
+        unmatched: preview.unmatched,
+        written: 0,
+        unmatchedNames: preview.unmatchedNames,
+        records: [],
+      },
+      { status: 422 },
+    );
+  }
+
   try {
     const replace =
       body &&
       typeof body === "object" &&
       !Array.isArray(body) &&
       (body as { replace?: unknown }).replace === true;
-    const state = await saveVendorDecisionMakers(body, { replace });
-    return NextResponse.json({ records: state.records, updatedAt: state.updatedAt });
+    const result = await importVendorDecisionMakers(body, vendors, { replace });
+    return NextResponse.json({
+      records: result.records,
+      updatedAt: result.updatedAt,
+      matched: result.matched,
+      unmatched: result.unmatched,
+      written: result.written,
+      unmatchedNames: result.unmatchedNames,
+    });
   } catch (error) {
     return NextResponse.json(
       {
@@ -47,6 +72,10 @@ async function upsert(request: Request) {
           error instanceof Error
             ? error.message
             : "Could not save decision makers",
+        matched: 0,
+        unmatched: 0,
+        written: 0,
+        unmatchedNames: [],
       },
       { status: 400 },
     );

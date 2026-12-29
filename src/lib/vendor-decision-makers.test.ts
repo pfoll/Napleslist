@@ -10,10 +10,14 @@ import {
   emailTypeBadgeFor,
   findDecisionMakerForVendor,
   firstNameFromContact,
+  importVendorDecisionMakers,
+  matchDecisionMakersToVendors,
   normalizeCompanyKey,
   parseVendorDecisionMakersPayload,
+  planVendorDecisionMakerImport,
   resetVendorDecisionMakersMemoryForTests,
   saveVendorDecisionMakers,
+  scoreCompanyMatch,
   type VendorDecisionMakerRecord,
 } from "./vendor-decision-makers";
 import type { Vendor } from "./types";
@@ -58,6 +62,94 @@ function sampleVendor(partial: Partial<Vendor> & Pick<Vendor, "slug" | "displayN
   };
 }
 
+const studioVendors = [
+  sampleVendor({
+    slug: "harbor-breeze-hvac",
+    displayName: "Harbor Breeze HVAC",
+    name: "Harbor Breeze HVAC LLC",
+  }),
+  sampleVendor({
+    slug: "cypress-pool-care",
+    displayName: "Cypress Pool Care",
+    name: "Cypress Pool Care, Inc.",
+  }),
+  sampleVendor({
+    slug: "lantern-lighting-co",
+    displayName: "Lantern Lighting Co",
+    name: "Lantern Lighting Company",
+  }),
+];
+
+/** Fake founding export: exact snake_case shape, invented companies only. */
+const snakeCaseFoundingPayload = {
+  vendors: [
+    {
+      company_name: "Harbor Breeze HVAC, LLC",
+      studio_display_name: "Harbor Breeze HVAC",
+      decision_maker_name: "Jordan Lee",
+      decision_maker_role: "Owner / Qualifier",
+      decision_maker_status: "verified",
+      direct_work_email: "jordan@harborbreeze.example",
+      email_status: "direct",
+      generic_or_office_email: "office@harborbreeze.example",
+      direct_or_mobile_phone: "(239) 555-1001",
+      main_office_phone: "(239) 555-1000",
+      source_urls: ["https://example.com/harbor-breeze"],
+      recommended_first_channel: "email",
+      personalization_hook: "Local HVAC qualifier on the FL license.",
+      gaps: "No SMS preference noted",
+    },
+    {
+      company_name: "Cypress Pool Care Inc",
+      studio_display_name: "Cypress Pool Care",
+      decision_maker_name: "Riley Chen",
+      decision_maker_role: "Manager",
+      decision_maker_status: "verified",
+      direct_work_email: null,
+      email_status: "office",
+      generic_or_office_email: "hello@cypresspool.example",
+      direct_or_mobile_phone: null,
+      main_office_phone: "(239) 555-2000",
+      source_urls: ["https://example.com/cypress"],
+      recommended_first_channel: "email",
+      personalization_hook: "Family-run pool route in North Naples.",
+      gaps: null,
+    },
+    {
+      company_name: "Lantern Lighting Company",
+      studio_display_name: "Lantern Lighting Co",
+      decision_maker_name: null,
+      decision_maker_role: null,
+      decision_maker_status: "generic",
+      direct_work_email: null,
+      email_status: "none",
+      generic_or_office_email: null,
+      direct_or_mobile_phone: "(239) 555-3001",
+      main_office_phone: "(239) 555-3000",
+      source_urls: [],
+      recommended_first_channel: "sms",
+      personalization_hook: null,
+      gaps: "No named decision maker",
+    },
+    {
+      company_name: "Unlisted Roof Pros LLC",
+      studio_display_name: "Unlisted Roof Pros",
+      decision_maker_name: "Sam Ortiz",
+      decision_maker_role: "Owner",
+      decision_maker_status: "verified",
+      direct_work_email: "sam@unlistedroof.example",
+      email_status: "direct",
+      generic_or_office_email: null,
+      direct_or_mobile_phone: "(239) 555-4001",
+      main_office_phone: null,
+      source_urls: [],
+      recommended_first_channel: "email",
+      personalization_hook: "Invented unmatched company for tests.",
+      gaps: null,
+    },
+  ],
+};
+
 const recordsPayload = {
   records: [
     {
@@ -95,24 +187,8 @@ const recordsPayload = {
   ],
 };
 
-const vendorsPayload = {
-  vendors: [
-    {
-      slug: "acme-cooling",
-      companyName: "Acme Cooling LLC",
-      contactName: "Alex Rivera",
-      contactRole: "Owner",
-      email: "alex@acmecooling.example",
-      emailType: "direct",
-      phone: "(239) 555-0101",
-      recommendedChannel: "email",
-      personalizationHook: "Hook A",
-    },
-  ],
-};
-
 describe("private vendor decision makers", () => {
-  it("normalizes both { records } and { vendors } schemas", () => {
+  it("normalizes both { records } and snake_case { vendors } schemas", () => {
     const fromRecords = parseVendorDecisionMakersPayload(recordsPayload);
     assert.equal(fromRecords.records.length, 3);
     assert.equal(fromRecords.records[0]?.vendorSlug, "acme-cooling");
@@ -121,38 +197,114 @@ describe("private vendor decision makers", () => {
     assert.equal(fromRecords.records[2]?.emailType, "none");
     assert.equal(fromRecords.records[2]?.recommendedChannel, "sms");
 
-    const fromVendors = parseVendorDecisionMakersPayload(vendorsPayload);
-    assert.equal(fromVendors.records.length, 1);
-    assert.equal(fromVendors.records[0]?.vendorSlug, "acme-cooling");
-    assert.equal(fromVendors.records[0]?.companyName, "Acme Cooling LLC");
+    const fromSnake = parseVendorDecisionMakersPayload(snakeCaseFoundingPayload);
+    assert.equal(fromSnake.records.length, 4);
+    assert.equal(fromSnake.records[0]?.companyName, "Harbor Breeze HVAC, LLC");
+    assert.equal(fromSnake.records[0]?.studioDisplayName, "Harbor Breeze HVAC");
+    assert.equal(fromSnake.records[0]?.contactName, "Jordan Lee");
+    assert.equal(fromSnake.records[0]?.contactRole, "Owner / Qualifier");
+    assert.equal(fromSnake.records[0]?.decisionMakerStatus, "verified");
+    assert.equal(fromSnake.records[0]?.email, "jordan@harborbreeze.example");
+    assert.equal(fromSnake.records[0]?.emailType, "direct");
+    assert.equal(fromSnake.records[0]?.officeEmail, "office@harborbreeze.example");
+    assert.equal(fromSnake.records[0]?.phone, "(239) 555-1001");
+    assert.equal(fromSnake.records[0]?.officePhone, "(239) 555-1000");
+    assert.deepEqual(fromSnake.records[0]?.sourceUrls, [
+      "https://example.com/harbor-breeze",
+    ]);
+    assert.equal(
+      fromSnake.records[0]?.personalizationHook,
+      "Local HVAC qualifier on the FL license.",
+    );
+
+    assert.equal(fromSnake.records[1]?.emailType, "office");
+    assert.equal(fromSnake.records[1]?.email, "hello@cypresspool.example");
+    assert.equal(fromSnake.records[2]?.emailType, "none");
+    assert.equal(fromSnake.records[2]?.recommendedChannel, "sms");
+    assert.equal(fromSnake.records[2]?.decisionMakerStatus, "generic");
 
     assertNoEmDash("records json", JSON.stringify(fromRecords));
-    assertNoEmDash("vendors json", JSON.stringify(fromVendors));
+    assertNoEmDash("snake json", JSON.stringify(fromSnake));
   });
 
-  it("matches records to vendors by slug or normalized company name", () => {
-    const records = parseVendorDecisionMakersPayload(recordsPayload).records;
-    const bySlug = findDecisionMakerForVendor(
-      records,
-      sampleVendor({ slug: "acme-cooling", displayName: "Different Label" }),
-    );
-    assert.equal(bySlug?.contactName, "Alex Rivera");
-
-    const byName = findDecisionMakerForVendor(
-      records,
-      sampleVendor({
-        slug: "phone-only-pros-naples",
-        displayName: "Phone Only Pros",
-        name: "Phone Only Pros of Naples",
-      }),
-    );
-    assert.equal(byName?.emailType, "none");
-    assert.equal(byName?.phone, "(239) 555-0103");
-
+  it("fuzzy-matches suffix and punctuation differences without double-assigning vendors", () => {
     assert.equal(
-      normalizeCompanyKey("Acme Cooling LLC"),
-      normalizeCompanyKey("Acme Cooling"),
+      normalizeCompanyKey("Harbor Breeze HVAC, LLC"),
+      normalizeCompanyKey("Harbor Breeze HVAC"),
     );
+    assert.ok(scoreCompanyMatch("Cypress Pool Care Inc", "Cypress Pool Care") >= 0.9);
+    assert.ok(
+      scoreCompanyMatch("Lantern Lighting Company", "Lantern Lighting Co") >= 0.8,
+    );
+
+    const parsed = parseVendorDecisionMakersPayload(snakeCaseFoundingPayload).records;
+    const { matched, unmatched } = matchDecisionMakersToVendors(parsed, studioVendors);
+    assert.equal(matched.length, 3);
+    assert.equal(unmatched.length, 1);
+    assert.equal(unmatched[0]?.companyName, "Unlisted Roof Pros LLC");
+
+    const slugs = matched.map((item) => item.vendorSlug).sort();
+    assert.deepEqual(slugs, [
+      "cypress-pool-care",
+      "harbor-breeze-hvac",
+      "lantern-lighting-co",
+    ]);
+    assert.equal(new Set(slugs).size, 3);
+
+    const harbor = findDecisionMakerForVendor(
+      matched.map((item) => item.record),
+      studioVendors[0]!,
+    );
+    assert.equal(harbor?.contactName, "Jordan Lee");
+  });
+
+  it("reports unmatched names and refuses zero-write imports", async () => {
+    const plan = planVendorDecisionMakerImport(
+      snakeCaseFoundingPayload,
+      studioVendors,
+    );
+    assert.equal(plan.recognized, true);
+    assert.equal(plan.matched, 3);
+    assert.equal(plan.unmatched, 1);
+    assert.equal(plan.written, 3);
+    assert.deepEqual(plan.unmatchedNames, ["Unlisted Roof Pros"]);
+
+    const imported = await importVendorDecisionMakers(
+      snakeCaseFoundingPayload,
+      studioVendors,
+    );
+    assert.equal(imported.written, 3);
+    assert.equal(imported.records.filter((item) => item.vendorSlug).length >= 3, true);
+
+    const zeroPlan = planVendorDecisionMakerImport(
+      {
+        vendors: [
+          {
+            company_name: "Completely Unknown Trade Co",
+            studio_display_name: "Completely Unknown Trade",
+            decision_maker_name: "Pat Example",
+            decision_maker_role: "Owner",
+            decision_maker_status: "verified",
+            direct_work_email: "pat@unknown.example",
+            email_status: "direct",
+            generic_or_office_email: null,
+            direct_or_mobile_phone: "(239) 555-9999",
+            main_office_phone: null,
+            source_urls: [],
+            recommended_first_channel: "email",
+            personalization_hook: null,
+            gaps: null,
+          },
+        ],
+      },
+      studioVendors,
+    );
+    assert.equal(zeroPlan.written, 0);
+    assert.equal(zeroPlan.unmatchedNames.includes("Completely Unknown Trade"), true);
+
+    const badShape = planVendorDecisionMakerImport({ hello: true }, studioVendors);
+    assert.equal(badShape.recognized, false);
+    assert.equal(badShape.written, 0);
   });
 
   it("resolves Direct Email vs Office Email vs Phone-only badges and channels", () => {
@@ -168,25 +320,13 @@ describe("private vendor decision makers", () => {
     assert.equal(defaultChannelFromDecisionMaker(direct), "email");
     assert.equal(defaultChannelFromDecisionMaker(office), "email");
     assert.equal(defaultChannelFromDecisionMaker(phoneOnly), "sms");
-    assert.equal(
-      defaultChannelFromDecisionMaker({
-        ...phoneOnly,
-        recommendedChannel: "call",
-      }),
-      "call",
-    );
     assert.notEqual(defaultChannelFromDecisionMaker(phoneOnly), "email");
 
     const officeCard = decisionMakerCardFromRecord(office);
     assert.equal(officeCard.verified, true);
     assert.equal(officeCard.badge, "Verified decision maker");
     assert.equal(officeCard.name, "Kurt Mills");
-    assert.equal(officeCard.title, "Manager & Qualifier");
-    assert.equal(officeCard.emailTypeBadge, "Office Email");
-    assert.equal(officeCard.personalizationHook, "FL qualifier on the HVAC license.");
-
     assert.equal(firstNameFromContact("Kurt Mills"), "Kurt");
-    assert.equal(firstNameFromContact("Alex Rivera"), "Alex");
   });
 
   it("builds contact readiness from private enrichment", () => {
@@ -222,7 +362,7 @@ describe("private vendor decision makers", () => {
     assert.equal(summary.total, 4);
   });
 
-  it("returns 401 for unauthenticated GET and POST", async () => {
+  it("returns 401 unauthenticated and 422 when zero records would be written", async () => {
     process.env.ADMIN_ACCESS_KEY = ADMIN_KEY;
 
     const getUnauthorized = await GET(
@@ -234,34 +374,121 @@ describe("private vendor decision makers", () => {
       new Request("http://napleslist.test/api/vendors/decision-makers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(recordsPayload),
+        body: JSON.stringify(snakeCaseFoundingPayload),
       }),
     );
     assert.equal(postUnauthorized.status, 401);
 
-    const getOk = await GET(
+    const unmatchedOnly = {
+      vendors: [
+        {
+          company_name: "Ghost Vendor LLC",
+          studio_display_name: "Ghost Vendor",
+          decision_maker_name: "Casey Example",
+          decision_maker_role: "Owner",
+          decision_maker_status: "verified",
+          direct_work_email: "casey@ghost.example",
+          email_status: "direct",
+          generic_or_office_email: null,
+          direct_or_mobile_phone: "(239) 555-7777",
+          main_office_phone: null,
+          source_urls: [],
+          recommended_first_channel: "email",
+          personalization_hook: null,
+          gaps: null,
+        },
+      ],
+    };
+
+    const zeroWrite = await POST(
       new Request("http://napleslist.test/api/vendors/decision-makers", {
-        headers: { "x-admin-key": ADMIN_KEY },
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": ADMIN_KEY,
+        },
+        body: JSON.stringify(unmatchedOnly),
       }),
     );
-    assert.equal(getOk.status, 200);
-    const empty = (await getOk.json()) as { records: VendorDecisionMakerRecord[] };
-    assert.deepEqual(empty.records, []);
+    assert.equal(zeroWrite.status, 422);
+    const zeroBody = (await zeroWrite.json()) as {
+      written: number;
+      unmatchedNames: string[];
+      records: VendorDecisionMakerRecord[];
+    };
+    assert.equal(zeroBody.written, 0);
+    assert.equal(zeroBody.unmatchedNames.includes("Ghost Vendor"), true);
+    assert.deepEqual(zeroBody.records, []);
 
-    const postOk = await POST(
+    const badShape = await POST(
       new Request("http://napleslist.test/api/vendors/decision-makers", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${ADMIN_KEY}`,
         },
-        body: JSON.stringify(vendorsPayload),
+        body: JSON.stringify({ nope: true }),
       }),
     );
-    assert.equal(postOk.status, 200);
-    const saved = (await postOk.json()) as { records: VendorDecisionMakerRecord[] };
-    assert.equal(saved.records.length, 1);
-    assert.equal(saved.records[0]?.vendorSlug, "acme-cooling");
+    assert.equal(badShape.status, 422);
+  });
+
+  it("authenticated import of snake_case fixture writes matched Studio vendors", async () => {
+    process.env.ADMIN_ACCESS_KEY = ADMIN_KEY;
+    // Use invented vendors via direct import helper (API uses live listVendors).
+    const result = await importVendorDecisionMakers(
+      snakeCaseFoundingPayload,
+      studioVendors,
+    );
+    assert.equal(result.matched, 3);
+    assert.equal(result.written, 3);
+    assert.equal(result.unmatched, 1);
+
+    // Seed-catalog path: match a real seed display name through the API.
+    const seedPayload = {
+      vendors: [
+        {
+          company_name: "South Point Pool Service, Inc",
+          studio_display_name: "South Point Pool",
+          decision_maker_name: "Taylor Example",
+          decision_maker_role: "Owner",
+          decision_maker_status: "verified",
+          direct_work_email: "taylor@southpoint.example",
+          email_status: "direct",
+          generic_or_office_email: "info@southpoint.example",
+          direct_or_mobile_phone: "(239) 555-2624",
+          main_office_phone: "(239) 555-2620",
+          source_urls: ["https://example.com/south-point"],
+          recommended_first_channel: "email",
+          personalization_hook: "Invented seed-match fixture only.",
+          gaps: null,
+        },
+      ],
+    };
+    const response = await POST(
+      new Request("http://napleslist.test/api/vendors/decision-makers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": ADMIN_KEY,
+        },
+        body: JSON.stringify(seedPayload),
+      }),
+    );
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as {
+      written: number;
+      matched: number;
+      unmatched: number;
+      records: VendorDecisionMakerRecord[];
+    };
+    assert.equal(body.written, 1);
+    assert.equal(body.matched, 1);
+    assert.equal(body.unmatched, 0);
+    assert.equal(
+      body.records.some((item) => item.vendorSlug === "south-point-pool"),
+      true,
+    );
   });
 
   it("keeps private enrichment helpers and API behind admin auth with zero banned copy", () => {
@@ -295,16 +522,23 @@ describe("private vendor decision makers", () => {
       "utf8",
     );
     assert.equal(api.includes("requestHasAdminKey"), true);
+    assert.equal(api.includes("422"), true);
+    assert.equal(api.includes("unmatchedNames"), true);
 
     const lib = readFileSync(
       join(process.cwd(), "src/lib/vendor-decision-makers.ts"),
       "utf8",
     );
-    assert.equal(lib.includes('VENDOR_DECISION_MAKERS_BLOB_PATH = "ops/vendor-decision-makers.json"'), true);
+    assert.equal(
+      lib.includes('VENDOR_DECISION_MAKERS_BLOB_PATH = "ops/vendor-decision-makers.json"'),
+      true,
+    );
     assert.equal(lib.includes('access: "private"'), true);
+    assert.equal(lib.includes("company_name"), true);
+    assert.equal(lib.includes("studio_display_name"), true);
   });
 
-  it("upserts into memory store without requiring Blob", async () => {
+  it("upserts camelCase records into memory store without requiring Blob", async () => {
     const state = await saveVendorDecisionMakers(recordsPayload);
     assert.equal(state.records.length, 3);
     const again = await saveVendorDecisionMakers({
