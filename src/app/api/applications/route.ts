@@ -19,14 +19,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
-  const { application, webhook } = await submitApplication(parsed.data);
+  const { application } = await submitApplication(parsed.data);
   return NextResponse.json({
     ok: true,
     application,
-    webhook: {
-      ok: webhook.ok,
-      status: webhook.status,
-      reason: webhook.reason,
-    },
   });
 }

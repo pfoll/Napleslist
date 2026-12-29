@@ -345,8 +345,7 @@ describe("Resend newsletter sync and welcome email", () => {
     );
     assert.equal(response.status, 200);
     const payload = await response.json();
-    assert.equal(payload.ok, true);
-    assert.equal(payload.created, true);
+    assert.deepEqual(payload, { ok: true });
     const subscribers = await listSubscribers();
     assert.equal(subscribers.some((item) => item.email === email), true);
   });
