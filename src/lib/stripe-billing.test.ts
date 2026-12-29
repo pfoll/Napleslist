@@ -6,7 +6,7 @@ import {
   setBillingDedupeStoreForTests,
 } from "@/lib/stripe-billing-store";
 import { LIVE_STRIPE_PRICE_MAP } from "@/lib/stripe-price-map";
-import { processStripeEvent } from "@/lib/stripe-sync";
+import { LIVE_ENDPOINT_EVENT_TYPES, processStripeEvent } from "@/lib/stripe-sync";
 import { signStripePayload, verifyStripeSignature } from "@/lib/stripe-signature";
 import {
   listExceptions,
@@ -483,5 +483,244 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     delete process.env.KV_REST_API_TOKEN;
     const result = await processStripeEvent(event);
     assert.equal(result.storageUnavailable, true);
+  });
+
+  it("ACH: unpaid completed stays inactive; async success activates; async failure keeps inactive", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    const priceId = "price_1UqF8KHCfV0YLnflsvLjbj7u";
+    await upsertVendor(
+      fixtureVendor({
+        id: "v-ach-1",
+        email: "ach-owner@fixture.test",
+        claimed: false,
+        mrr: 0,
+      }),
+    );
+
+    await processStripeEvent({
+      id: "evt_ach_sub_created",
+      type: "customer.subscription.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "sub_ach_1",
+          status: "incomplete",
+          customer: "cus_ach_1",
+          items: {
+            data: [
+              {
+                quantity: 1,
+                price: {
+                  id: priceId,
+                  unit_amount: 9900,
+                  recurring: { interval: "month", interval_count: 1 },
+                },
+              },
+            ],
+          },
+          metadata: {
+            email: "ach-owner@fixture.test",
+            businessName: "Billing Fixture Co",
+          },
+        },
+      },
+    });
+    let vendor = (await listVendors()).find((item) => item.id === "v-ach-1");
+    assert.equal(vendor?.claimed, false);
+    let sub = (await listStripeSubscriptions()).find((item) => item.id === "sub_ach_1");
+    assert.notEqual(sub?.status, "active");
+
+    await processStripeEvent({
+      id: "evt_ach_unpaid_completed",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_ach_1",
+          mode: "subscription",
+          payment_status: "unpaid",
+          amount_total: 9900,
+          customer: "cus_ach_1",
+          customer_email: "ach-owner@fixture.test",
+          subscription: "sub_ach_1",
+          customer_details: { name: "Billing Fixture Co", email: "ach-owner@fixture.test" },
+        },
+      },
+    });
+    vendor = (await listVendors()).find((item) => item.id === "v-ach-1");
+    assert.equal(vendor?.claimed, false);
+
+    const succeeded = await processStripeEvent({
+      id: "evt_ach_async_succeeded",
+      type: "checkout.session.async_payment_succeeded",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_ach_1",
+          mode: "subscription",
+          payment_status: "paid",
+          amount_total: 9900,
+          customer: "cus_ach_1",
+          customer_email: "ach-owner@fixture.test",
+          subscription: "sub_ach_1",
+          customer_details: { name: "Billing Fixture Co", email: "ach-owner@fixture.test" },
+        },
+      },
+    });
+    assert.equal(succeeded.handled, true);
+    vendor = (await listVendors()).find((item) => item.id === "v-ach-1");
+    assert.equal(vendor?.claimed, true);
+    assert.equal(vendor?.listingTier, "preferred");
+
+    await upsertVendor(
+      fixtureVendor({
+        id: "v-ach-fail",
+        slug: "billing-fixture-fail",
+        email: "ach-fail@fixture.test",
+        displayName: "ACH Fail Co",
+        name: "ACH Fail Co",
+        claimed: false,
+        mrr: 0,
+      }),
+    );
+    await processStripeEvent({
+      id: "evt_ach_fail_sub",
+      type: "customer.subscription.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "sub_ach_fail",
+          status: "incomplete",
+          customer: "cus_ach_fail",
+          items: {
+            data: [
+              {
+                quantity: 1,
+                price: {
+                  id: priceId,
+                  unit_amount: 9900,
+                  recurring: { interval: "month", interval_count: 1 },
+                },
+              },
+            ],
+          },
+          metadata: {
+            email: "ach-fail@fixture.test",
+            businessName: "ACH Fail Co",
+          },
+        },
+      },
+    });
+    await processStripeEvent({
+      id: "evt_ach_fail_unpaid",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_ach_fail",
+          mode: "subscription",
+          payment_status: "unpaid",
+          customer: "cus_ach_fail",
+          customer_email: "ach-fail@fixture.test",
+          subscription: "sub_ach_fail",
+          customer_details: { name: "ACH Fail Co", email: "ach-fail@fixture.test" },
+        },
+      },
+    });
+    const failed = await processStripeEvent({
+      id: "evt_ach_async_failed",
+      type: "checkout.session.async_payment_failed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_ach_fail",
+          mode: "subscription",
+          payment_status: "unpaid",
+          customer: "cus_ach_fail",
+          customer_email: "ach-fail@fixture.test",
+          subscription: "sub_ach_fail",
+          customer_details: { name: "ACH Fail Co", email: "ach-fail@fixture.test" },
+        },
+      },
+    });
+    assert.equal(failed.handled, true);
+    assert.ok(failed.createdExceptionId);
+    vendor = (await listVendors()).find((item) => item.id === "v-ach-fail");
+    assert.equal(vendor?.claimed, false);
+    sub = (await listStripeSubscriptions()).find((item) => item.id === "sub_ach_fail");
+    assert.notEqual(sub?.status, "active");
+    const exceptions = await listExceptions();
+    const achException = exceptions.find((item) => item.id === failed.createdExceptionId);
+    assert.ok(achException);
+    assert.equal(achException?.type, "founding-pitch");
+    assert.equal(achException?.entityLabel, "ACH Fail Co");
+  });
+
+  it("does not grant vendor access from subscription.created/updated alone", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await upsertVendor(
+      fixtureVendor({
+        id: "v-sub-only",
+        email: "sub-only@fixture.test",
+        claimed: false,
+      }),
+    );
+    await processStripeEvent({
+      id: "evt_sub_only_created",
+      type: "customer.subscription.created",
+      livemode: false,
+      data: {
+        object: {
+          id: "sub_only",
+          status: "active",
+          customer: "cus_sub_only",
+          items: {
+            data: [
+              {
+                quantity: 1,
+                price: {
+                  id: "price_1UqF8KHCfV0YLnflsvLjbj7u",
+                  unit_amount: 9900,
+                  recurring: { interval: "month", interval_count: 1 },
+                },
+              },
+            ],
+          },
+          metadata: {
+            email: "sub-only@fixture.test",
+            businessName: "Billing Fixture Co",
+          },
+        },
+      },
+    });
+    const vendor = (await listVendors()).find((item) => item.id === "v-sub-only");
+    assert.equal(vendor?.claimed, false);
+    const sub = (await listStripeSubscriptions()).find((item) => item.id === "sub_only");
+    assert.equal(sub?.status, "active");
+    assert.equal(sub?.monthlyAmount, 99);
+  });
+
+  it("unhandled event types are acknowledged without throwing", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    const result = await processStripeEvent({
+      id: "evt_unhandled_ping",
+      type: "ping",
+      livemode: false,
+      data: { object: { id: "obj_ping" } },
+    });
+    assert.equal(result.handled, false);
+    assert.equal(result.duplicate, false);
+    assert.equal(result.storageUnavailable, undefined);
+  });
+
+  it("documents async ACH events on the live endpoint list", () => {
+    assert.equal(
+      LIVE_ENDPOINT_EVENT_TYPES.includes("checkout.session.async_payment_succeeded"),
+      true,
+    );
+    assert.equal(
+      LIVE_ENDPOINT_EVENT_TYPES.includes("checkout.session.async_payment_failed"),
+      true,
+    );
   });
 });

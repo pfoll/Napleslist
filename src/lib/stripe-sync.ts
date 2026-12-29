@@ -52,6 +52,8 @@ const HANDLED_EVENTS = new Set([
 /** All event types the live endpoint currently delivers (for docs/tests). */
 export const LIVE_ENDPOINT_EVENT_TYPES = [
   "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
@@ -695,6 +697,83 @@ export async function processStripeEvent(
     const mode = asString(object.mode);
     const paymentStatus = asString(object.payment_status);
 
+    // ACH / async debit failed: keep the vendor unclaimed and do not rewrite
+    // the subscription ledger to active.
+    if (eventType === "checkout.session.async_payment_failed") {
+      const matched = matchVendor(vendors, { email, customerId, businessName });
+      const vendor = matched.fuzzyOnly ? undefined : matched.vendor;
+      const entityLabel = businessName || email || "New Stripe customer";
+      const entityToken = normalizeName(
+        customerId || email || checkoutSessionId || "x",
+      ).replace(/\s+/g, "-");
+      let exception: ExceptionItem | undefined = {
+        id: `ex-stripe-ach-failed-${entityToken}`,
+        type: "founding-pitch",
+        entityId: `stripe-${customerId || email || checkoutSessionId || "x"}`,
+        entityLabel,
+        title: `${entityLabel} ACH payment failed`,
+        why: "Checkout async payment failed. The vendor stays unclaimed until a successful payment.",
+        confidence: 0.95,
+        evidence: [{ label: "Studio vendors", href: "/admin/vendors" }],
+        impact: "ACH failed · listing unpublished",
+        revenueImpact: 0,
+        recommendation: "Contact the vendor and retry checkout or collect another payment method.",
+        status: "open",
+        reasonCode: "REV_FOUNDING_BATCH",
+        scoring: {
+          mrrAtStake: 0,
+          dealKind: "preferred",
+          inactiveEntity: true,
+          wrongContact: false,
+          parkedUrl: false,
+          lowReview: false,
+          preferredListing: true,
+          hoursToDeadline: 4,
+          ownerOperated: true,
+          liveProfile: false,
+          unverified: true,
+          anchorsOpen: 1,
+          preferredOpen: 2,
+          lastPreferredSeat: false,
+          effortMinutes: 15,
+          listingTier: "preferred",
+        },
+        agentStatus: "idle",
+      };
+      const alreadyOpen = await existingOnboardingException(exception.entityId);
+      if (alreadyOpen) exception = undefined;
+      const committed = await commitStripeProcessing({
+        eventId,
+        vendorId: vendor?.id,
+        exception,
+        skipVendorActivation: true,
+      });
+      if (!committed.duplicate) {
+        await sendGrokWebhook({
+          eventType: "stripe_payment_failed",
+          exceptionId: exception?.id ?? null,
+          vendorId: vendor?.id ?? null,
+          vendorName: vendor?.displayName ?? businessName ?? email,
+          category: vendor?.category ?? null,
+          actionTaken: eventType,
+          note: `ACH checkout payment failed for ${
+            vendor?.displayName ?? businessName ?? email ?? "a vendor"
+          }. Listing stays unclaimed.`,
+          recommendedAction:
+            exception?.recommendation ??
+            "Follow up on the failed ACH payment before granting access.",
+        });
+      }
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: committed.duplicate,
+        eventType,
+        vendorId: vendor?.id ?? null,
+        createdExceptionId: committed.duplicate ? null : exception?.id ?? null,
+      };
+    }
+
     // One-time payment checkout: payments ledger only, never MRR / activation.
     if (
       (eventType === "checkout.session.completed" ||
@@ -789,6 +868,23 @@ export async function processStripeEvent(
     if (
       eventType === "checkout.session.completed" &&
       mode === "subscription" &&
+      paymentStatus !== "paid"
+    ) {
+      await dedupe.markProcessed(eventId);
+      return {
+        handled: true,
+        duplicate: false,
+        eventType,
+        vendorId: null,
+        createdExceptionId: null,
+      };
+    }
+
+    // Async success still requires a paid checkout before activation.
+    if (
+      eventType === "checkout.session.async_payment_succeeded" &&
+      mode === "subscription" &&
+      paymentStatus &&
       paymentStatus !== "paid"
     ) {
       await dedupe.markProcessed(eventId);
@@ -915,14 +1011,19 @@ export async function processStripeEvent(
     const matched = matchVendor(vendors, { email, customerId, businessName });
     const vendor = matched.fuzzyOnly ? undefined : matched.vendor;
     const recordId = subscriptionId ?? eventId;
+    // Grant listing access only after payment is confirmed. Subscription
+    // created/updated still updates the ledger (status/MRR) without unlocking.
+    const paymentConfirmed =
+      paymentStatus === "paid" ||
+      eventType === "invoice.paid" ||
+      (eventType === "checkout.session.async_payment_succeeded" &&
+        paymentStatus !== "unpaid" &&
+        paymentStatus !== "no_payment_required");
     const grantAccess =
       price.planKnown &&
       billingStatus === "active" &&
       Boolean(subscriptionId) &&
-      (eventType.startsWith("customer.subscription.") ||
-        paymentStatus === "paid" ||
-        eventType === "invoice.paid" ||
-        eventType === "checkout.session.async_payment_succeeded");
+      paymentConfirmed;
 
     const subscription: StripeSubscriptionRecord | null = subscriptionId
       ? {
