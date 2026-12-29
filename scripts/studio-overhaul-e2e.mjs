@@ -34,12 +34,16 @@ async function collectPage(page) {
   return errors;
 }
 
-async function unlockIfNeeded(page) {
+async function unlockIfNeeded(context, page) {
+  const key = process.env.ADMIN_ACCESS_KEY;
+  if (key) {
+    await context.addCookies([{ name: "nl_studio", value: key, url: base }]);
+  }
   await page.goto(base + "/admin", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector("body", { timeout: 15000 });
   const body = await page.locator("body").innerText();
   if (body.includes("Studio lock")) {
-    throw new Error("Studio is locked; set ADMIN_ACCESS_KEY unset for local E2E or unlock first");
+    throw new Error("Studio is locked; set ADMIN_ACCESS_KEY for local E2E or unlock first");
   }
 }
 
@@ -57,7 +61,7 @@ async function runViewport(browser, viewport) {
   const errors = await collectPage(page);
   const summary = { viewport, routes: {}, clicks: {}, metrics: {} };
 
-  await unlockIfNeeded(page);
+  await unlockIfNeeded(context, page);
 
   for (const route of routes) {
     const response = await page.goto(base + route, {
@@ -174,9 +178,11 @@ async function runViewport(browser, viewport) {
     );
     summary.metrics.readyForReviewWidth = widths;
   }
-  const reviewTrades = await page.locator('[data-testid="ready-for-review-item"]').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute("data-trade") || node.textContent || ""),
-  );
+  const reviewTrades = await page
+    .locator('[data-testid="ready-for-review-item"]:visible')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-trade") || node.textContent || ""),
+    );
   for (const trade of reviewTrades) {
     ok(!/founding-pitch/i.test(trade), `Ready for Review Trade still shows founding-pitch: ${trade}`);
   }
@@ -211,8 +217,12 @@ async function runViewport(browser, viewport) {
   }
 
   // Cmd+K: close open drawer, proper capitalization, ArrowDown + Enter
-  const reviewItem = page.getByTestId("ready-for-review-item").first();
-  if (await reviewItem.count()) {
+  const reviewOpen = page.getByTestId("ready-for-review-open").first();
+  const reviewItem = page.locator('[data-testid="ready-for-review-item"]:visible').first();
+  if ((await reviewOpen.count()) > 0 && (await reviewOpen.isVisible().catch(() => false))) {
+    await reviewOpen.click();
+    await page.getByTestId("focus-work-drawer").waitFor({ state: "visible", timeout: 10000 });
+  } else if (await reviewItem.count()) {
     await reviewItem.click();
     await page.getByTestId("focus-work-drawer").waitFor({ state: "visible", timeout: 10000 });
   }

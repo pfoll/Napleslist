@@ -464,68 +464,118 @@ export function TriageQueue({
               </section>
             ))
           : (
-              <div className="divide-y divide-[#EFECE4]" data-testid="ready-for-review-list">
-                {/* Desktop header only; mobile uses stacked cards via CSS, not a second tree. */}
-                <div className="hidden grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5 sm:grid">
-                  <span className="studio-kicker">Vendor</span>
-                  <span className="studio-kicker">Trade</span>
-                  <span className="studio-kicker">Stage</span>
-                  <span className="studio-kicker text-right">Draft</span>
+              <div data-testid="ready-for-review-list">
+                {/* Mobile (<640px): Vendors-style stacked cards with a visible Open action. */}
+                <div className="space-y-2 p-3 sm:hidden" data-testid="ready-for-review-card-list">
+                  {rankedReview.map((exception) => {
+                    const trade = resolveReadyForReviewTrade(exception, vendors);
+                    const vendor = vendors.find((item) => item.id === exception.entityId);
+                    const stageLabel = vendor
+                      ? vendorStageLabel(vendor.pipelineStage)
+                      : exception.type === "founding-pitch"
+                        ? vendorStageLabel("founding-pitch")
+                        : "In review";
+                    const draftLabel =
+                      exception.agentStatus === "ready_for_review"
+                        ? "Draft ready"
+                        : exception.agentStatus === "saving_draft"
+                          ? "Saving"
+                          : exception.agentStatus === "completed"
+                            ? "Saved"
+                            : exception.agentStatus === "failed"
+                              ? "Failed"
+                              : "Drafting";
+                    return (
+                      <article
+                        key={exception.id}
+                        className="rounded-[12px] border border-[var(--nl-border)] bg-white p-3.5"
+                        data-testid="ready-for-review-item"
+                        data-trade={trade}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold text-[var(--nl-ink)]">
+                              {exception.entityLabel}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-[var(--nl-ink-2)]">{trade}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="shrink-0 text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                            data-testid="ready-for-review-open"
+                            onClick={() => openItem(exception.id)}
+                          >
+                            Open →
+                          </button>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <span className="inline-flex rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            {stageLabel}
+                          </span>
+                          <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--nl-observed)]">
+                            {draftLabel}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-                {rankedReview.map((exception) => {
-                  const trade = resolveReadyForReviewTrade(exception, vendors);
-                  const vendor = vendors.find((item) => item.id === exception.entityId);
-                  const stageLabel = vendor
-                    ? vendorStageLabel(vendor.pipelineStage)
-                    : exception.type === "founding-pitch"
-                      ? vendorStageLabel("founding-pitch")
-                      : "In review";
-                  const draftLabel =
-                    exception.agentStatus === "ready_for_review"
-                      ? "Draft ready"
-                      : exception.agentStatus === "saving_draft"
-                        ? "Saving"
-                        : exception.agentStatus === "completed"
-                          ? "Saved"
-                          : exception.agentStatus === "failed"
-                            ? "Failed"
-                            : "Drafting";
-                  return (
-                    <button
-                      key={exception.id}
-                      type="button"
-                      data-testid="ready-for-review-item"
-                      data-trade={trade}
-                      onClick={() => openItem(exception.id)}
-                      className="flex w-full flex-col gap-2 px-3 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)] sm:grid sm:grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] sm:items-center sm:gap-3 sm:px-4"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-[var(--nl-ink)]">
+
+                {/* Desktop/tablet table. */}
+                <div className="hidden divide-y divide-[#EFECE4] sm:block" data-testid="ready-for-review-table">
+                  <div className="grid grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
+                    <span className="studio-kicker">Vendor</span>
+                    <span className="studio-kicker">Trade</span>
+                    <span className="studio-kicker">Stage</span>
+                    <span className="studio-kicker text-right">Draft</span>
+                  </div>
+                  {rankedReview.map((exception) => {
+                    const trade = resolveReadyForReviewTrade(exception, vendors);
+                    const vendor = vendors.find((item) => item.id === exception.entityId);
+                    const stageLabel = vendor
+                      ? vendorStageLabel(vendor.pipelineStage)
+                      : exception.type === "founding-pitch"
+                        ? vendorStageLabel("founding-pitch")
+                        : "In review";
+                    const draftLabel =
+                      exception.agentStatus === "ready_for_review"
+                        ? "Draft ready"
+                        : exception.agentStatus === "saving_draft"
+                          ? "Saving"
+                          : exception.agentStatus === "completed"
+                            ? "Saved"
+                            : exception.agentStatus === "failed"
+                              ? "Failed"
+                              : "Drafting";
+                    return (
+                      <button
+                        key={exception.id}
+                        type="button"
+                        data-testid="ready-for-review-item"
+                        data-trade={trade}
+                        onClick={() => openItem(exception.id)}
+                        className="grid w-full grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
+                      >
+                        <span className="min-w-0 truncate font-medium text-[var(--nl-ink)]">
                           {exception.entityLabel}
                         </span>
-                        <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
-                          {trade}
+                        <span className="min-w-0">
+                          <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                            {trade}
+                          </span>
                         </span>
-                      </span>
-                      <span className="hidden min-w-0 sm:block">
-                        <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
-                          {trade}
+                        <span className="min-w-0">
+                          <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            {stageLabel}
+                          </span>
                         </span>
-                      </span>
-                      <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:block">
-                        <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
-                          {stageLabel}
-                        </span>
-                        <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--nl-observed)] sm:hidden">
+                        <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
                           {draftLabel}
                         </span>
-                      </span>
-                      <span className="hidden whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)] sm:block">
-                        {draftLabel}
-                      </span>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
         {view === "priority" && ranked.length === 0 ? (
