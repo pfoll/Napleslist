@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe("store fail-closed against suspended Blob", () => {
   it("listVendors throws and never puts while storage is unavailable", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     process.env.VERCEL_ENV = "production";
     markStorageUnavailable("BlobStoreSuspendedError");
     resetBlobCallCountersForTests();
@@ -40,7 +40,7 @@ describe("store fail-closed against suspended Blob", () => {
   });
 
   it("mutations return unavailable and never write while latched down", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobAccessError");
     resetBlobCallCountersForTests();
 
@@ -78,7 +78,7 @@ describe("store fail-closed against suspended Blob", () => {
   });
 
   it("after recovery latch clear, missing production key still refuses seed write", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     process.env.VERCEL_ENV = "production";
     process.env.BLOB_ALLOW_SEED_ON_MISSING = "0";
 

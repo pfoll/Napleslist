@@ -292,7 +292,7 @@ export default async function ForVendorsPage({
               {tier.id === "anchor" ? (
                 <>
                   <StripeCheckoutButton link={anchorMonthly} tone="gold">
-                    Founding Anchor · $349/mo
+                    $349/mo Founding Rate, locked 12 months
                   </StripeCheckoutButton>
                   <StripeCheckoutButton link={anchorStandard} tone="teal">
                     Standard Anchor · $399/mo

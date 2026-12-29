@@ -1,4 +1,10 @@
 import { getOpsStore, setOpsStoreForTests } from "@/lib/ops-backend";
+import {
+  maybeFlushOpsUsage,
+  readOpsUsageTotals,
+  resetOpsUsageForTests,
+  setOpsUsageRoute,
+} from "@/lib/ops-usage";
 
 /** Canonical private ops keys for Naples List Studio. */
 export const OPS_BLOB_KEYS = [
@@ -14,8 +20,8 @@ export type OpsBlobKey = (typeof OPS_BLOB_KEYS)[number];
 export const BLOB_READ_TTL_MS = 60_000;
 export const STORAGE_HEALTH_TTL_MS = 60_000;
 
-export const STORAGE_UNAVAILABLE_BANNER =
-  "Storage unavailable, showing nothing rather than stale data";
+import { STORAGE_UNAVAILABLE_BANNER } from "@/lib/storage-banner";
+export { STORAGE_UNAVAILABLE_BANNER };
 
 export type BlobCallOp = "get" | "put" | "list" | "head";
 
@@ -53,14 +59,26 @@ export type OpsKeyHealth = {
   recordCount: number | null;
 };
 
+export type OpsUsageHealth = {
+  today: number;
+  yesterday: number;
+  monthToDate: number;
+  todayKey: string;
+  yesterdayKey: string;
+};
+
 export type OpsStorageHealth = {
   storageAvailable: boolean;
   state: "available" | "unavailable" | "memory";
+  backendId: string;
   lastErrorClass: string | null;
   lastErrorMessage: string | null;
   checkedAt: string;
   fromCache: boolean;
   keys: OpsKeyHealth[];
+  usage: OpsUsageHealth | null;
+  /** Stripe daily reconcile readiness: configured | not configured. */
+  stripeReconcile: "configured" | "not configured";
 };
 
 type CacheEntry = {
@@ -103,8 +121,12 @@ function callByPath(): Record<string, number> {
 
 type EnvLike = Record<string, string | undefined>;
 
+/** True when durable OpsStore (Upstash) is configured for this process. */
 export function blobTokenPresent(env?: EnvLike): boolean {
-  if (env) return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
+  if (env) {
+    if (env.OPS_STORE_FORCE_UNAVAILABLE === "1") return true;
+    return Boolean(env.KV_REST_API_URL?.trim() && env.KV_REST_API_TOKEN?.trim());
+  }
   return getOpsStore().isConfigured();
 }
 
@@ -249,6 +271,8 @@ export function resetBlobAccessForTests(): void {
   g.__naplesBlobCallCounts = { get: 0, put: 0, list: 0, head: 0 };
   g.__naplesBlobCallByPath = {};
   setOpsStoreForTests(null);
+  resetOpsUsageForTests();
+  setOpsUsageRoute(null);
 }
 
 /** Test helper: install a warm TTL cache entry without calling Blob. */
@@ -359,6 +383,7 @@ export async function readPrivateBlobText(
     }
     storeTextCache(pathname, result.text, result.size);
     markStorageAvailable();
+    void maybeFlushOpsUsage();
     return { kind: "ok", text: result.text, size: result.size, fromCache: false };
   } catch (error) {
     const classified = classifyBlobError(error);
@@ -388,6 +413,7 @@ export async function writePrivateBlobText(
     storeTextCache(pathname, text, Buffer.byteLength(text, "utf8"));
     markStorageAvailable();
     g.__naplesBlobHealthCache = null;
+    void maybeFlushOpsUsage();
   } catch (error) {
     const classified = classifyBlobError(error);
     markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
@@ -465,10 +491,13 @@ export async function getOpsStorageHealth(options?: {
   }
 
   const store = getOpsStore();
+  const usage = store.isConfigured() ? await readOpsUsageTotals() : null;
+
   if (!store.isConfigured()) {
     const health: OpsStorageHealth = {
       storageAvailable: true,
       state: "memory",
+      backendId: store.id,
       lastErrorClass: null,
       lastErrorMessage: null,
       checkedAt: new Date().toISOString(),
@@ -479,6 +508,8 @@ export async function getOpsStorageHealth(options?: {
         size: null,
         recordCount: null,
       })),
+      usage: null,
+      stripeReconcile: process.env.STRIPE_RESTRICTED_KEY?.trim() ? "configured" : "not configured",
     };
     return health;
   }
@@ -488,6 +519,7 @@ export async function getOpsStorageHealth(options?: {
     const health: OpsStorageHealth = {
       storageAvailable: false,
       state: "unavailable",
+      backendId: store.id,
       lastErrorClass: latch.lastErrorClass,
       lastErrorMessage: latch.lastErrorMessage,
       checkedAt: new Date().toISOString(),
@@ -498,6 +530,8 @@ export async function getOpsStorageHealth(options?: {
         size: null,
         recordCount: null,
       })),
+      usage,
+      stripeReconcile: process.env.STRIPE_RESTRICTED_KEY?.trim() ? "configured" : "not configured",
     };
     g.__naplesBlobHealthCache = {
       health: { ...health, fromCache: false },
@@ -526,16 +560,20 @@ export async function getOpsStorageHealth(options?: {
     const health: OpsStorageHealth = {
       storageAvailable: true,
       state: "available",
+      backendId: store.id,
       lastErrorClass: null,
       lastErrorMessage: null,
       checkedAt: new Date().toISOString(),
       fromCache: false,
       keys,
+      usage,
+      stripeReconcile: process.env.STRIPE_RESTRICTED_KEY?.trim() ? "configured" : "not configured",
     };
     g.__naplesBlobHealthCache = {
       health: { ...health },
       expiresAt: now + STORAGE_HEALTH_TTL_MS,
     };
+    void maybeFlushOpsUsage();
     return health;
   } catch (error) {
     // Fall back to a single head on the primary key if list is blocked.
@@ -547,6 +585,7 @@ export async function getOpsStorageHealth(options?: {
       const health: OpsStorageHealth = {
         storageAvailable: true,
         state: "available",
+        backendId: store.id,
         lastErrorClass: null,
         lastErrorMessage: null,
         checkedAt: new Date().toISOString(),
@@ -560,6 +599,8 @@ export async function getOpsStorageHealth(options?: {
               ? countRecordsForOpsKey(key, cached.text)
               : null,
         })),
+        usage,
+        stripeReconcile: process.env.STRIPE_RESTRICTED_KEY?.trim() ? "configured" : "not configured",
       };
       g.__naplesBlobHealthCache = {
         health: { ...health },
@@ -572,6 +613,7 @@ export async function getOpsStorageHealth(options?: {
       const health: OpsStorageHealth = {
         storageAvailable: false,
         state: "unavailable",
+        backendId: store.id,
         lastErrorClass: classified.errorClass,
         lastErrorMessage: STORAGE_UNAVAILABLE_BANNER,
         checkedAt: new Date().toISOString(),
@@ -582,6 +624,8 @@ export async function getOpsStorageHealth(options?: {
           size: null,
           recordCount: null,
         })),
+        usage,
+        stripeReconcile: process.env.STRIPE_RESTRICTED_KEY?.trim() ? "configured" : "not configured",
       };
       g.__naplesBlobHealthCache = {
         health: { ...health },

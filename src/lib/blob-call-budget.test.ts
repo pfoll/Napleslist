@@ -11,12 +11,14 @@ import {
 
 afterEach(() => {
   resetBlobAccessForTests();
-  delete process.env.BLOB_READ_WRITE_TOKEN;
+  delete process.env.OPS_STORE_FORCE_UNAVAILABLE;
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
 });
 
 describe("Blob call budgets", () => {
   it("cache hit does 0 Blob gets for a public-style read within the TTL window", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     seedBlobTextCacheForTests(
       "ops/napleslist-state.json",
       JSON.stringify({ vendors: [], exceptions: [], decisions: [] }),
@@ -35,7 +37,7 @@ describe("Blob call budgets", () => {
   });
 
   it("Studio-style repeated reads stay at 0 origin gets per resource inside TTL", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     for (const key of [
       "ops/napleslist-state.json",
       "ops/vendor-decision-makers.json",

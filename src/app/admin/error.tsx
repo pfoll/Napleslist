@@ -1,6 +1,6 @@
 "use client";
 
-import { STORAGE_UNAVAILABLE_BANNER } from "@/lib/blob-access";
+import { STORAGE_UNAVAILABLE_BANNER } from "@/lib/storage-banner";
 
 export default function AdminError({
   error,

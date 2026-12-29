@@ -18,6 +18,7 @@ import {
   listVendors,
   resetNaplesListStoreMemoryForTests,
 } from "@/lib/store";
+import { setOpsStoreForTests, type OpsStore } from "@/lib/ops-backend";
 
 const originalEnv = { ...process.env };
 
@@ -30,7 +31,7 @@ afterEach(() => {
   Object.assign(process.env, originalEnv);
 });
 
-describe("public vendor fallback while Blob is suspended", () => {
+describe("public vendors use published seed with zero storage calls", () => {
   it("keeps the published seed catalog sanitized and non-empty", () => {
     const published = publishedSeedPublicVendors();
     assert.ok(published.length > 0);
@@ -41,10 +42,30 @@ describe("public vendor fallback while Blob is suspended", () => {
     );
   });
 
-  it("strict store public reads throw; cached public helpers fall back outside cache", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
-    process.env.VERCEL_ENV = "production";
-    markStorageUnavailable("BlobStoreSuspendedError");
+  it("serves cached public helpers from seed while Studio store stays fail-closed", async () => {
+    const store: OpsStore = {
+      id: "memory-test",
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+      async get() {
+        return {
+          kind: "unavailable",
+          errorClass: "UpstashError",
+          message: "down",
+        };
+      },
+      async put() {
+        throw new Error("no writes");
+      },
+      async listPrefix() {
+        return [];
+      },
+      async head() {
+        return null;
+      },
+    };
+    setOpsStoreForTests(store);
+    markStorageUnavailable("UpstashError");
 
     await assert.rejects(() => listVendors(), StorageUnavailableError);
     await assert.rejects(() => listPublicVendors(), StorageUnavailableError);
@@ -57,19 +78,13 @@ describe("public vendor fallback while Blob is suspended", () => {
     assert.equal(one?.slug, slug);
   });
 
-  it("does not store the public fallback inside the cached loader", () => {
+  it("never imports the Studio store into public-vendors", () => {
     const source = readFileSync(
       join(process.cwd(), "src/lib/public-vendors.ts"),
       "utf8",
     );
-    assert.equal(source.includes("listPublicVendors()"), true);
+    assert.equal(source.includes('from "@/lib/store"'), false);
     assert.equal(source.includes("publishedSeedPublicVendors()"), true);
-    const cacheBlock = source.slice(
-      source.indexOf("async function withNextDataCache"),
-      source.indexOf("export async function getCachedPublicVendors"),
-    );
-    assert.equal(cacheBlock.includes("publishedSeedPublicVendors"), false);
-    const getter = source.slice(source.indexOf("export async function getCachedPublicVendors"));
-    assert.equal(getter.includes("publishedSeedPublicVendors()"), true);
+    assert.equal(source.includes("listPublicVendors"), false);
   });
 });

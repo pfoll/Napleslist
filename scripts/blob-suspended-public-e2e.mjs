@@ -8,6 +8,31 @@
  */
 import { spawn } from "node:child_process";
 
+
+function assertNoRealUpstashInTests() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  const url = process.env.KV_REST_API_URL ?? "";
+  if (!url) return;
+  let host = url;
+  try { host = new URL(url).hostname; } catch {}
+  if (/upstash\.(io|com)$/i.test(host) || host.endsWith(".kv.vercel-storage.com") || host.includes("upstash")) {
+    throw new Error("Refusing to run e2e against real Upstash host. Unset KV_REST_API_URL or set NL_ALLOW_REAL_UPSTASH=1. Host=" + host);
+  }
+}
+assertNoRealUpstashInTests();
+
+function assertSafeTestCredentials() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  if (process.env.NODE_ENV !== "test" && process.env.E2E !== "1") return;
+  const keys = ["KV_REST_API_URL", "KV_REST_API_TOKEN", "BLOB_READ_WRITE_TOKEN", "OPS_SYNC_SECRET"];
+  const present = keys.filter((key) => Boolean(process.env[key]?.trim()));
+  if (present.length) {
+    throw new Error("Refusing to run e2e with storage/sync credentials set: " + present.join(", "));
+  }
+}
+assertSafeTestCredentials();
+
+
 const key = process.env.ADMIN_ACCESS_KEY ?? "studio-test-key-18";
 const port = process.env.BLOB_SUSPENDED_E2E_PORT ?? "3041";
 const base = `http://127.0.0.1:${port}`;
@@ -45,7 +70,8 @@ const child = spawn(
       ...process.env,
       PORT: String(port),
       ADMIN_ACCESS_KEY: key,
-      BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_fake_suspended_store",
+      OPS_STORE_FORCE_UNAVAILABLE: "1",
+      OPS_STORE_FORCE_UNAVAILABLE_CLASS: "UpstashError",
       BLOB_ALLOW_SEED_ON_MISSING: "0",
       VERCEL_ENV: "preview",
       NEXT_PUBLIC_VERCEL_ENV: "preview",

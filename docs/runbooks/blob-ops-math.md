@@ -72,3 +72,6 @@ seed fallback stay in `blob-access.ts` / `public-vendors.ts`.
 Until that swap, keep Blob traffic as low as this PR allows and treat another
 Hobby suspension as expected if monthly simple ops stay near the conservative
 estimate. Confirm current Hobby quotas on https://vercel.com/pricing.
+
+
+> Superseded for the Upstash ops path by [`ops-storage-math.md`](./ops-storage-math.md).

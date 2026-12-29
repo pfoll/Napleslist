@@ -8,6 +8,31 @@ import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
+
+function assertNoRealUpstashInTests() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  const url = process.env.KV_REST_API_URL ?? "";
+  if (!url) return;
+  let host = url;
+  try { host = new URL(url).hostname; } catch {}
+  if (/upstash\.(io|com)$/i.test(host) || host.endsWith(".kv.vercel-storage.com") || host.includes("upstash")) {
+    throw new Error("Refusing to run e2e against real Upstash host. Unset KV_REST_API_URL or set NL_ALLOW_REAL_UPSTASH=1. Host=" + host);
+  }
+}
+assertNoRealUpstashInTests();
+
+function assertSafeTestCredentials() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  if (process.env.NODE_ENV !== "test" && process.env.E2E !== "1") return;
+  const keys = ["KV_REST_API_URL", "KV_REST_API_TOKEN", "BLOB_READ_WRITE_TOKEN", "OPS_SYNC_SECRET"];
+  const present = keys.filter((key) => Boolean(process.env[key]?.trim()));
+  if (present.length) {
+    throw new Error("Refusing to run e2e with storage/sync credentials set: " + present.join(", "));
+  }
+}
+assertSafeTestCredentials();
+
+
 const chromePath = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 const key = process.env.ADMIN_ACCESS_KEY ?? "studio-test-key-18";
 const artifactDir = "/opt/cursor/artifacts";
@@ -34,9 +59,8 @@ async function waitForServer(base, timeoutMs = 60000) {
 }
 
 async function startProbeServer() {
-  if (process.env.E2E_BASE_URL) {
-    return { base: process.env.E2E_BASE_URL, child: null };
-  }
+  // Always boot a dedicated probe server with the force-mismatch flag.
+  // Do not reuse E2E_BASE_URL: that server usually lacks the inject env.
   const port = process.env.HYDRATION_REPORTER_E2E_PORT ?? "3031";
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(

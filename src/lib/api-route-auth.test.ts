@@ -24,8 +24,11 @@ const ROUTE_CLASSIFICATION: Record<
     POST: "admin",
   },
   "src/app/api/admin/session/route.ts": { POST: "public" },
+  "src/app/api/admin/ops-export/route.ts": { GET: "admin" },
+  "src/app/api/admin/ops-import/route.ts": { POST: "admin" },
   "src/app/api/admin/storage-health/route.ts": { GET: "admin" },
   "src/app/api/agent-callback/route.ts": { POST: "admin" },
+  "src/app/api/cron/stripe-reconcile/route.ts": { GET: "admin" },
   "src/app/api/applications/route.ts": { POST: "public" },
   "src/app/api/decisions/route.ts": { GET: "admin", POST: "admin" },
   "src/app/api/deliverables/route.ts": { POST: "admin" },
@@ -93,8 +96,16 @@ const PRIVATE_NEEDLES = [
 ] as const;
 
 const ADMIN_KEY = "studio-test-key-api-route-auth";
+const SYNC_SECRET = "a".repeat(64);
 const ORIGINAL_ADMIN = process.env.ADMIN_ACCESS_KEY;
 const ORIGINAL_STRIPE = process.env.STRIPE_WEBHOOK_SECRET;
+const ORIGINAL_SYNC = process.env.OPS_SYNC_SECRET;
+const ORIGINAL_CRON = process.env.CRON_SECRET;
+const SYNC_OR_CRON_ROUTES = new Set([
+  "src/app/api/admin/ops-export/route.ts",
+  "src/app/api/admin/ops-import/route.ts",
+  "src/app/api/cron/stripe-reconcile/route.ts",
+]);
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const apiRoot = join(repoRoot, "src", "app", "api");
@@ -202,6 +213,10 @@ afterEach(() => {
   else process.env.ADMIN_ACCESS_KEY = ORIGINAL_ADMIN;
   if (ORIGINAL_STRIPE === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
   else process.env.STRIPE_WEBHOOK_SECRET = ORIGINAL_STRIPE;
+  if (ORIGINAL_SYNC === undefined) delete process.env.OPS_SYNC_SECRET;
+  else process.env.OPS_SYNC_SECRET = ORIGINAL_SYNC;
+  if (ORIGINAL_CRON === undefined) delete process.env.CRON_SECRET;
+  else process.env.CRON_SECRET = ORIGINAL_CRON;
 });
 
 describe("API route auth classification", () => {
@@ -241,10 +256,14 @@ describe("API route auth classification", () => {
         );
       }
       if (Object.values(classified).includes("admin")) {
+        const usesAdminKey = source.includes("requestHasAdminKey");
+        const usesSyncSecret =
+          source.includes("authorizeOpsSync") ||
+          source.includes("authorizeCronOrSync");
         assert.equal(
-          source.includes("requestHasAdminKey"),
+          usesAdminKey || usesSyncSecret,
           true,
-          `${relativePath} has admin methods but does not use requestHasAdminKey`,
+          `${relativePath} has admin methods but does not use requestHasAdminKey or sync/cron auth`,
         );
       }
     }
@@ -260,6 +279,8 @@ describe("API route auth classification", () => {
   it("returns 401 for unauthenticated admin routes and keeps public responses private-data-free", async () => {
     process.env.ADMIN_ACCESS_KEY = ADMIN_KEY;
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_api_route_auth";
+    process.env.OPS_SYNC_SECRET = SYNC_SECRET;
+    process.env.CRON_SECRET = SYNC_SECRET;
 
     const files = walkRouteFiles(apiRoot);
     for (const file of files) {
@@ -285,11 +306,16 @@ describe("API route auth classification", () => {
         const label = `${method} ${relativePath}`;
 
         if (kind === "admin") {
+          // Sync/cron routes use Bearer secrets (not the Studio cookie) and
+          // return 401 when the secret is configured but the probe has none.
           assert.equal(
             response.status,
             401,
             `${label} should return 401 unauthenticated (got ${response.status}: ${body.slice(0, 200)})`,
           );
+          if (SYNC_OR_CRON_ROUTES.has(relativePath)) {
+            assert.match(body, /Unauthorized/i, label);
+          }
         }
 
         if (expectsSuccessfulPublicProbe(relativePath, method)) {

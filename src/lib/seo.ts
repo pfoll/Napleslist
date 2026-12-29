@@ -844,7 +844,7 @@ export const FOR_VENDORS_FAQS = [
   {
     question: "How much does an Exclusive Category Anchor cost?",
     answer:
-      "The founding Exclusive Category Anchor rate is $349 per month. The standard Anchor rate is $399 per month. Each trade has one Anchor seat.",
+      "Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months. The standard Anchor rate is $399 per month. Each trade has one Anchor seat.",
   },
   {
     question: "Does Naples List sell leads or pay-per-click placement?",

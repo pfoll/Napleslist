@@ -31,7 +31,7 @@ describe("GET /api/admin/storage-health", () => {
 
   it("reports unavailable without writing when the latch is down", async () => {
     process.env.ADMIN_ACCESS_KEY = "test-admin-key";
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobStoreSuspendedError");
     const { GET } = await import(routeUrl);
     const response = await GET(

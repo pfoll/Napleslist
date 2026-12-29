@@ -171,6 +171,8 @@ export function buildLlmsTxt(
       PUBLIC_CONTACT_EMAIL +
       ".",
     "",
+    "Paid featured memberships for claimed businesses include Founding Preferred and Exclusive Category Anchor. Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months.",
+    "",
     "## Service categories",
     "",
     ...categories.map((category) => {
@@ -241,6 +243,8 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     `Last updated: ${lastUpdated}`,
     "",
     "This file lists every active public Naples List category and every sanitized public vetted pro.",
+    "",
+    "Paid featured memberships for claimed businesses include Founding Preferred and Exclusive Category Anchor. Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months.",
     "",
     `Public contact: ${PUBLIC_CONTACT_EMAIL}`,
     `Canonical site: ${HOME_PAGE_URL}`,

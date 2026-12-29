@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { STORAGE_UNAVAILABLE_BANNER } from "@/lib/blob-access";
+
+import { STORAGE_UNAVAILABLE_BANNER } from "@/lib/storage-banner";
 
 type HealthPayload = {
   storageAvailable?: boolean;

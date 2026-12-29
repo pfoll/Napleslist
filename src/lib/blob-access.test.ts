@@ -48,7 +48,7 @@ describe("blob-access fail-closed policy", () => {
   });
 
   it("latches unavailable and blocks writes without caching seed", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobStoreSuspendedError");
     assert.equal(getStorageAvailability().available, false);
 
@@ -69,7 +69,7 @@ describe("blob-access fail-closed policy", () => {
   });
 
   it("storage health uses at most one list per TTL window and never writes", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobStoreSuspendedError");
     resetBlobAccessForTests();
     markStorageUnavailable("BlobStoreSuspendedError");
@@ -91,7 +91,7 @@ describe("blob-access fail-closed policy", () => {
 
 describe("blob-access recovery guard", () => {
   it("warm unavailable instances cannot overwrite with seed after recovery latch clear without a successful read", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobStoreSuspendedError");
 
     await assert.rejects(
@@ -129,7 +129,7 @@ describe("blob-access banner copy", () => {
 
 describe("blob-access read outcomes without network", () => {
   it("returns unavailable from the latch without calling get", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobAccessError");
     const outcome = await readPrivateBlobText("ops/napleslist-state.json");
     assert.equal(outcome.kind, "unavailable");
@@ -138,7 +138,7 @@ describe("blob-access read outcomes without network", () => {
   });
 
   it("retries a Blob read after the TTL so recovery does not need a redeploy", async () => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    process.env.OPS_STORE_FORCE_UNAVAILABLE = "1";
     markStorageUnavailable("BlobStoreSuspendedError");
     assert.equal(shouldRetryUnavailableBlobRead(), false);
     ageStorageUnavailableForTests(BLOB_READ_TTL_MS + 1);
