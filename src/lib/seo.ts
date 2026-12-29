@@ -9,7 +9,10 @@ import {
 } from "@/lib/category-slug";
 import { HOME_WATCH_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
-import { postalAddressJsonLd } from "@/lib/postal-address";
+import {
+  areaServedFromServiceArea,
+  postalAddressJsonLd,
+} from "@/lib/postal-address";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/public-contact";
 import {
   listIndexableRealtorPartners,
@@ -408,7 +411,7 @@ export const AI_CRAWLER_USER_AGENTS = [
 export function robotsConfig() {
   const publicAccess = {
     allow: "/",
-    disallow: ["/admin", "/api/"],
+    disallow: ["/admin", "/api/", "/vendor-terms"],
   };
   return {
     rules: [
@@ -499,7 +502,7 @@ export function localBusinessJsonLd(
     "@type": "LocalBusiness",
     name: vendor.displayName,
     url: absoluteUrl(`/services/${vendor.slug}`),
-    areaServed: ["Naples, FL", "Collier County, FL"],
+    areaServed: areaServedFromServiceArea(vendor.serviceArea),
     address: {
       "@type": "PostalAddress",
       ...postal,

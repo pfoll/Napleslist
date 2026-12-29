@@ -98,10 +98,22 @@ export function vendorBelongsToCategory(
     return /\bplumbing\b|\bplumber\b|water heater/.test(haystack);
   }
   if (slug === categoryToSlug(ROOFING_CATEGORY)) {
-    return /\broof/.test(haystack);
+    // "Roof washing" / sealing as a painting side service is not roofing.
+    // Only cross-list real roof repair/replacement/inspection work.
+    return (
+      /\broofing\b/.test(haystack) ||
+      /\broof\s+(?:repair|replacement|inspection|install|leak)\b/.test(haystack)
+    );
   }
   if (slug === categoryToSlug(PEST_CONTROL_CATEGORY)) {
-    return /\bpest\b|termite/.test(haystack);
+    // Turf/lawn pest language belongs on Lawn & Landscaping, not Pest Control.
+    if (
+      /\b(?:turf|lawn)\s+pest\b/.test(haystack) &&
+      !/\btermite\b|\bstructural\s+pest\b|\bwdo\b/.test(haystack)
+    ) {
+      return false;
+    }
+    return /\bpest\s+control\b|\btermite\b|\bwdo\b/.test(haystack);
   }
   if (slug === categoryToSlug(HOME_WATCH_CATEGORY)) {
     return /\bhome[\s-]?watch\b/.test(haystack);

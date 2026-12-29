@@ -63,4 +63,32 @@ describe("category slug normalization", () => {
       ["anchor", "preferred", "basic"],
     );
   });
+
+  it("does not cross-list roof washing painters into Roofing", () => {
+    const hansen = seedVendors.find(
+      (item) => item.slug === "hansen-painting-hansen-painting-inc",
+    );
+    assert.ok(hansen);
+    const roofing = vendorsInCategory(seedVendors, "Roofing").map(
+      (item) => item.slug,
+    );
+    assert.equal(roofing.includes("hansen-painting-hansen-painting-inc"), false);
+    assert.equal(hansen.category, "Painting");
+  });
+
+  it("does not cross-list turf pest lawn vendors into Pest Control", () => {
+    const terra = seedVendors.find(
+      (item) => item.slug === "terra-garden-solutions",
+    );
+    assert.ok(terra);
+    assert.equal(terra.category, "Lawn & Landscaping");
+    const pest = vendorsInCategory(seedVendors, "Pest Control").map(
+      (item) => item.slug,
+    );
+    assert.equal(pest.includes("terra-garden-solutions"), false);
+    const lawn = vendorsInCategory(seedVendors, "Lawn & Landscaping").map(
+      (item) => item.slug,
+    );
+    assert.equal(lawn.includes("terra-garden-solutions"), true);
+  });
 });

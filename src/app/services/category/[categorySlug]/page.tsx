@@ -22,7 +22,12 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { getCachedPublicVendors } from "@/lib/public-vendors";
-import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
+import {
+  HOME_WATCH_CATEGORY,
+  PEST_CONTROL_CATEGORY,
+  ROOFING_CATEGORY,
+  type Vendor,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -59,11 +64,20 @@ export async function generateMetadata({
   }
   const title = categoryPageTitle(resolved.category);
   const description = categoryPageDescription(resolved.category);
-  return pageSocialMetadata({
-    title,
-    description,
-    path: `/services/category/${categoryToSlug(resolved.category)}`,
-  });
+  const emptyLicensedTrade =
+    resolved.vendors.length === 0 &&
+    (resolved.category === PEST_CONTROL_CATEGORY ||
+      resolved.category === ROOFING_CATEGORY);
+  return {
+    ...pageSocialMetadata({
+      title,
+      description,
+      path: `/services/category/${categoryToSlug(resolved.category)}`,
+    }),
+    ...(emptyLicensedTrade
+      ? { robots: { index: false, follow: true } }
+      : {}),
+  };
 }
 
 export default async function ServiceCategoryPage({
@@ -169,9 +183,15 @@ export default async function ServiceCategoryPage({
           </section>
         ) : null}
         {!vendors.length && category !== HOME_WATCH_CATEGORY ? (
-          <p className="text-[var(--muted)]">
-            No public {category} listings are live yet. Check back after the next Studio update.
-          </p>
+          <div className="rounded-2xl border border-[var(--border)] bg-[#f7f1e6] p-6">
+            <p className="text-[var(--ink)]">
+              No public vetted pros are listed in this category yet.
+            </p>
+            <p className="mt-2 text-[var(--muted)]">
+              Check back after the next Studio update, or read the matching
+              homeowner cost guide below when one is available.
+            </p>
+          </div>
         ) : null}
         {category === HOME_WATCH_CATEGORY ? (
           <HomeWatchCategoryHub vendorCount={vendors.length} />
