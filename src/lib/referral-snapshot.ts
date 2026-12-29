@@ -324,3 +324,42 @@ export function snapshotIsStale(asOf: string, now = new Date()): boolean {
   if (Number.isNaN(parsed.getTime())) return true;
   return now.getTime() - parsed.getTime() > 36 * 60 * 60 * 1000;
 }
+
+export function emptyReferralCounts(): ReferralCounts {
+  return {
+    profile_view: 0,
+    call_click: 0,
+    website_click: 0,
+    quote_request: 0,
+    sms_click: 0,
+    newsletter_click: 0,
+  };
+}
+
+export type ReferralAdminVendorRow = {
+  vendorId: string;
+  slug: string;
+  displayName: string;
+  counts: ReferralCounts;
+  daily: ReferralSnapshot["vendors"][number]["daily"];
+};
+
+/** Studio referrals lists every store vendor. Snapshot counts merge by vendorId. */
+export function referralAdminVendorRows(
+  vendors: Array<{ id: string; slug: string; displayName: string }>,
+  snapshotVendors: ReferralSnapshot["vendors"] | null | undefined,
+): ReferralAdminVendorRow[] {
+  const byId = new Map(
+    (snapshotVendors ?? []).map((row) => [row.vendorId, row]),
+  );
+  return vendors.map((vendor) => {
+    const snap = byId.get(vendor.id);
+    return {
+      vendorId: vendor.id,
+      slug: vendor.slug,
+      displayName: vendor.displayName,
+      counts: snap?.counts ?? emptyReferralCounts(),
+      daily: snap?.daily ?? [],
+    };
+  });
+}

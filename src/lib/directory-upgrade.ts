@@ -66,7 +66,7 @@ export const ENRICHED_VENDOR_BLURBS: Record<string, string> = {
   "south-point-pool":
     "A family owned Naples pool company on Progress Ave, established in 2003, serving Naples and Marco Island. It offers weekly maintenance, renovations, and repairs covering leak detection, pumps, filters, and salt systems.",
   "maritime-shine-detailing":
-    "A husband-and-wife mobile marine detailing company based in Naples, working dockside across Southwest Florida. Services include marine ceramic coating, oxidation removal, teak restoration, and auto detailing.",
+    "A husband-and-wife mobile marine detailing company based in Naples, working dockside across Southwest Florida. Services include marine ceramic coating, oxidation removal, wet and dry sanding, teak restoration, surface correction, and auto and interior detailing.",
   "naples-windows":
     "Replacement impact windows and patio doors for homes in Naples and Marco Island, with brands such as PGT and JELD-WEN. A licensed Florida certified building contractor, it handles the permit and final inspection.",
   "nbs-painting-services":

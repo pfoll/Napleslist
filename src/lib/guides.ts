@@ -331,7 +331,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     datePublished: PUBLISHED,
     dateModified: SHIPPED,
     categorySlugs: ["plumbing", "hvac"],
-    neighborhoodSlugs: ["north-naples", "old-naples", "briarwood"],
+    neighborhoodSlugs: ["north-naples", "old-naples", "briarwood", "golden-gate-estates"],
     intro:
       "Hard water, irrigation tie-ins, and vacant summer houses shape most Naples plumbing calls. Separate a drain clear, a fixture repair, and a water heater replacement, and know where the main shutoff lives before you leave town. For hourly rates, license checks, slab leaks, and repiping, see the [Naples plumber cost and license guide](/guides/plumber-cost-naples-florida).",
     quickAnswer:
@@ -468,7 +468,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     datePublished: PUBLISHED,
     dateModified: SHIPPED,
     categorySlugs: ["water-damage-restoration", "mold-inspection-remediation", "plumbing"],
-    neighborhoodSlugs: ["old-naples", "pelican-bay", "port-royal"],
+    neighborhoodSlugs: ["old-naples", "pelican-bay", "port-royal", "east-naples"],
     intro:
       "Naples water losses come from supply lines, AC drain pans, roof leaks, and storm surge or wind-driven rain. The first job is extraction and drying. Rebuild comes after moisture readings say the structure is dry.",
     quickAnswer:
@@ -680,7 +680,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     datePublished: PUBLISHED,
     dateModified: SHIPPED,
     categorySlugs: ["hurricane-shutters", "impact-windows-doors"],
-    neighborhoodSlugs: ["park-shore", "port-royal", "old-naples"],
+    neighborhoodSlugs: ["park-shore", "port-royal", "old-naples", "marco-island"],
     intro:
       "Shutters are a storm plan, an insurance conversation, and often an HOA review. Compare systems by opening size, motorization, and who will actually deploy them when you are out of town.",
     quickAnswer:
@@ -754,7 +754,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
     datePublished: PUBLISHED,
     dateModified: SHIPPED,
     categorySlugs: ["lawn-landscaping", "tree-services"],
-    neighborhoodSlugs: ["briarwood", "north-naples", "pelican-bay"],
+    neighborhoodSlugs: ["briarwood", "north-naples", "pelican-bay", "golden-gate-estates"],
     intro:
       "Sandy soil, irrigation clocks, and HOA landscape standards shape most Naples yards. Price the weekly visit separately from design, drainage, and plant replacement after a hard summer.",
     quickAnswer:
@@ -970,7 +970,14 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "lawn-landscaping",
       "pool",
     ],
-    neighborhoodSlugs: ["port-royal", "park-shore", "old-naples", "pelican-bay"],
+    neighborhoodSlugs: [
+      "port-royal",
+      "park-shore",
+      "old-naples",
+      "pelican-bay",
+      "east-naples",
+      "marco-island",
+    ],
     intro:
       "Hurricane season in Naples is a house plan, not a grocery run. Use this checklist for impact glass or shutters, generator and surge protection, roof and gutter inspection, flood readiness, and lanai or pool prep. Collier County alerts still control evacuation. This list is home prep, not official emergency instruction.",
     quickAnswer:

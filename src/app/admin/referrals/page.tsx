@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { requireStudioPage } from "@/lib/admin-auth";
 import { readLatestReferralSnapshot } from "@/lib/referral-store";
-import { snapshotIsStale, REFERRAL_COUNT_KEYS } from "@/lib/referral-snapshot";
+import {
+  snapshotIsStale,
+  REFERRAL_COUNT_KEYS,
+  referralAdminVendorRows,
+} from "@/lib/referral-snapshot";
 import { vendorShareListingUrl } from "@/lib/referral-tracking";
 import { listVendors } from "@/lib/store";
 
@@ -16,6 +20,14 @@ export default async function AdminReferralsPage() {
     storageError = true;
   }
   const vendors = await listVendors().catch(() => []);
+  const vendorRows = referralAdminVendorRows(
+    vendors.map((vendor) => ({
+      id: vendor.id,
+      slug: vendor.slug,
+      displayName: vendor.displayName,
+    })),
+    latest?.snapshot.vendors,
+  );
 
   return (
     <div className="space-y-8">
@@ -56,51 +68,58 @@ export default async function AdminReferralsPage() {
               Pageviews {latest.snapshot.site.pageviews}. Visitors {latest.snapshot.site.visitors}.
             </p>
           </section>
+        </>
+      )}
 
-          <section className="card overflow-x-auto p-6">
-            <h2 className="font-serif text-3xl">Vendors</h2>
-            <table className="mt-4 w-full text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="py-2">Vendor</th>
-                  {REFERRAL_COUNT_KEYS.map((key) => (
-                    <th key={key} className="py-2">{key}</th>
-                  ))}
-                  <th className="py-2">Report</th>
-                </tr>
-              </thead>
-              <tbody>
-                {latest.snapshot.vendors.map((vendor) => (
-                  <tr key={vendor.vendorId} className="border-t border-[var(--border)]">
-                    <td className="py-2">{vendor.slug}</td>
-                    {REFERRAL_COUNT_KEYS.map((key) => (
-                      <td key={key} className="py-2">{vendor.counts[key]}</td>
-                    ))}
-                    <td className="py-2">
-                      <Link href={`/admin/referrals/report/${vendor.vendorId}?month=${latest.etDate.slice(0, 7)}`}>
-                        Monthly report
-                      </Link>
-                    </td>
-                  </tr>
+      <section className="card overflow-x-auto p-6">
+        <h2 className="font-serif text-3xl">Vendors</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Every Studio vendor is listed. Missing snapshot rows show 0.
+        </p>
+        <table className="mt-4 w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th className="py-2">Vendor</th>
+              {REFERRAL_COUNT_KEYS.map((key) => (
+                <th key={key} className="py-2">{key}</th>
+              ))}
+              <th className="py-2">Report</th>
+            </tr>
+          </thead>
+          <tbody>
+            {vendorRows.map((vendor) => (
+              <tr key={vendor.vendorId} className="border-t border-[var(--border)]">
+                <td className="py-2">{vendor.displayName}</td>
+                {REFERRAL_COUNT_KEYS.map((key) => (
+                  <td key={key} className="py-2">{vendor.counts[key]}</td>
                 ))}
-              </tbody>
-            </table>
-            {latest.snapshot.vendors[0]?.daily?.length ? (
-              <div className="mt-6">
-                <h3 className="font-serif text-2xl">Day series</h3>
-                <ul className="mt-3 space-y-1 text-sm">
-                  {latest.snapshot.vendors.flatMap((vendor) =>
-                    vendor.daily.map((day) => (
-                      <li key={`${vendor.vendorId}-${day.date}`}>
-                        {vendor.slug} {day.date}: views {day.profile_view}, calls {day.call_click}, sites {day.website_click}, quotes {day.quote_request}
-                      </li>
-                    )),
-                  )}
-                </ul>
-              </div>
-            ) : null}
-          </section>
+                <td className="py-2">
+                  <Link href={`/admin/referrals/report/${vendor.vendorId}?month=${(latest?.etDate ?? "").slice(0, 7)}`}>
+                    Monthly report
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {vendorRows.some((vendor) => vendor.daily.length > 0) ? (
+          <div className="mt-6">
+            <h3 className="font-serif text-2xl">Day series</h3>
+            <ul className="mt-3 space-y-1 text-sm">
+              {vendorRows.flatMap((vendor) =>
+                vendor.daily.map((day) => (
+                  <li key={`${vendor.vendorId}-${day.date}`}>
+                    {vendor.slug} {day.date}: views {day.profile_view}, calls {day.call_click}, sites {day.website_click}, quotes {day.quote_request}
+                  </li>
+                )),
+              )}
+            </ul>
+          </div>
+        ) : null}
+      </section>
 
+      {latest ? (
+        <>
           <section className="card overflow-x-auto p-6">
             <h2 className="font-serif text-3xl">Categories</h2>
             <table className="mt-4 w-full text-left text-sm">
@@ -151,7 +170,7 @@ export default async function AdminReferralsPage() {
             </ul>
           </section>
         </>
-      )}
+      ) : null}
 
       <section className="card p-6">
         <h2 className="font-serif text-3xl">Vendor share kit</h2>
@@ -159,7 +178,7 @@ export default async function AdminReferralsPage() {
           Listing links carry utm_source=napleslist, utm_medium=share, and the vendor slug as utm_campaign.
         </p>
         <ul className="mt-4 space-y-2 text-sm">
-          {vendors.slice(0, 12).map((vendor) => (
+          {vendors.map((vendor) => (
             <li key={vendor.id}>
               {vendor.displayName}: {vendorShareListingUrl(vendor.slug)}
             </li>

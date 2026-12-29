@@ -12,10 +12,13 @@ import {
 } from "@vercel/blob";
 import type {
   OpsStore,
+  OpsStoreCompareAndSetResult,
   OpsStoreGetResult,
   OpsStoreHeadResult,
   OpsStoreListItem,
+  OpsStoreMgetItem,
 } from "@/lib/ops-backend";
+import { revisionForOpsText } from "@/lib/ops-revision";
 
 function classifyBlobError(error: unknown): { errorClass: string; message: string } {
   if (error instanceof BlobStoreSuspendedError) {
@@ -76,7 +79,7 @@ export function createVercelBlobOpsStore(): OpsStore {
         }
         const text = await new Response(result.stream).text();
         const size = result.blob.size ?? Buffer.byteLength(text, "utf8");
-        return { kind: "ok", text, size };
+        return { kind: "ok", text, size, revision: revisionForOpsText(text) };
       } catch (error) {
         if (error instanceof BlobNotFoundError) return { kind: "missing" };
         const classified = classifyBlobError(error);
@@ -86,6 +89,23 @@ export function createVercelBlobOpsStore(): OpsStore {
           message: classified.message,
         };
       }
+    },
+
+    async mget(keys: string[]): Promise<OpsStoreMgetItem[]> {
+      const items: OpsStoreMgetItem[] = [];
+      for (const key of keys) {
+        items.push({ key, result: await this.get(key) });
+      }
+      return items;
+    },
+
+    async compareAndSet(
+      key: string,
+      _expectedRevision: string,
+      text: string,
+    ): Promise<OpsStoreCompareAndSetResult> {
+      await this.put(key, text);
+      return { kind: "ok", revision: revisionForOpsText(text) };
     },
 
     async put(key: string, text: string): Promise<void> {

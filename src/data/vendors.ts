@@ -554,14 +554,14 @@ const rawSeedVendors: Vendor[] = [
     "serviceArea": "Southwest Florida, including Bonita Springs",
     "hours": null,
     "founded": "Since 2018",
-    "license": null,
+    "license": "EC13012808",
     "blurb": "A Southwest Florida electrical contractor based around Bonita Springs and Fort Myers, handling residential and commercial electrical service.",
     "listingTier": "basic",
     "preferred": false,
     "claimed": false,
-    "pipelineStage": "researched",
+    "pipelineStage": "founding-pitch",
     "mrr": 0,
-    "verifiedLicense": false
+    "verifiedLicense": true
   },
   {
     "id": "v19",
@@ -580,7 +580,7 @@ const rawSeedVendors: Vendor[] = [
     "phone": "239-387-4247",
     "phoneHref": "tel:+12393874247",
     "email": "info@catalystairconditioning.com",
-    "address": "12165 Metro Parkway, Unit 1, Fort Myers, FL 33966",
+    "address": "12165 Metro Parkway, Unit 1, Fort Myers, FL 33966; 4851 Tamiami Trail North Suite 200, Naples, FL 34103",
     "serviceArea": "Naples, Fort Myers, Collier, Lee & Charlotte counties",
     "hours": null,
     "founded": "23+ years of team experience",

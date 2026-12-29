@@ -37,6 +37,7 @@ describe("sitemap and robots", () => {
     assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
+    assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
     for (const slug of [
       "pelican-bay",
       "park-shore",
@@ -44,6 +45,9 @@ describe("sitemap and robots", () => {
       "north-naples",
       "briarwood",
       "port-royal",
+      "golden-gate-estates",
+      "east-naples",
+      "marco-island",
     ]) {
       assert.ok(urls.includes(`https://napleslist.com/neighborhoods/${slug}`));
     }
@@ -140,11 +144,7 @@ describe("vendor and category structured data", () => {
     assert.deepEqual(jsonLd.sameAs, [vendor.website]);
     assert.equal(jsonLd.knowsAbout, vendor.category);
     assert.equal(jsonLd.serviceType, vendor.category);
-    assert.deepEqual(jsonLd.aggregateRating, {
-      "@type": "AggregateRating",
-      ratingValue: 4.9,
-      reviewCount: 128,
-    });
+    assert.equal("aggregateRating" in jsonLd, false);
     if (vendor.license) {
       assert.equal((jsonLd.identifier as { value?: string })?.value, vendor.license);
       assert.equal(

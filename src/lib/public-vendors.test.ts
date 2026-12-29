@@ -54,8 +54,25 @@ describe("public vendors use published seed with zero storage calls", () => {
           message: "down",
         };
       },
+      async mget(keys) {
+        return keys.map((key) => ({
+          key,
+          result: {
+            kind: "unavailable" as const,
+            errorClass: "UpstashError",
+            message: "down",
+          },
+        }));
+      },
       async put() {
         throw new Error("no writes");
+      },
+      async compareAndSet() {
+        return {
+          kind: "unavailable" as const,
+          errorClass: "UpstashError",
+          message: "down",
+        };
       },
       async listPrefix() {
         return [];

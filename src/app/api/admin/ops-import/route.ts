@@ -41,7 +41,8 @@ export async function POST(request: Request) {
     const url = new URL(request.url);
     const commit = url.searchParams.get("commit") === "1";
     const force = url.searchParams.get("force") === "1";
-    const merge = url.searchParams.get("merge") === "1";
+    const mergeParam = url.searchParams.get("merge");
+    const merge = mergeParam === "upsert" ? "upsert" : mergeParam === "1";
 
     let body: unknown;
     try {

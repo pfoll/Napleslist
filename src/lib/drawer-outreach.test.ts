@@ -153,7 +153,7 @@ const phoneDm = (
 });
 
 describe("drawer outreach seed paths", () => {
-  it("Focus and Vendors share Email for Freeze/Terra and SMS for phone-only", () => {
+  it("Focus and Vendors share Email for Freeze/Terra and Call for phone-only pre-A2P", () => {
     const clearAir = phoneOnlyVendor(
       "clearair-solutions",
       "ClearAir Solutions",
@@ -162,7 +162,7 @@ describe("drawer outreach seed paths", () => {
     for (const [vendor, dm, expected] of [
       [freezeTheHeat(), freezeDm, "email"],
       [terraGarden(), terraDm, "email"],
-      [clearAir, phoneDm(clearAir.slug, clearAir.displayName), "sms"],
+      [clearAir, phoneDm(clearAir.slug, clearAir.displayName), "call"],
     ] as const) {
       const focus = seedFocusDrawerOutreach(vendor, dm, null);
       const vendors = seedVendorsDrawerOutreach(vendor, dm, null);
@@ -271,7 +271,7 @@ describe("drawer outreach seed paths", () => {
     assert.match(focus.body, /^Hi Avery,/);
   });
 
-  it("phone-only never defaults to Call even when recommendedChannel is call", () => {
+  it("phone-only defaults to Call until Quo A2P SMS is approved", () => {
     const vendor = phoneOnlyVendor(
       "grace-electric-of-swfl",
       "Grace Electric of SWFL",
@@ -280,12 +280,14 @@ describe("drawer outreach seed paths", () => {
     const dm = phoneDm(vendor.slug, vendor.displayName);
     assert.equal(dm.recommendedChannel, "call");
     const resolved = resolveOutreachChannel(vendor, dm);
-    assert.equal(resolved.channel, "sms");
+    assert.equal(resolved.channel, "call");
     assert.equal(resolved.readinessLabel, "Phone-only · Quo");
     const focus = seedFocusDrawerOutreach(vendor, dm, null);
     const vendors = seedVendorsDrawerOutreach(vendor, dm, null);
-    assert.equal(focus.channel, "sms");
-    assert.equal(vendors.channel, "sms");
+    assert.equal(focus.channel, "call");
+    assert.equal(vendors.channel, "call");
+    const smsReady = resolveOutreachChannel(vendor, dm, { smsApproved: true });
+    assert.equal(smsReady.channel, "sms");
   });
 
   it("pickVendorOutreachDraft prefers newest operator-saved over older auto drafts", () => {
@@ -624,7 +626,7 @@ describe("production-shaped drawer agreement fixture (fake data only)", () => {
       dm: VendorDecisionMakerRecord | null;
       draft: (Omit<AgentDeliverable, "subject"> & { subject?: string }) | null;
       agentStatus?: ExceptionItem["agentStatus"];
-      expectChannel: "email" | "sms";
+      expectChannel: "email" | "sms" | "call";
       expectLabel: string;
       expectKept: boolean;
     }> = [
@@ -702,7 +704,7 @@ describe("production-shaped drawer agreement fixture (fake data only)", () => {
           "Naples Air Duct Cleaning Pros",
         ),
         draft: null,
-        expectChannel: "sms",
+        expectChannel: "call",
         expectLabel: "Phone-only · Quo",
         expectKept: false,
       },

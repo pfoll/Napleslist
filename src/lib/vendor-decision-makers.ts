@@ -581,6 +581,8 @@ export type ResolveOutreachChannelOptions = {
    * that is not yet on the enrichment record or listing.
    */
   draftEmail?: string | null;
+  /** When false, phone-only vendors default to call instead of SMS (pre-A2P). */
+  smsApproved?: boolean;
 };
 
 /**
@@ -588,7 +590,7 @@ export type ResolveOutreachChannelOptions = {
  * Owner rule: prefer email whenever any email exists.
  * Priority: verified direct email, then office/generic email (DM officeEmail,
  * typed office email, vendor listing email, or saved-draft email), then Quo
- * SMS when phone-only. Never default phone-only to Call.
+ * phone-only vendors default to Quo Call until A2P SMS is approved, then SMS.
  */
 export function resolveOutreachChannel(
   vendor: (Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> &
@@ -652,8 +654,9 @@ export function resolveOutreachChannel(
     };
   }
 
+  const smsApproved = options?.smsApproved === true;
   return {
-    channel: phone ? "sms" : "email",
+    channel: phone ? (smsApproved ? "sms" : "call") : "email",
     target: phone ?? "",
     greetingName,
     readinessLabel: "Phone-only · Quo",

@@ -343,7 +343,7 @@ describe("private vendor decision makers", () => {
     assert.equal(annotated.recommendedChannel, "email");
   });
 
-  it("phone-only defaults to Quo SMS even when recommended_first_channel is Quo Call", () => {
+  it("phone-only defaults to Quo Call until A2P SMS is approved", () => {
     const vendor = sampleVendor({
       slug: "call-preferred-phone-only",
       displayName: "Call Preferred Phone Only",
@@ -362,9 +362,10 @@ describe("private vendor decision makers", () => {
       personalizationHook: null,
     };
     const resolved = resolveOutreachChannel(vendor, dm);
-    assert.equal(resolved.channel, "sms");
+    assert.equal(resolved.channel, "call");
     assert.equal(resolved.readinessLabel, "Phone-only · Quo");
-    assert.equal(defaultChannelFromDecisionMaker(dm, vendor), "sms");
+    assert.equal(defaultChannelFromDecisionMaker(dm, vendor), "call");
+    assert.equal(resolveOutreachChannel(vendor, dm, { smsApproved: true }).channel, "sms");
   });
 
   it("resolves Direct Email vs Office Email vs Phone-only badges and channels", () => {
@@ -379,7 +380,7 @@ describe("private vendor decision makers", () => {
 
     assert.equal(defaultChannelFromDecisionMaker(direct), "email");
     assert.equal(defaultChannelFromDecisionMaker(office), "email");
-    assert.equal(defaultChannelFromDecisionMaker(phoneOnly), "sms");
+    assert.equal(defaultChannelFromDecisionMaker(phoneOnly), "call");
     assert.notEqual(defaultChannelFromDecisionMaker(phoneOnly), "email");
 
     const officeCard = decisionMakerCardFromRecord(office);
@@ -411,7 +412,11 @@ describe("private vendor decision makers", () => {
     const withDraft = resolveOutreachChannel(phoneOnly, phoneDm, {
       draftEmail: "saved@fixture-draft.example",
     });
-    assert.equal(withoutDraft.channel, "sms");
+    assert.equal(withoutDraft.channel, "call");
+    assert.equal(
+      resolveOutreachChannel(phoneOnly, phoneDm, { smsApproved: true }).channel,
+      "sms",
+    );
     assert.equal(withDraft.channel, "email");
     assert.equal(withDraft.target, "saved@fixture-draft.example");
     assert.equal(withDraft.readinessLabel, "Office Email");
@@ -505,7 +510,11 @@ describe("private vendor decision makers", () => {
     );
 
     const phone = resolveOutreachChannel(phoneOnlyVendor, phoneDm);
-    assert.equal(phone.channel, "sms");
+    assert.equal(phone.channel, "call");
+    assert.equal(
+      resolveOutreachChannel(phoneOnlyVendor, phoneDm, { smsApproved: true }).channel,
+      "sms",
+    );
     assert.equal(phone.target, "(239) 555-9003");
     assert.equal(phone.readinessLabel, "Phone-only · Quo");
 

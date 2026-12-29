@@ -28,10 +28,13 @@ export type OpsKeyValidation = {
   existingNonEmpty: boolean;
 };
 
+export type OpsMergeMode = false | "append" | "upsert";
+
 export type OpsImportPlan = {
   dryRun: boolean;
   force: boolean;
   merge: boolean;
+  mergeMode: OpsMergeMode;
   keys: OpsKeyValidation[];
   canCommit: boolean;
 };
@@ -189,11 +192,13 @@ async function existingNonEmpty(path: string): Promise<boolean> {
 
 export async function planOpsImport(
   bundle: OpsBundle,
-  options: { commit?: boolean; force?: boolean; merge?: boolean } = {},
+  options: { commit?: boolean; force?: boolean; merge?: boolean | "upsert" } = {},
 ): Promise<OpsImportPlan> {
   const dryRun = !options.commit;
   const force = Boolean(options.force);
-  const merge = Boolean(options.merge);
+  const mergeMode: OpsMergeMode =
+    options.merge === "upsert" ? "upsert" : options.merge ? "append" : false;
+  const merge = mergeMode !== false;
   const keys: OpsKeyValidation[] = [];
 
   for (const logical of Object.keys(bundle.keys) as OpsLogicalKey[]) {
@@ -220,7 +225,7 @@ export async function planOpsImport(
   const canCommit =
     !dryRun && keys.length > 0 && keys.every((item) => item.ok && item.errors.length === 0);
 
-  return { dryRun, force, merge, keys, canCommit };
+  return { dryRun, force, merge, mergeMode, keys, canCommit };
 }
 
 function recordIdentity(record: Record<string, unknown>): string {
@@ -230,33 +235,85 @@ function recordIdentity(record: Record<string, unknown>): string {
   return `company:${company}`;
 }
 
-export async function mergeOpsValue(logical: OpsLogicalKey, incoming: unknown): Promise<unknown> {
+function upsertFields(
+  existing: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = { ...existing };
+  for (const [key, value] of Object.entries(incoming)) {
+    if (value !== undefined) next[key] = value;
+  }
+  return next;
+}
+
+function decisionMakerMatchIndex(
+  records: Record<string, unknown>[],
+  incoming: Record<string, unknown>,
+): number {
+  const slug = typeof incoming.vendorSlug === "string" ? incoming.vendorSlug.trim().toLowerCase() : "";
+  if (slug) {
+    const bySlug = records.findIndex(
+      (record) =>
+        typeof record.vendorSlug === "string" &&
+        record.vendorSlug.trim().toLowerCase() === slug,
+    );
+    if (bySlug >= 0) return bySlug;
+  }
+  const company =
+    typeof incoming.companyName === "string" ? incoming.companyName.trim().toLowerCase() : "";
+  if (!company) return -1;
+  return records.findIndex(
+    (record) =>
+      typeof record.companyName === "string" &&
+      record.companyName.trim().toLowerCase() === company,
+  );
+}
+
+export async function mergeOpsValue(
+  logical: OpsLogicalKey,
+  incoming: unknown,
+  mode: Exclude<OpsMergeMode, false> = "append",
+): Promise<unknown> {
   const path = OPS_PATH_BY_LOGICAL[logical];
   const existing = await getOpsStore().get(path);
   if (existing.kind !== "ok") return incoming;
   const current = JSON.parse(existing.text) as unknown;
   if (logical === "napleslist-state" && isPlainObject(current) && isPlainObject(incoming)) {
-    const currentVendors = Array.isArray(current.vendors) ? current.vendors : [];
-    const incomingVendors = Array.isArray(incoming.vendors) ? incoming.vendors : [];
-    const seen = new Set(
-      currentVendors
-        .filter(isPlainObject)
-        .map((vendor) => String(vendor.id ?? "")),
-    );
-    const appended = incomingVendors.filter(
-      (vendor) => isPlainObject(vendor) && !seen.has(String(vendor.id ?? "")),
-    );
+    const currentVendors = Array.isArray(current.vendors) ? current.vendors.filter(isPlainObject) : [];
+    const incomingVendors = Array.isArray(incoming.vendors) ? incoming.vendors.filter(isPlainObject) : [];
+    if (mode === "upsert") {
+      const next = currentVendors.map((vendor) => ({ ...vendor }));
+      for (const vendor of incomingVendors) {
+        const id = String(vendor.id ?? "");
+        if (!id) continue;
+        const index = next.findIndex((item) => String(item.id ?? "") === id);
+        if (index >= 0) next[index] = upsertFields(next[index]!, vendor);
+        else next.push({ ...vendor });
+      }
+      return { ...current, vendors: next };
+    }
+    const seen = new Set(currentVendors.map((vendor) => String(vendor.id ?? "")));
+    const appended = incomingVendors.filter((vendor) => !seen.has(String(vendor.id ?? "")));
     return { ...current, vendors: [...currentVendors, ...appended] };
   }
   if (logical === "vendor-decision-makers" && isPlainObject(current) && isPlainObject(incoming)) {
-    const currentRecords = Array.isArray(current.records) ? current.records : [];
-    const incomingRecords = Array.isArray(incoming.records) ? incoming.records : [];
-    const seen = new Set(
-      currentRecords.filter(isPlainObject).map((record) => recordIdentity(record)),
-    );
-    const appended = incomingRecords.filter(
-      (record) => isPlainObject(record) && !seen.has(recordIdentity(record)),
-    );
+    const currentRecords = Array.isArray(current.records) ? current.records.filter(isPlainObject) : [];
+    const incomingRecords = Array.isArray(incoming.records) ? incoming.records.filter(isPlainObject) : [];
+    if (mode === "upsert") {
+      const next = currentRecords.map((record) => ({ ...record }));
+      for (const record of incomingRecords) {
+        const index = decisionMakerMatchIndex(next, record);
+        if (index >= 0) next[index] = upsertFields(next[index]!, record);
+        else next.push({ ...record });
+      }
+      return {
+        ...current,
+        records: next,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    const seen = new Set(currentRecords.map((record) => recordIdentity(record)));
+    const appended = incomingRecords.filter((record) => !seen.has(recordIdentity(record)));
     return {
       ...current,
       records: [...currentRecords, ...appended],
@@ -272,7 +329,10 @@ export async function commitOpsImport(bundle: OpsBundle, plan: OpsImportPlan): P
   }
   for (const item of plan.keys) {
     const value = bundle.keys[item.key];
-    const next = plan.merge ? await mergeOpsValue(item.key, value) : value;
+    const next =
+      plan.mergeMode === "append" || plan.mergeMode === "upsert"
+        ? await mergeOpsValue(item.key, value, plan.mergeMode)
+        : value;
     await writePrivateBlobText(item.path, JSON.stringify(next));
   }
   await revalidatePublicVendors();

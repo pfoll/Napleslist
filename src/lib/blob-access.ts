@@ -1,4 +1,5 @@
 import { getOpsStore, setOpsStoreForTests } from "@/lib/ops-backend";
+import { revisionForOpsText } from "@/lib/ops-revision";
 import {
   maybeFlushOpsUsage,
   readOpsUsageTotals,
@@ -30,6 +31,7 @@ export type BlobReadOk = {
   text: string;
   size: number;
   fromCache: boolean;
+  revision: string;
 };
 
 export type BlobReadMissing = {
@@ -84,6 +86,7 @@ export type OpsStorageHealth = {
 type CacheEntry = {
   text: string;
   size: number;
+  revision: string;
   expiresAt: number;
 };
 
@@ -280,10 +283,12 @@ export function seedBlobTextCacheForTests(
   pathname: string,
   text: string,
   ttlMs = BLOB_READ_TTL_MS,
+  revision = "",
 ): void {
   textCache().set(pathname, {
     text,
     size: Buffer.byteLength(text, "utf8"),
+    revision: revision || revisionForOpsText(text),
     expiresAt: Date.now() + ttlMs,
   });
 }
@@ -329,13 +334,20 @@ function cachedText(pathname: string, now = Date.now()): BlobReadOk | null {
     text: entry.text,
     size: entry.size,
     fromCache: true,
+    revision: entry.revision,
   };
 }
 
-function storeTextCache(pathname: string, text: string, size: number): void {
+function storeTextCache(
+  pathname: string,
+  text: string,
+  size: number,
+  revision: string,
+): void {
   textCache().set(pathname, {
     text,
     size,
+    revision,
     expiresAt: Date.now() + BLOB_READ_TTL_MS,
   });
 }
@@ -381,10 +393,16 @@ export async function readPrivateBlobText(
         message: STORAGE_UNAVAILABLE_BANNER,
       };
     }
-    storeTextCache(pathname, result.text, result.size);
+    storeTextCache(pathname, result.text, result.size, result.revision);
     markStorageAvailable();
     void maybeFlushOpsUsage();
-    return { kind: "ok", text: result.text, size: result.size, fromCache: false };
+    return {
+      kind: "ok",
+      text: result.text,
+      size: result.size,
+      fromCache: false,
+      revision: result.revision,
+    };
   } catch (error) {
     const classified = classifyBlobError(error);
     markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
@@ -410,11 +428,142 @@ export async function writePrivateBlobText(
   try {
     recordBlobCall("put", pathname);
     await store.put(pathname, text);
-    storeTextCache(pathname, text, Buffer.byteLength(text, "utf8"));
+    storeTextCache(
+      pathname,
+      text,
+      Buffer.byteLength(text, "utf8"),
+      revisionForOpsText(text),
+    );
     markStorageAvailable();
     g.__naplesBlobHealthCache = null;
     void maybeFlushOpsUsage();
   } catch (error) {
+    const classified = classifyBlobError(error);
+    markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
+    throw new StorageUnavailableError(classified.errorClass);
+  }
+}
+
+/**
+ * Batched cold reads for Studio pages (one OpsStore MGET when backed by Upstash).
+ */
+export async function readPrivateBlobTexts(
+  pathnames: string[],
+  options?: { bypassCache?: boolean },
+): Promise<Map<string, BlobReadOutcome>> {
+  const out = new Map<string, BlobReadOutcome>();
+  if (pathnames.length === 0) return out;
+
+  const store = getOpsStore();
+  if (!store.isConfigured()) {
+    for (const pathname of pathnames) {
+      out.set(pathname, { kind: "missing" });
+    }
+    return out;
+  }
+
+  const availability = getStorageAvailability();
+  if (!availability.available && !shouldRetryUnavailableBlobRead()) {
+    const unavailable: BlobReadUnavailable = {
+      kind: "unavailable",
+      errorClass: availability.lastErrorClass ?? "unavailable",
+      message: availability.lastErrorMessage ?? STORAGE_UNAVAILABLE_BANNER,
+    };
+    for (const pathname of pathnames) out.set(pathname, unavailable);
+    return out;
+  }
+
+  const uncached: string[] = [];
+  if (!options?.bypassCache) {
+    for (const pathname of pathnames) {
+      const hit = cachedText(pathname);
+      if (hit) out.set(pathname, hit);
+      else uncached.push(pathname);
+    }
+  } else {
+    uncached.push(...pathnames);
+  }
+
+  if (uncached.length > 0) {
+    try {
+      recordBlobCall("get", "*");
+      const items = await store.mget(uncached);
+      for (const item of items) {
+        if (item.result.kind === "missing") {
+          out.set(item.key, { kind: "missing" });
+          continue;
+        }
+        if (item.result.kind === "unavailable") {
+          markStorageUnavailable(item.result.errorClass);
+          out.set(item.key, {
+            kind: "unavailable",
+            errorClass: item.result.errorClass,
+            message: STORAGE_UNAVAILABLE_BANNER,
+          });
+          continue;
+        }
+        storeTextCache(
+          item.key,
+          item.result.text,
+          item.result.size,
+          item.result.revision,
+        );
+        out.set(item.key, {
+          kind: "ok",
+          text: item.result.text,
+          size: item.result.size,
+          fromCache: false,
+          revision: item.result.revision,
+        });
+      }
+      markStorageAvailable();
+      void maybeFlushOpsUsage();
+    } catch (error) {
+      const classified = classifyBlobError(error);
+      markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
+      const unavailable: BlobReadUnavailable = {
+        kind: "unavailable",
+        errorClass: classified.errorClass,
+        message: STORAGE_UNAVAILABLE_BANNER,
+      };
+      for (const pathname of uncached) out.set(pathname, unavailable);
+    }
+  }
+
+  return out;
+}
+
+export type CompareAndSetWriteResult =
+  | { kind: "ok"; revision: string }
+  | { kind: "conflict" };
+
+export async function compareAndSetPrivateBlobText(
+  pathname: string,
+  expectedRevision: string,
+  text: string,
+): Promise<CompareAndSetWriteResult> {
+  const store = getOpsStore();
+  if (!store.isConfigured()) return { kind: "ok", revision: revisionForOpsText(text) };
+  assertStorageWritable();
+  try {
+    recordBlobCall("put", pathname);
+    const result = await store.compareAndSet(pathname, expectedRevision, text);
+    if (result.kind === "unavailable") {
+      throw new StorageUnavailableError(result.errorClass);
+    }
+    if (result.kind === "conflict") return { kind: "conflict" };
+    storeTextCache(
+      pathname,
+      text,
+      Buffer.byteLength(text, "utf8"),
+      result.revision,
+    );
+    markStorageAvailable();
+    g.__naplesBlobHealthCache = null;
+    void maybeFlushOpsUsage();
+    return { kind: "ok", revision: result.revision };
+  } catch (error) {
+    if (error instanceof StorageUnavailableError) throw error;
     const classified = classifyBlobError(error);
     markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
     throw new StorageUnavailableError(classified.errorClass);
