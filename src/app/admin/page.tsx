@@ -2,6 +2,7 @@ import { FocusStudio } from "@/components/admin/FocusStudio";
 import { REVENUE_GOAL } from "@/config/pricing";
 import { requireStudioPage } from "@/lib/admin-auth";
 import { loadMarketSignalContext, loadEnrichedDemandRadar } from "@/lib/demand-radar-ops";
+import { outreachDraftSources } from "@/lib/drawer-outreach";
 import { buildLaunchReadinessSnapshot } from "@/lib/launch-readiness";
 import { buildMrrRunRateMetric } from "@/lib/mrr-run-rate";
 import { listRealtorPartners } from "@/lib/realtor-partners";
@@ -63,6 +64,10 @@ export default async function AdminHomePage() {
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const today = todayIso();
   const focusExceptions = activeFocusExceptions(exceptions, vendors, today);
+  const focusIds = new Set(focusExceptions.map((exception) => exception.id));
+  const hiddenDraftSources = outreachDraftSources(
+    exceptions.filter((exception) => !focusIds.has(exception.id)),
+  );
   const parkedCount = parkedDetailingPitchCount(exceptions, vendors, today);
   const runRate = buildMrrRunRateMetric({
     mrr: summary.mrr,
@@ -79,6 +84,7 @@ export default async function AdminHomePage() {
   return (
     <FocusStudio
       metric={runRate}
+      hiddenDraftSources={hiddenDraftSources}
       parkedCount={parkedCount}
       parkedUntilLabel={parkedUntilLabel()}
       vendors={vendors}

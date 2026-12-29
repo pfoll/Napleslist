@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  isOperatorSavedDraft,
-  seedDrawerOutreach,
-  type SeededDrawerOutreach,
-} from "@/lib/drawer-outreach";
+import { OUTREACH_CHANNEL_LABELS, type ResolvedDrawerOutreach } from "@/lib/drawer-outreach";
 import {
   QUO_FROM_HREF,
   QUO_FROM_LABEL,
@@ -19,17 +15,12 @@ import {
   type OutreachChannel,
 } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
-import {
-  resolveOutreachChannel,
-  type VendorDecisionMakerRecord,
-} from "@/lib/vendor-decision-makers";
 import type { InteractionOutcome, Vendor } from "@/lib/types";
 
-const CHANNELS: Array<{ id: OutreachChannel; label: string }> = [
-  { id: "email", label: "Email" },
-  { id: "sms", label: "Quo SMS" },
-  { id: "call", label: "Quo Call" },
-];
+const CHANNELS = (["email", "sms", "call"] as OutreachChannel[]).map((id) => ({
+  id,
+  label: OUTREACH_CHANNEL_LABELS[id],
+}));
 
 /** Voicemail is an InteractionChannel; map that UI choice to no_answer + voicemail channel. */
 const OUTCOME_OPTIONS: Array<{ id: string; label: string; outcome: InteractionOutcome }> = [
@@ -46,12 +37,11 @@ export type OutreachComposerValue = {
   to: string;
   subject: string;
   body: string;
-  operatorSaved?: boolean;
 };
 
 export function OutreachComposer({
   vendor,
-  enrichment = null,
+  resolved = null,
   initial,
   onSaveHeyDraft,
   onApproveSms,
@@ -65,7 +55,9 @@ export function OutreachComposer({
   testIdPrefix = "outreach",
 }: {
   vendor: Vendor | null | undefined;
-  enrichment?: VendorDecisionMakerRecord | null;
+  /** Output of the shared drawer resolver; the same object drives the card. */
+  resolved?: ResolvedDrawerOutreach | null;
+  /** Raw draft for exceptions that have no vendor. */
   initial?: Partial<OutreachComposerValue> | null;
   onSaveHeyDraft?: (value: OutreachComposerValue) => void;
   onApproveSms?: (value: OutreachComposerValue) => void;
@@ -78,56 +70,27 @@ export function OutreachComposer({
   showProgressActions?: boolean;
   testIdPrefix?: string;
 }) {
-  const resolved = useMemo(
-    () => (vendor ? resolveOutreachChannel(vendor, enrichment) : null),
-    [vendor, enrichment],
-  );
-
-  const draftOptions = useMemo(
-    () => ({
-      greetFirstName: resolved?.greetingName ?? null,
-      toEmail:
-        resolved?.directEmail ?? resolved?.officeEmail ?? null,
-      phoneOverride: resolved?.phone ?? null,
-    }),
-    [resolved],
-  );
+  const draftOptions = resolved?.draftOptions;
 
   const contact = useMemo(
     () =>
       resolveContact({
-        email: draftOptions.toEmail ?? vendor?.email,
-        phone: draftOptions.phoneOverride ?? vendor?.phone,
+        email: draftOptions?.toEmail ?? vendor?.email,
+        phone: draftOptions?.phoneOverride ?? vendor?.phone,
         phoneHref: vendor?.phoneHref,
       }),
     [
-      draftOptions.toEmail,
-      draftOptions.phoneOverride,
+      draftOptions?.toEmail,
+      draftOptions?.phoneOverride,
       vendor?.email,
       vendor?.phone,
       vendor?.phoneHref,
     ],
   );
 
-  const initialSeed = useMemo<SeededDrawerOutreach | null>(() => {
-    if (!vendor) return null;
-    return seedDrawerOutreach({
-      vendor,
-      decisionMaker: enrichment,
-      savedDraft: initial
-        ? {
-            channel: initial.channel,
-            to: initial.to,
-            subject: initial.subject,
-            body: initial.body,
-            heyDraftUrl,
-            operatorSaved: Boolean(heyDraftUrl || initial.operatorSaved),
-          }
-        : null,
-    });
-  }, [vendor, enrichment, initial, heyDraftUrl]);
+  const initialSeed = vendor ? resolved : null;
 
-  const seededRef = useRef<SeededDrawerOutreach | null>(initialSeed);
+  const seededRef = useRef<ResolvedDrawerOutreach | null>(initialSeed);
   const [channel, setChannel] = useState<OutreachChannel>(
     () => initialSeed?.channel ?? "email",
   );
@@ -143,58 +106,23 @@ export function OutreachComposer({
   const [loggingCall, setLoggingCall] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Shared Focus + Vendors seed: resolver default when no operator-saved draft;
-  // keep operator-saved drafts; replace over-limit SMS with the short template.
+  // Re-seed only when the resolved draft's content changes, so polling and
+  // unrelated re-renders keep in-progress edits.
+  const seedKey = JSON.stringify(
+    initialSeed
+      ? [vendor?.id, initialSeed.channel, initialSeed.to, initialSeed.subject, initialSeed.body, initialSeed.keptSavedDraft]
+      : [initial?.channel, initial?.to, initial?.subject, initial?.body],
+  );
   useEffect(() => {
-    if (!vendor) {
-      seededRef.current = null;
-      setChannel("email");
-      setTo(initial?.to ?? "");
-      setSubject(initial?.subject ?? "");
-      setBody(initial?.body ?? "");
-      setKeptSavedDraft(false);
-      return;
-    }
-    const seeded = seedDrawerOutreach({
-      vendor,
-      decisionMaker: enrichment,
-      savedDraft: initial
-        ? {
-            channel: initial.channel,
-            to: initial.to,
-            subject: initial.subject,
-            body: initial.body,
-            heyDraftUrl,
-            operatorSaved: Boolean(
-              heyDraftUrl ||
-                (initial as { operatorSaved?: boolean }).operatorSaved,
-            ),
-          }
-        : null,
-    });
-    seededRef.current = seeded;
-    setChannel(seeded.channel);
-    setTo(seeded.to);
-    setSubject(seeded.subject);
-    setBody(seeded.body);
-    setKeptSavedDraft(seeded.keptSavedDraft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on vendor/enrichment/persisted draft
-  }, [
-    vendor?.id,
-    enrichment?.vendorSlug,
-    enrichment?.companyName,
-    enrichment?.emailType,
-    enrichment?.contactName,
-    enrichment?.email,
-    enrichment?.officeEmail,
-    enrichment?.phone,
-    enrichment?.recommendedChannel,
-    initial?.channel,
-    initial?.body,
-    initial?.subject,
-    initial?.to,
-    heyDraftUrl,
-  ]);
+    seededRef.current = initialSeed;
+    const next = initialSeed ?? initial;
+    setChannel(initialSeed?.channel ?? "email");
+    setTo(next?.to ?? "");
+    setSubject(next?.subject ?? "");
+    setBody(next?.body ?? "");
+    setKeptSavedDraft(initialSeed?.keptSavedDraft ?? false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seedKey captures seed content
+  }, [seedKey]);
 
   const value = useMemo<OutreachComposerValue>(
     () => ({
@@ -211,13 +139,7 @@ export function OutreachComposer({
   const phoneReady = Boolean(contact.phone || (to && !isValidEmail(to)));
   const fromLabel = channel === "email" ? STUDIO_FOUNDER_FROM : QUO_FROM_LABEL;
   const sendingNote = quoSmsStatusNote();
-  const showSavedBadge =
-    keptSavedDraft ||
-    isOperatorSavedDraft({
-      body: initial?.body,
-      heyDraftUrl,
-      operatorSaved: (initial as { operatorSaved?: boolean } | undefined)?.operatorSaved,
-    });
+  const showSavedBadge = initialSeed ? keptSavedDraft : Boolean(heyDraftUrl);
   const telHref =
     vendor?.phoneHref ||
     (to ? `tel:+1${to.replace(/\D/g, "")}` : QUO_FROM_HREF);

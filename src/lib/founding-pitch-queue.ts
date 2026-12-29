@@ -129,7 +129,7 @@ function refreshFoundingPitchCopy(keeper: ExceptionItem, vendor: Vendor, vendors
     keeper.why = fresh.why;
     changed = true;
   }
-  if (keeper.scoring.vendorCategory !== vendor.category) {
+  if (keeper.scoring?.vendorCategory !== vendor.category) {
     keeper.scoring = {
       ...keeper.scoring,
       vendorCategory: vendor.category,

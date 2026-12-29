@@ -185,7 +185,7 @@ async function seedProductionShapedState(page) {
         {
           studio_display_name: "Freeze The Heat",
           company_name: "Freeze The Heat LLC",
-          decision_maker_name: "Carlos Fixture",
+          decision_maker_name: "Avery Fixture",
           decision_maker_role: "Owner",
           decision_maker_status: "verified",
           email_status: "generic_only",
@@ -213,6 +213,18 @@ async function seedProductionShapedState(page) {
           generic_or_office_email:
             "info@clearair.example (archived homepage, August 2026)",
           direct_or_mobile_phone: "(239) 555-1003",
+          recommended_first_channel: "Quo Call",
+        },
+        {
+          studio_display_name: "Grace Electric of SWFL",
+          company_name: "Grace Electric of SWFL",
+          decision_maker_name: "Robin Fixture",
+          decision_maker_role: "Owner",
+          decision_maker_status: "verified",
+          email_status: "generic_only",
+          generic_or_office_email:
+            "sparks@fixture-electric.example (as published on a company page)",
+          direct_or_mobile_phone: "(239) 555-1004",
           recommended_first_channel: "Quo Call",
         },
         {
@@ -285,6 +297,21 @@ async function seedProductionShapedState(page) {
         heyDraftUrl: "https://app.hey.com/drafts/fixture-absolute-e2e",
       },
       expect: "sms",
+      operatorSaved: true,
+    },
+    {
+      match: /grace electric/i,
+      slug: "grace-electric-of-swfl",
+      patch: { pipelineStage: "founding-pitch", listingTier: "basic", email: null },
+      // Production shape: only the "Saved in HEY Drafts" state marks this save.
+      deliverable: {
+        channel: "sms",
+        to: "(239) 555-1004",
+        subject: "",
+        body: "Saved Grace Electric SMS fixture under two segments.",
+      },
+      expect: "sms",
+      expectEmail: "sparks@fixture-electric.example",
       operatorSaved: true,
     },
   ];
@@ -442,6 +469,27 @@ async function openFocusDrawer(page, vendorName) {
   return activeChannel(page, "focus-outreach");
 }
 
+async function cardState(page, cardId) {
+  const card = page.getByTestId(cardId);
+  const badge = card.getByTestId("decision-maker-email-type");
+  return {
+    label: (await badge.innerText()).trim(),
+    channel: await badge.getAttribute("data-channel"),
+    email: (await card.getByTestId("decision-maker-email").innerText()).trim(),
+  };
+}
+
+async function assertCardAgrees(page, cardId, target, channel) {
+  const card = await cardState(page, cardId);
+  ok(card.channel === channel, `${target.vendorName} ${cardId} channel ${card.channel} != ${channel}`);
+  const expected = target.operatorSaved ? "Saved draft · Quo SMS" : "Office Email";
+  ok(card.label === expected, `${target.vendorName} ${cardId} label ${card.label}`);
+  if (target.expectEmail) {
+    ok(card.email === target.expectEmail, `${target.vendorName} ${cardId} email ${card.email}`);
+  }
+  return card;
+}
+
 async function runViewport(browser, viewport) {
   const { context, page, errors, posthog } = await openStudio(browser, viewport);
   const label = viewport.name;
@@ -545,6 +593,19 @@ async function runViewport(browser, viewport) {
       const badge = page.getByTestId("vendor-outreach-saved-draft-badge");
       ok((await badge.count()) > 0, `${vendorName} missing Saved draft badge`);
     }
+    const vendorsCard = await assertCardAgrees(
+      page,
+      "vendor-drafts-decision-maker-card",
+      target,
+      vendorsChannel,
+    );
+    await page.getByTestId("vendor-drawer-tab-overview").click();
+    assert.deepEqual(
+      await cardState(page, "vendor-decision-maker-card"),
+      vendorsCard,
+      `${vendorName} Overview and Drafts cards differ`,
+    );
+    await page.getByTestId("vendor-drawer-tab-drafts").click();
     const vendorsBody = await page.getByTestId("vendor-outreach-body").inputValue();
     await page.screenshot({
       path: `${artifactDir}/qa_${label}_vendors_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
@@ -562,6 +623,11 @@ async function runViewport(browser, viewport) {
       focusBody === vendorsBody,
       `${vendorName} draft body mismatch Focus=${focusBody.length} Vendors=${vendorsBody.length}`,
     );
+    assert.deepEqual(
+      await assertCardAgrees(page, "focus-decision-maker-card", target, focusChannel),
+      vendorsCard,
+      `${vendorName} Focus and Vendors cards differ`,
+    );
     if (vendorName.includes("Terra")) {
       const whyText = await page.getByTestId("focus-work-drawer").innerText();
       ok(/Lawn & Landscaping/i.test(whyText), `${vendorName} Why now missing Lawn & Landscaping`);
@@ -571,6 +637,7 @@ async function runViewport(browser, viewport) {
       focus: focusChannel,
       vendors: vendorsChannel,
       expect: target.expect,
+      card: vendorsCard.label,
     };
     await page.screenshot({
       path: `${artifactDir}/qa_${label}_focus_${vendorName.toLowerCase().replace(/\s+/g, "-")}.png`,
@@ -617,6 +684,33 @@ async function runViewport(browser, viewport) {
         path: `${artifactDir}/qa_desktop_pipeline_select.png`,
       });
     }
+  }
+
+  // Saving in the Focus UI flips the card at once and carries over to Vendors.
+  // Runs on the last viewport because it changes seeded state.
+  if (viewport === VIEWPORTS[VIEWPORTS.length - 1]) {
+    const target = seeded.find((item) => item.slug === "clearair-solutions");
+    await openFocusDrawer(page, target.vendorName);
+    await page.getByTestId("focus-outreach-channel-sms").click();
+    await page.getByTestId("focus-outreach-body").fill("Operator saved fixture SMS.");
+    await page.getByTestId("focus-outreach-approve-sms").click();
+    await page
+      .getByTestId("focus-decision-maker-card")
+      .getByText("Saved draft · Quo SMS", { exact: true })
+      .waitFor({ timeout: 8000 });
+    await dismissOverlays(page);
+    ok((await openVendorDrafts(page, target.vendorName)) === "sms", "saved SMS missing in Vendors");
+    await assertCardAgrees(
+      page,
+      "vendor-drafts-decision-maker-card",
+      { ...target, operatorSaved: true, expectEmail: "info@clearair.example" },
+      "sms",
+    );
+    ok(
+      (await page.getByTestId("vendor-outreach-body").inputValue()) === "Operator saved fixture SMS.",
+      "saved SMS body missing in Vendors",
+    );
+    summary.liveSave = "ok";
   }
 
   ok(errors.length === 0, `${label} leftover errors: ${errors.join(" | ")}`);

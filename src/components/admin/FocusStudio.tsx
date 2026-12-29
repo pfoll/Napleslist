@@ -8,6 +8,11 @@ import { TriageQueue, type QueueView } from "@/components/admin/TriageQueue";
 import type { EnrichedDemandRadarCategory } from "@/lib/demand-radar";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type { LaunchReadinessSnapshot } from "@/lib/launch-readiness";
+import {
+  draftEmailFromSaved,
+  pickVendorOutreachDraft,
+  type OutreachDraftSource,
+} from "@/lib/drawer-outreach";
 import { buildContactReadinessWithEnrichment } from "@/lib/vendor-decision-makers";
 import {
   formatAnnualRunRate,
@@ -42,7 +47,10 @@ type Telemetry = {
 
 type FocusTile = "customer" | "mrr" | "founding" | "review" | "priority" | "launch";
 
+const NO_DRAFT_SOURCES: OutreachDraftSource[] = [];
+
 export function FocusStudio({
+  hiddenDraftSources = NO_DRAFT_SOURCES,
   metric,
   exceptions,
   telemetry,
@@ -62,6 +70,7 @@ export function FocusStudio({
   decisions = [],
   funnelAnalytics = null,
 }: {
+  hiddenDraftSources?: OutreachDraftSource[];
   metric: MrrRunRateMetric;
   exceptions: ExceptionItem[];
   telemetry: Telemetry;
@@ -143,13 +152,19 @@ export function FocusStudio({
   );
 
   const { records: decisionMakerRecords } = useDecisionMakers();
+  const draftSources = useMemo<OutreachDraftSource[]>(
+    () => [...exceptions, ...hiddenDraftSources],
+    [exceptions, hiddenDraftSources],
+  );
   const pipeline = useMemo(
     () =>
       buildPipelineDistribution(
         vendors,
-        buildContactReadinessWithEnrichment(vendors, decisionMakerRecords),
+        buildContactReadinessWithEnrichment(vendors, decisionMakerRecords, (vendor) =>
+          draftEmailFromSaved(pickVendorOutreachDraft(vendor, draftSources)),
+        ),
       ),
-    [vendors, decisionMakerRecords],
+    [vendors, decisionMakerRecords, draftSources],
   );
   const funnelMax = Math.max(1, ...funnel.steps.map((step) => step.count));
 
@@ -587,6 +602,7 @@ export function FocusStudio({
       ) : null}
 
       <TriageQueue
+        hiddenDraftSources={hiddenDraftSources}
         exceptions={exceptions}
         initialWeights={initialWeights}
         autonomyByType={autonomyByType}

@@ -61,6 +61,10 @@ export type DecisionMakerCardModel = {
   enrichNote: string | null;
   /** Private enrichment badge when a decision-maker record is present. */
   emailTypeBadge?: EmailTypeBadge | null;
+  /** Channel the drawers open on, from the shared drawer resolver. */
+  channel?: OutreachChannel;
+  /** Replaces the badge when an operator-saved draft decides the channel. */
+  savedDraftLabel?: string | null;
   personalizationHook?: string | null;
 };
 

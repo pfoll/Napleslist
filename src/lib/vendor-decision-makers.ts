@@ -581,15 +581,20 @@ export type ResolveOutreachChannelOptions = {
  * SMS when phone-only. Never default phone-only to Call.
  */
 export function resolveOutreachChannel(
-  vendor: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null | undefined,
+  vendor: (Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> &
+    Partial<Pick<Vendor, "decisionMakerName" | "decisionMakerEmail" | "decisionMakerPhone">>) | null | undefined,
   decisionMaker?: VendorDecisionMakerRecord | null,
   options?: ResolveOutreachChannelOptions,
 ): ResolvedOutreachChannel {
   const record = decisionMaker ?? null;
+  const vendorDirectEmail =
+    !record && trimOrNull(vendor?.decisionMakerName) && isValidEmail(vendor?.decisionMakerEmail)
+      ? String(vendor!.decisionMakerEmail).trim()
+      : null;
   const directEmail =
     record?.emailType === "direct" && isValidEmail(record.email)
       ? String(record.email).trim()
-      : null;
+      : vendorDirectEmail;
   const typedOffice =
     record?.emailType === "office" && isValidEmail(record.email)
       ? String(record.email).trim()
@@ -605,6 +610,9 @@ export function resolveOutreachChannel(
   const phone =
     (isPhoneLike(record?.phone) ? String(record!.phone).trim() : null) ??
     (isPhoneLike(record?.officePhone) ? String(record!.officePhone).trim() : null) ??
+    (!record && trimOrNull(vendor?.decisionMakerName) && isPhoneLike(vendor?.decisionMakerPhone)
+      ? String(vendor!.decisionMakerPhone).trim()
+      : null) ??
     (isPhoneLike(vendor?.phone) ? String(vendor!.phone).trim() : null) ??
     (isPhoneLike(vendor?.phoneHref) ? String(vendor!.phoneHref).trim() : null);
 
@@ -940,6 +948,7 @@ export function resetVendorDecisionMakersMemoryForTests(
 export function buildContactReadinessWithEnrichment(
   vendors: Vendor[],
   records: VendorDecisionMakerRecord[] = [],
+  draftEmailFor?: (vendor: Vendor) => string | null,
 ): {
   directEmailReady: number;
   officeEmailReady: number;
@@ -955,7 +964,9 @@ export function buildContactReadinessWithEnrichment(
 
   for (const vendor of vendors) {
     const enrichment = findDecisionMakerForVendor(records, vendor);
-    const resolved = resolveOutreachChannel(vendor, enrichment);
+    const resolved = resolveOutreachChannel(vendor, enrichment, {
+      draftEmail: draftEmailFor?.(vendor) ?? null,
+    });
     if (resolved.readinessLabel === "Direct Email") directEmailReady += 1;
     else if (resolved.readinessLabel === "Office Email") officeEmailReady += 1;
     else if (resolved.phone) phoneOnlyQuoReady += 1;

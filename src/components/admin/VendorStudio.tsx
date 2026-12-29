@@ -9,15 +9,8 @@ import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
 import { embedHtml } from "@/lib/outreach";
-import {
-  draftEmailFromSaved,
-  pickVendorOutreachDraft,
-  seedVendorsDrawerOutreach,
-} from "@/lib/drawer-outreach";
-import {
-  decisionMakerFromVendor,
-  splitLicenseNumbers,
-} from "@/lib/outreach-channel";
+import { resolveVendorDrawerOutreach } from "@/lib/drawer-outreach";
+import { splitLicenseNumbers } from "@/lib/outreach-channel";
 import {
   formatMonthlyRoiReceipt,
   type CategoryCpcInput,
@@ -32,7 +25,6 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
-import { decisionMakerCardFromRecord } from "@/lib/vendor-decision-makers";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
   PIPELINE_STAGES,
@@ -903,16 +895,11 @@ function OverviewTab({
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
-  const savedDraft = pickVendorOutreachDraft(vendor, exceptions);
-  const draftEmail = draftEmailFromSaved(savedDraft);
+  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
-        model={
-          enrichment
-            ? decisionMakerCardFromRecord(enrichment, vendor, { draftEmail })
-            : decisionMakerFromVendor(vendor)
-        }
+        model={outreach.card}
         testId="vendor-decision-maker-card"
       />
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
@@ -1011,17 +998,11 @@ function DraftsTab({
 }) {
   const { forVendor } = useDecisionMakers();
   const enrichment = forVendor(vendor);
-  const savedDraft = pickVendorOutreachDraft(vendor, exceptions);
-  const draftEmail = draftEmailFromSaved(savedDraft);
-  const seeded = seedVendorsDrawerOutreach(vendor, enrichment, savedDraft);
+  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
-        model={
-          enrichment
-            ? decisionMakerCardFromRecord(enrichment, vendor, { draftEmail })
-            : decisionMakerFromVendor(vendor)
-        }
+        model={outreach.card}
         testId="vendor-drafts-decision-maker-card"
       />
       <div>
@@ -1032,15 +1013,8 @@ function DraftsTab({
         <div className="mt-4">
           <OutreachComposer
             vendor={vendor}
-            enrichment={enrichment}
-            initial={{
-              channel: seeded.channel,
-              to: seeded.to,
-              subject: seeded.subject,
-              body: seeded.body,
-              operatorSaved: seeded.keptSavedDraft,
-            }}
-            heyDraftUrl={savedDraft?.heyDraftUrl ?? null}
+            resolved={outreach}
+            heyDraftUrl={outreach.heyDraftUrl}
             showProgressActions={false}
             testIdPrefix="vendor-outreach"
           />

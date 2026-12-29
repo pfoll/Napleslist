@@ -8,19 +8,12 @@ import {
   type OutreachComposerValue,
 } from "@/components/admin/OutreachComposer";
 import {
-  draftEmailFromSaved,
-  isOperatorSavedDraft,
-  seedFocusDrawerOutreach,
+  resolveVendorDrawerOutreach,
+  type OutreachDraftSource,
+  type ResolvedDrawerOutreach,
 } from "@/lib/drawer-outreach";
-import {
-  decisionMakerFromVendor,
-  normalizeOutreachDeliverable,
-} from "@/lib/outreach-channel";
+import { normalizeOutreachDeliverable } from "@/lib/outreach-channel";
 import { stripeCheckoutLinks } from "@/lib/stripe-links";
-import {
-  contactFieldsFromDecisionMaker,
-  decisionMakerCardFromRecord,
-} from "@/lib/vendor-decision-makers";
 import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
 
 const STEPS = [
@@ -49,136 +42,31 @@ export function DraftReviewCard({
   vendor = null,
   onExceptionUpdate,
   showDecisionMaker = true,
+  resolved,
+  draftSources,
 }: {
   exception: ExceptionItem;
   vendor?: Vendor | null;
   onExceptionUpdate: (exception: ExceptionItem) => void;
   showDecisionMaker?: boolean;
+  resolved?: ResolvedDrawerOutreach | null;
+  draftSources?: OutreachDraftSource[];
 }) {
   const { forVendor } = useDecisionMakers();
-  const enrichment = vendor ? forVendor(vendor) : null;
-  const savedDraftMeta = useMemo(
-    () => ({
-      channel: exception.deliverable?.channel,
-      to: exception.deliverable?.to,
-      subject: exception.deliverable?.subject,
-      body: exception.deliverable?.body,
-      heyDraftUrl: exception.deliverable?.heyDraftUrl ?? null,
-      heyDraftId: exception.deliverable?.heyDraftId ?? null,
-      operatorSaved: exception.deliverable?.operatorSaved === true,
-      updatedAt: exception.deliverable?.updatedAt ?? null,
-    }),
-    [exception.deliverable],
-  );
-  const draftEmail = draftEmailFromSaved(savedDraftMeta);
-  const contactFields = contactFieldsFromDecisionMaker(
-    enrichment,
-    vendor,
-    draftEmail,
-  );
-  const normalized = useMemo(
-    () =>
-      normalizeOutreachDeliverable(exception.deliverable, {
-        email: contactFields.email ?? vendor?.email,
-        phone: contactFields.phone ?? vendor?.phone,
-        phoneHref: vendor?.phoneHref,
-        decisionMakerName: contactFields.decisionMakerName,
-        decisionMakerTitle: contactFields.decisionMakerTitle,
-        decisionMakerEmail: contactFields.decisionMakerEmail,
-        decisionMakerPhone: contactFields.decisionMakerPhone,
-      }),
-    [
-      exception.deliverable,
-      contactFields.email,
-      contactFields.phone,
-      contactFields.decisionMakerName,
-      contactFields.decisionMakerTitle,
-      contactFields.decisionMakerEmail,
-      contactFields.decisionMakerPhone,
-      vendor?.email,
-      vendor?.phone,
-      vendor?.phoneHref,
-    ],
-  );
+  const outreach =
+    resolved ??
+    (vendor
+      ? resolveVendorDrawerOutreach(vendor, forVendor(vendor), draftSources ?? [exception])
+      : null);
+  const initialDraft = useMemo(() => {
+    const raw = normalizeOutreachDeliverable(exception.deliverable);
+    return { channel: raw.channel, to: raw.to, subject: raw.subject, body: raw.body };
+  }, [exception.deliverable]);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
   const deliverable = exception.deliverable;
-  const fallbackVendor = useMemo<Vendor>(
-    () => ({
-      id: exception.entityId,
-      slug: exception.entityId,
-      name: exception.entityLabel,
-      displayName: exception.entityLabel,
-      category: "Uncategorized",
-      services: [],
-      website: null,
-      phone: isPhoneFallback(normalized.to) ? normalized.to : null,
-      phoneHref: null,
-      email: normalized.to.includes("@") ? normalized.to : null,
-      address: null,
-      serviceArea: null,
-      hours: null,
-      founded: null,
-      license: null,
-      blurb: "",
-      listingTier: "basic",
-      preferred: false,
-      claimed: false,
-      pipelineStage: "researched",
-      mrr: 0,
-      verifiedLicense: false,
-    }),
-    [exception.entityId, exception.entityLabel, normalized.to],
-  );
-  const decisionMaker = enrichment
-    ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor, {
-        draftEmail,
-      })
-    : decisionMakerFromVendor(vendor ?? fallbackVendor);
-
-  // Focus drawer seed path: keep operator-saved drafts; otherwise match Vendors
-  // via the shared resolver (including email on a saved draft `to`).
-  const initialDraft = useMemo<OutreachComposerValue>(() => {
-    const operatorSaved = isOperatorSavedDraft({
-      ...savedDraftMeta,
-      heyDraftUrl: deliverable?.heyDraftUrl ?? savedDraftMeta.heyDraftUrl,
-    });
-    const seeded = seedFocusDrawerOutreach(
-      vendor ?? fallbackVendor,
-      enrichment,
-      {
-        channel: normalized.channel,
-        to: normalized.to,
-        subject: normalized.subject,
-        body: normalized.body,
-        heyDraftUrl: deliverable?.heyDraftUrl ?? null,
-        heyDraftId: deliverable?.heyDraftId ?? null,
-        operatorSaved,
-        updatedAt: deliverable?.updatedAt ?? null,
-      },
-    );
-    return {
-      channel: seeded.channel,
-      to: seeded.to,
-      subject: seeded.subject,
-      body: seeded.body,
-      operatorSaved: seeded.keptSavedDraft,
-    };
-  }, [
-    enrichment,
-    vendor,
-    fallbackVendor,
-    normalized.channel,
-    normalized.to,
-    normalized.subject,
-    normalized.body,
-    deliverable?.heyDraftUrl,
-    deliverable?.heyDraftId,
-    deliverable?.updatedAt,
-    savedDraftMeta,
-  ]);
 
   const checkoutLinks = deliverable?.checkoutLinks?.length
     ? deliverable.checkoutLinks
@@ -252,11 +140,11 @@ export function DraftReviewCard({
 
   return (
     <div className="mt-8">
-      {showDecisionMaker ? (
-        <DecisionMakerCard model={decisionMaker} testId="focus-decision-maker-card" />
+      {showDecisionMaker && outreach ? (
+        <DecisionMakerCard model={outreach.card} testId="focus-decision-maker-card" />
       ) : null}
 
-      <div className={`${showDecisionMaker ? "mt-6" : ""} flex items-center gap-2`}>
+      <div className={`${showDecisionMaker && outreach ? "mt-6" : ""} flex items-center gap-2`}>
         {STEPS.map((label, index) => {
           const step = index + 1;
           const done =
@@ -300,11 +188,11 @@ export function DraftReviewCard({
         <div className="mt-6 space-y-4">
           <OutreachComposer
             vendor={vendor}
-            enrichment={enrichment}
+            resolved={outreach}
             initial={initialDraft}
             busy={busy}
             message={message}
-            heyDraftUrl={deliverable?.heyDraftUrl ?? null}
+            heyDraftUrl={outreach ? outreach.heyDraftUrl : (deliverable?.heyDraftUrl ?? null)}
             testIdPrefix="focus-outreach"
             onSaveHeyDraft={(value) => void runAction("save_hey_draft", value)}
             onApproveSms={(value) => void runAction("approve_sms", value)}
@@ -337,8 +225,4 @@ export function DraftReviewCard({
       )}
     </div>
   );
-}
-
-function isPhoneFallback(value: string) {
-  return Boolean(value) && !value.includes("@") && (value.match(/\d/g)?.length ?? 0) >= 7;
 }
