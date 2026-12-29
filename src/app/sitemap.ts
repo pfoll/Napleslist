@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { buildSitemapEntries } from "@/lib/seo";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   return buildSitemapEntries(vendors as Vendor[]);
 }

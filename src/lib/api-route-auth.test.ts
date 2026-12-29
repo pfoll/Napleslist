@@ -24,6 +24,7 @@ const ROUTE_CLASSIFICATION: Record<
     POST: "admin",
   },
   "src/app/api/admin/session/route.ts": { POST: "public" },
+  "src/app/api/admin/storage-health/route.ts": { GET: "admin" },
   "src/app/api/agent-callback/route.ts": { POST: "admin" },
   "src/app/api/applications/route.ts": { POST: "public" },
   "src/app/api/decisions/route.ts": { GET: "admin", POST: "admin" },

@@ -22,8 +22,6 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: {
     default: HOME_PAGE_TITLE,

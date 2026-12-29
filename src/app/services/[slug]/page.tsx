@@ -19,7 +19,7 @@ import {
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { getPublicVendorBySlug, listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendorBySlug, getCachedPublicVendors } from "@/lib/public-vendors";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
 
@@ -32,7 +32,7 @@ function published(value: string | null | undefined): string | null {
 }
 
 export async function generateStaticParams() {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   return vendors.map((vendor) => ({ slug: vendor.slug }));
 }
 
@@ -42,7 +42,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const vendor = await getPublicVendorBySlug(slug);
+  const vendor = await getCachedPublicVendorBySlug(slug);
   if (!vendor) {
     return { title: { absolute: "Vendor listing | Naples List" } };
   }
@@ -61,7 +61,7 @@ export default async function VendorProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const vendor = await getPublicVendorBySlug(slug);
+  const vendor = await getCachedPublicVendorBySlug(slug);
   if (!vendor) notFound();
   const featured =
     showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
@@ -79,7 +79,7 @@ export default async function VendorProfilePage({
   const hours = published(vendor.hours);
   const address = published(vendor.address);
   const website = published(vendor.website);
-  const related = vendorsInCategory(await listPublicVendors() as Vendor[], vendor.category)
+  const related = vendorsInCategory(await getCachedPublicVendors() as Vendor[], vendor.category)
     .filter((item) => item.slug !== vendor.slug)
     .slice(0, 4);
 

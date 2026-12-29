@@ -1,7 +1,19 @@
-import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
+import {
+  allowSeedOnMissing,
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  isStorageUnavailableError,
+  markStorageUnavailable,
+  readPrivateBlobText,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
@@ -14,7 +26,6 @@ import {
   normalizeCategory,
   normalizeVendorRecord,
   sanitizePublicVendor,
-  vendorsChanged,
   type PublicVendor,
 } from "@/lib/vendor-sanitize";
 import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
@@ -43,7 +54,8 @@ import type {
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
 
-const BLOB_PATH = "ops/napleslist-state.json";
+export const BLOB_PATH = "ops/napleslist-state.json";
+export { StorageUnavailableError, isStorageUnavailableError };
 const POSITIVE_OUTCOMES = new Set(["interested", "booked_followup", "closed_won"]);
 
 type StoreShape = {
@@ -69,11 +81,19 @@ const globalStore = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 export function storageStatus(): StorageStatus {
+  const availability = getStorageAvailability();
   if (blobEnabled()) {
+    if (!availability.available) {
+      return {
+        mode: "persistent",
+        label: "Storage unavailable",
+        path: BLOB_PATH,
+      };
+    }
     return {
       mode: "persistent",
       label: "Persistent (Vercel Blob)",
@@ -85,6 +105,11 @@ export function storageStatus(): StorageStatus {
     label: "Local Memory",
     path: BLOB_PATH,
   };
+}
+
+export function storageAvailable(): boolean {
+  if (!blobEnabled()) return true;
+  return getStorageAvailability().available;
 }
 
 function createStore(): StoreShape {
@@ -179,39 +204,6 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     base.agentSummary = sanitizeStaleDeadlineCopy(base.agentSummary);
   }
   return base;
-}
-
-function foundingPitchExceptionsNeedPersist(
-  before: ExceptionItem[] | undefined,
-  after: ExceptionItem[],
-): boolean {
-  if (!Array.isArray(before)) return after.length > 0;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return (
-      !prior ||
-      prior.status !== item.status ||
-      prior.entityId !== item.entityId ||
-      prior.entityLabel !== item.entityLabel ||
-      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle") ||
-      (prior.snoozedUntil ?? null) !== (item.snoozedUntil ?? null)
-    );
-  });
-}
-
-function queueDecisionsNeedPersist(
-  before: StoreShape["decisions"] | undefined,
-  after: StoreShape["decisions"],
-): boolean {
-  if (!Array.isArray(before)) return false;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return !prior || (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle");
-  });
 }
 
 export function mergeDeliverable(
@@ -321,43 +313,19 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
 }
 
 async function readBlobState(): Promise<StoreShape | null> {
-  const result = await get(BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    return null;
-  }
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  const parsed = JSON.parse(text) as Partial<StoreShape>;
-  const hydrated = hydrateShape(parsed);
-  const vendorsNeedPersist =
-    Array.isArray(parsed.vendors) &&
-    (parsed.vendors.length !== hydrated.vendors.length ||
-      vendorsChanged(parsed.vendors, hydrated.vendors));
-  const exceptionsChanged = foundingPitchExceptionsNeedPersist(
-    parsed.exceptions,
-    hydrated.exceptions,
-  );
-  const decisionsChanged = queueDecisionsNeedPersist(
-    parsed.decisions,
-    hydrated.decisions,
-  );
-  if (vendorsNeedPersist || exceptionsChanged || decisionsChanged) {
-    await writeBlobState(hydrated);
-  }
-  return hydrated;
+  const outcome = await readPrivateBlobText(BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  const parsed = JSON.parse(outcome.text) as Partial<StoreShape>;
+  // Hydrate in memory only. Never write-on-read (catalog upgrades, park rules,
+  // founding-pitch sync). Those land on the next explicit mutation.
+  return hydrateShape(parsed);
 }
 
 async function writeBlobState(state: StoreShape): Promise<void> {
-  await put(BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(BLOB_PATH, JSON.stringify(state));
 }
 
 function memoryStore(): StoreShape {
@@ -398,48 +366,71 @@ function memoryStore(): StoreShape {
 }
 
 async function hydrateFromBlob(): Promise<StoreShape> {
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      globalStore.__naplesListStore = remote;
-      return remote;
-    }
-    const seeded = createStore();
-    globalStore.__naplesListStore = seeded;
-    await writeBlobState(seeded);
-    return seeded;
-  } catch {
-    return memoryStore();
+  const remote = await readBlobState();
+  if (remote) {
+    globalStore.__naplesListStore = remote;
+    return remote;
   }
+
+  // Clean not-found only. Seed write is gated and defaults off in production.
+  if (!allowSeedOnMissing()) {
+    globalStore.__naplesListStore = undefined;
+    markStorageUnavailable("missing-key");
+    throw new StorageUnavailableError("missing-key");
+  }
+
+  const seeded = createStore();
+  globalStore.__naplesListStore = seeded;
+  await writeBlobState(seeded);
+  return seeded;
 }
 
 async function ready(): Promise<StoreShape> {
+  if (blobEnabled() && !getStorageAvailability().available) {
+    globalStore.__naplesListStore = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+      availability.lastErrorMessage ?? undefined,
+    );
+  }
+
   const state = !blobEnabled()
     ? memoryStore()
     : await (() => {
         if (!globalStore.__naplesListHydrate) {
-          globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
-            globalStore.__naplesListHydrate = undefined;
-          });
+          globalStore.__naplesListHydrate = hydrateFromBlob()
+            .catch((error) => {
+              globalStore.__naplesListStore = undefined;
+              throw error;
+            })
+            .finally(() => {
+              globalStore.__naplesListHydrate = undefined;
+            });
         }
         return globalStore.__naplesListHydrate;
       })();
-  const foundingPitchChanged = ensureFoundingPitchExceptions(state);
-  const parkChanged = applyDetailingOutreachPark(state, todayIso());
-  const inactiveQueueChanged = clearInactiveQueueAgentWork(
-    state.exceptions,
-    state.decisions,
-  );
-  if (foundingPitchChanged || parkChanged || inactiveQueueChanged) {
-    await persist(state);
-  }
+
+  // Apply derived queue rules in memory for this request. Do not persist on read.
+  ensureFoundingPitchExceptions(state);
+  applyDetailingOutreachPark(state, todayIso());
+  clearInactiveQueueAgentWork(state.exceptions, state.decisions);
   return state;
 }
 
 async function persist(state: StoreShape): Promise<void> {
+  if (blobEnabled()) {
+    assertStorageWritable();
+  }
   globalStore.__naplesListStore = state;
   if (!blobEnabled()) return;
   await writeBlobState(state);
+  invalidateBlobTextCache(BLOB_PATH);
+}
+
+export function resetNaplesListStoreMemoryForTests(): void {
+  globalStore.__naplesListStore = undefined;
+  globalStore.__naplesListHydrate = undefined;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -447,7 +438,13 @@ export async function listVendors(): Promise<Vendor[]> {
 }
 
 export async function listPublicVendors(): Promise<PublicVendor[]> {
-  return (await listVendors()).map(sanitizePublicVendor);
+  try {
+    return (await listVendors()).map(sanitizePublicVendor);
+  } catch (error) {
+    // Public surface stays up with an empty directory rather than seed data.
+    if (isStorageUnavailableError(error)) return [];
+    throw error;
+  }
 }
 
 export async function getVendorBySlug(slug: string): Promise<Vendor | undefined> {
@@ -500,6 +497,8 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
       state.vendors.splice(idIndex, 1);
     }
     await persist(state);
+    const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+    await revalidatePublicVendors();
     return next;
   }
   if (idIndex >= 0) {
@@ -514,6 +513,8 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
     });
   }
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 
@@ -536,6 +537,8 @@ export async function deleteVendor(id: string): Promise<Vendor | undefined> {
   if (!vendor) return undefined;
   state.vendors = state.vendors.filter((item) => item.id !== id);
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 

@@ -15,7 +15,7 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { stripeLinkById } from "@/lib/stripe-links";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
 export const metadata: Metadata = pageSocialMetadata({
@@ -57,7 +57,7 @@ export default async function ForVendorsPage({
   searchParams: Promise<{ claim?: string; enrolled?: string }>;
 }) {
   const { claim, enrolled } = await searchParams;
-  const publicVendors = await listPublicVendors();
+  const publicVendors = await getCachedPublicVendors();
   const claimBusinessName = claim
     ? publicVendors.find((vendor) => vendor.slug === claim)?.displayName ??
       decodeURIComponent(claim).replace(/-/g, " ")

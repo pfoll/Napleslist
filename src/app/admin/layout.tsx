@@ -4,6 +4,8 @@ import { StudioShell } from "@/components/admin/StudioShell";
 import { adminKeyConfigured, isStudioAuthorized } from "@/lib/admin-auth";
 import { STUDIO_EARLY_ERROR_CAPTURE_SCRIPT } from "@/lib/studio-early-error-queue";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Naples List Studio",
   robots: { index: false, follow: false },

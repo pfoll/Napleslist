@@ -10,8 +10,10 @@ import {
   servicesCollectionJsonLd,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = pageSocialMetadata({
   title: "Home Services in Naples, FL | Naples List",
@@ -26,7 +28,7 @@ export default async function ServicesPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   const categories = activeServiceCategories(vendors);
   const neighborhoods = listNeighborhoods();
   const collectionLd = servicesCollectionJsonLd(categories, vendors as Vendor[]);

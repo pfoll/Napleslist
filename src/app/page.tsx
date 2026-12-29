@@ -16,7 +16,9 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = pageSocialMetadata({
   title: HOME_PAGE_TITLE,
@@ -47,7 +49,7 @@ const discoveryLinks = [
 ];
 
 export default async function HomePage() {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   const featured = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const spotlight = featured.length ? featured : vendors.slice(0, 6);
   const issue = latestIssue();

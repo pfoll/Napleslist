@@ -1,4 +1,13 @@
-import { get, put } from "@vercel/blob";
+import {
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  invalidateBlobTextCache,
+  readPrivateBlobText,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import {
   defaultOutreachChannel,
   isPhoneLike,
@@ -69,7 +78,7 @@ const globalDecisionMakers = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 function trimOrNull(value: unknown): string | null {
@@ -778,24 +787,20 @@ export function upsertDecisionMakerRecords(
 }
 
 async function readBlobState(): Promise<VendorDecisionMakersState | null> {
-  const result = await get(VENDOR_DECISION_MAKERS_BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  return parseVendorDecisionMakersPayload(JSON.parse(text) as unknown);
+  const outcome = await readPrivateBlobText(VENDOR_DECISION_MAKERS_BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  return parseVendorDecisionMakersPayload(JSON.parse(outcome.text) as unknown);
 }
 
 async function writeBlobState(state: VendorDecisionMakersState): Promise<void> {
-  await put(VENDOR_DECISION_MAKERS_BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(
+    VENDOR_DECISION_MAKERS_BLOB_PATH,
+    JSON.stringify(state),
+  );
+  invalidateBlobTextCache(VENDOR_DECISION_MAKERS_BLOB_PATH);
 }
 
 function memoryState(): VendorDecisionMakersState {
@@ -809,6 +814,7 @@ function memoryState(): VendorDecisionMakersState {
 async function persist(
   state: VendorDecisionMakersState,
 ): Promise<VendorDecisionMakersState> {
+  if (blobEnabled()) assertStorageWritable();
   globalDecisionMakers.__naplesVendorDecisionMakers = state;
   if (blobEnabled()) {
     await writeBlobState(state);
@@ -820,18 +826,21 @@ async function ready(): Promise<VendorDecisionMakersState> {
   if (!blobEnabled()) {
     return memoryState();
   }
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      globalDecisionMakers.__naplesVendorDecisionMakers = remote;
-      return remote;
-    }
-    const empty = emptyVendorDecisionMakersState();
-    globalDecisionMakers.__naplesVendorDecisionMakers = empty;
-    return empty;
-  } catch {
-    return memoryState();
+  if (!getStorageAvailability().available) {
+    globalDecisionMakers.__naplesVendorDecisionMakers = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+    );
   }
+  const remote = await readBlobState();
+  if (remote) {
+    globalDecisionMakers.__naplesVendorDecisionMakers = remote;
+    return remote;
+  }
+  // Clean missing: ephemeral empty, never write-on-read, never warm-cache empty
+  // as authoritative for a later put.
+  return emptyVendorDecisionMakersState();
 }
 
 export async function listVendorDecisionMakers(): Promise<
