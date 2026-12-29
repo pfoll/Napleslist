@@ -81,6 +81,14 @@ export type Vendor = {
   verifiedLicense: boolean;
   /** Studio-only override when Patrick marks a license checked without a parseable FL number. */
   studioLicenseChecked?: boolean;
+  /**
+   * Recorded decision-maker fields only (Florida DBPR qualifier, owner, GM).
+   * Never fabricate these in Studio UI.
+   */
+  decisionMakerName?: string | null;
+  decisionMakerTitle?: string | null;
+  decisionMakerEmail?: string | null;
+  decisionMakerPhone?: string | null;
   demandCategory?: string | null;
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
@@ -256,7 +264,8 @@ export type AgentStatus =
   | "completed"
   | "failed";
 
-export type DeliverableChannel = "email" | "sms_call";
+/** Outreach drawer channels. Legacy `sms_call` is normalized to `sms` at load time. */
+export type DeliverableChannel = "email" | "sms" | "call" | "sms_call";
 
 export type DeliverableCheckoutLink = {
   label: string;

@@ -450,6 +450,10 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     license,
     blurb: cleanBlurb({ ...vendor, displayName, category }),
     verifiedLicense,
+    decisionMakerName: vendor.decisionMakerName?.trim() || null,
+    decisionMakerTitle: vendor.decisionMakerTitle?.trim() || null,
+    decisionMakerEmail: vendor.decisionMakerEmail?.trim() || null,
+    decisionMakerPhone: vendor.decisionMakerPhone?.trim() || null,
     updatedAt:
       vendor.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.updatedAt)
         ? vendor.updatedAt.slice(0, 10)

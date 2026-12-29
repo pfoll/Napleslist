@@ -60,9 +60,12 @@ describe("admin crash and studio sender", () => {
     assert.equal(draft.includes("\u2014"), false);
     assert.equal(foundingPhoneScript(vendor).includes("\u2014"), false);
 
-    const drawer = readRepo("src/components/admin/AgentWorkDrawer.tsx");
-    assert.equal(drawer.includes("STUDIO_FOUNDER_FROM"), true);
-    assert.equal(drawer.includes("From: {STUDIO_FOUNDER_FROM}"), true);
+    const composer = readRepo("src/components/admin/OutreachComposer.tsx");
+    assert.equal(composer.includes("STUDIO_FOUNDER_FROM"), true);
+    assert.equal(composer.includes("From: {fromLabel}"), true);
+    assert.equal(composer.includes("Save to HEY Drafts"), true);
+    assert.equal(composer.includes("Approve Quo SMS Draft"), true);
+    assert.equal(composer.includes("Open in Quo"), true);
 
     const deliverables = readRepo("src/app/api/deliverables/route.ts");
     assert.equal(deliverables.includes("from: STUDIO_FOUNDER_FROM"), true);

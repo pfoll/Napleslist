@@ -104,5 +104,17 @@ describe("pipeline distribution", () => {
 
     const sumShares = distribution.segments.reduce((sum, item) => sum + item.share, 0);
     assert.equal(sumShares <= 1.0001, true);
+
+    assert.equal(distribution.contactReadiness.provenance, "Observed");
+    assert.equal(distribution.contactReadiness.total, seedVendors.length);
+    assert.equal(distribution.contactReadiness.directEmailReady >= 0, true);
+    assert.equal(distribution.contactReadiness.phoneOnlyQuoReady >= 0, true);
+    assert.equal(distribution.contactReadiness.needsDecisionMaker >= 0, true);
+    assert.equal(
+      distribution.contactReadiness.directEmailReady +
+        distribution.contactReadiness.phoneOnlyQuoReady <=
+        distribution.contactReadiness.total,
+      true,
+    );
   });
 });

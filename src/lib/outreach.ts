@@ -1,36 +1,31 @@
+import {
+  buildFoundingEmailFields,
+  buildQuoCallScript,
+  buildQuoSmsDraft,
+  profileUrlFor,
+} from "@/lib/outreach-channel";
 import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
 import { studioFounderFromLine } from "@/lib/studio-outreach";
 import type { Vendor, VendorEventCounters } from "@/lib/types";
 
 export function profileUrl(vendor: Vendor): string {
-  return `https://napleslist.com/services/${vendor.slug}`;
+  return profileUrlFor(vendor);
 }
 
 export function foundingEmail(vendor: Vendor): string {
+  const fields = buildFoundingEmailFields(vendor);
   return `${studioFounderFromLine()}
-Subject: A quieter way for ${vendor.displayName} to reach Naples homeowners
+Subject: ${fields.subject}
 
-${vendor.displayName},
-
-Naples List is the locals' guide for homeowners who do not shop on price. We do not auction leads, and we do not run a race to the bottom.
-
-Your public profile is already live:
-${profileUrl(vendor)}
-
-We are opening a small number of founding seats in ${vendor.category}: one Exclusive Category Anchor, and no more than three Preferred Vendors. Founding Preferred is $99/mo, locked for 12 months.
-
-If you want the seat, reply and we will send the Roman laurel badge kit and the first month's placement.
-
-Patrick
-Naples List`;
+${fields.body}`;
 }
 
 export function foundingSms(vendor: Vendor): string {
-  return `Patrick with Naples List. ${vendor.displayName} is already on the ${vendor.category} list: ${profileUrl(vendor)}. Founding Preferred is $99/mo, capped at 3 per trade. Want me to hold a seat for 24 hours?`;
+  return buildQuoSmsDraft(vendor);
 }
 
 export function foundingPhoneScript(vendor: Vendor): string {
-  return `Hi, this is Patrick with Naples List. We keep a short, curated list for Naples homeowners who do not shop on price, with no lead auctions. ${vendor.displayName} is already on the ${vendor.category} page at napleslist.com/services/${vendor.slug}. We have a limited founding Preferred seat at $99 a month, and one Anchor seat for the trade. I can send the badge and the live profile if you want to look before deciding.`;
+  return buildQuoCallScript(vendor);
 }
 
 export function roiReceipt(

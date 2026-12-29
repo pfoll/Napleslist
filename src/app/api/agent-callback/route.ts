@@ -4,7 +4,7 @@ import { requestHasAdminKey } from "@/lib/admin-auth";
 import { addInteraction, getVendorById, updateAgentStatus } from "@/lib/store";
 
 const deliverableSchema = z.object({
-  channel: z.enum(["email", "sms_call"]).optional(),
+  channel: z.enum(["email", "sms", "call", "sms_call"]).optional(),
   to: z.string().optional(),
   subject: z.string().optional(),
   body: z.string().optional(),

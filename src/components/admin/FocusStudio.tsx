@@ -461,6 +461,57 @@ export function FocusStudio({
               </Link>
             ))}
           </div>
+
+          <div
+            className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[var(--nl-border)] pt-3"
+            data-testid="pipeline-stage-breakdown"
+          >
+            {pipeline.segments.map((segment) => (
+              <Link
+                key={`break-${segment.stage}`}
+                href={segment.href}
+                className="flex items-baseline justify-between gap-2 rounded-[10px] px-1 py-0.5 text-[12.5px] text-[var(--nl-ink-2)] no-underline hover:bg-[var(--nl-surface-subtle)] hover:text-[var(--nl-teal)]"
+                data-testid={`pipeline-breakdown-${segment.stage}`}
+              >
+                <span className="truncate font-medium text-[var(--nl-ink)]">{segment.label}</span>
+                <span className="studio-mono shrink-0 tabular-nums">{segment.count}</span>
+              </Link>
+            ))}
+          </div>
+
+          <div
+            className="mt-3 rounded-[12px] border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] p-3"
+            data-testid="pipeline-contact-readiness"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
+                Contact Readiness
+              </p>
+              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--nl-ink-3)]">
+                Observed
+              </span>
+            </div>
+            <dl className="mt-2 space-y-1.5 text-[12.5px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[var(--nl-ink-2)]">Direct email ready</dt>
+                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-email">
+                  {pipeline.contactReadiness.directEmailReady}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[var(--nl-ink-2)]">Phone-only · Quo ready</dt>
+                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-phone">
+                  {pipeline.contactReadiness.phoneOnlyQuoReady}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[var(--nl-ink-2)]">Needs decision maker</dt>
+                <dd className="studio-mono tabular-nums text-[var(--nl-ink)]" data-testid="readiness-dm">
+                  {pipeline.contactReadiness.needsDecisionMaker}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </article>
       </section>
 

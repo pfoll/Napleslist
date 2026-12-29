@@ -1,3 +1,7 @@
+import {
+  buildContactReadiness,
+  type ContactReadinessSummary,
+} from "@/lib/outreach-channel";
 import type { PipelineStage, Vendor } from "@/lib/types";
 import {
   PIPELINE_STAGES,
@@ -110,11 +114,13 @@ export type PipelineDistribution = {
   segments: PipelineDistributionSegment[];
   total: number;
   provenance: "Observed";
+  contactReadiness: ContactReadinessSummary;
 };
 
 /**
  * Compact pipeline distribution for Focus. Counts are observed from live vendors.
  * Active Paid drills to the paid filter; other stages drill to ?stage=.
+ * Includes Contact Readiness so the card fills height next to Conversion Funnel.
  */
 export function buildPipelineDistribution(vendors: Vendor[]): PipelineDistribution {
   const total = vendors.length;
@@ -137,5 +143,6 @@ export function buildPipelineDistribution(vendors: Vendor[]): PipelineDistributi
     segments,
     total,
     provenance: "Observed",
+    contactReadiness: buildContactReadiness(vendors),
   };
 }
