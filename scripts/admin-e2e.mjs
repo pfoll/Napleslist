@@ -60,11 +60,9 @@ try {
       throw new Error(`${path} did not open the unlocked Studio`);
     }
     if (path === "/admin") {
-      if (!unlocked.toLowerCase().includes("mrr run rate")) {
-        throw new Error("unlocked /admin is missing the MRR Run Rate tile");
-      }
-      if (!unlocked.includes("$0/yr")) {
-        throw new Error("unlocked /admin did not show $0/yr for paidVendors === 0");
+      // Visible copy is "MRR" + "$0/yr run rate"; full "MRR Run Rate" lives on aria-label.
+      if (!unlocked.includes("$0/yr") || !/run rate/i.test(unlocked)) {
+        throw new Error("unlocked /admin did not show $0/yr run rate for paidVendors === 0");
       }
       if (!unlocked.includes("First goal: 1st paying customer")) {
         throw new Error("unlocked /admin is missing the first paying customer goal");
@@ -114,11 +112,13 @@ try {
   }
   await page.goto(base + "/admin", { waitUntil: "networkidle", timeout: 45000 });
   const paidTile = await page.getByTestId("mrr-run-rate-tile").innerText();
-  if (!paidTile.includes("$1,188/yr") || !paidTile.includes("1 paid pro")) {
+  // Focus KPI strip shows annualized run rate + next-milestone copy (not the older
+  // "1 paid pro" / year-goal footer from the standalone MrrRunRateTile).
+  if (!paidTile.includes("$1,188/yr") || !paidTile.includes("$99")) {
     throw new Error(`paidVendors === 1 tile mismatch:\n${paidTile}`);
   }
-  if (!paidTile.includes("$104,000/yr") || !paidTile.includes("$8,667/mo")) {
-    throw new Error(`paidVendors === 1 tile missing 1-year goal:\n${paidTile}`);
+  if (!paidTile.includes("Next milestone") || !paidTile.includes("1 / 5")) {
+    throw new Error(`paidVendors === 1 tile missing next-milestone progress:\n${paidTile}`);
   }
   await page.request.patch(base + "/api/vendors", {
     headers: { "x-admin-key": key, "content-type": "application/json" },

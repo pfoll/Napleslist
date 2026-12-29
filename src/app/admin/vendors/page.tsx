@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { VendorStudio } from "@/components/admin/VendorStudio";
 import { requireStudioPage } from "@/lib/admin-auth";
 import { loadDemandRadar } from "@/lib/demand-radar";
@@ -32,20 +31,21 @@ export default async function AdminVendorsPage({
 
   const params = await searchParams;
   const radar = await loadDemandRadar();
+  // No Suspense/useSearchParams: the old "Loading vendors." fallback raced the
+  // streamed VendorStudio tree and caused intermittent React hydration #418 on
+  // mobile (server HTML was <p>Loading vendors.</p>, client expected the table/cards).
   return (
-    <Suspense fallback={<p className="studio-muted text-sm">Loading vendors.</p>}>
-      <VendorStudio
-        vendors={await listVendors()}
-        metrics={await listMetrics()}
-        events={await listVendorEvents()}
-        exceptions={await listExceptions()}
-        categoryCpc={resolveCategoryCpcRows(radar)}
-        reportingMonth={reportingMonthLabel()}
-        initialStage={parseVendorStageParam(params.stage)}
-        initialPaid={parsePaidParam(params.paid)}
-        initialCategory={parseSingleParam(params.category)}
-        initialVendor={parseSingleParam(params.vendor)}
-      />
-    </Suspense>
+    <VendorStudio
+      vendors={await listVendors()}
+      metrics={await listMetrics()}
+      events={await listVendorEvents()}
+      exceptions={await listExceptions()}
+      categoryCpc={resolveCategoryCpcRows(radar)}
+      reportingMonth={reportingMonthLabel()}
+      initialStage={parseVendorStageParam(params.stage)}
+      initialPaid={parsePaidParam(params.paid)}
+      initialCategory={parseSingleParam(params.category)}
+      initialVendor={parseSingleParam(params.vendor)}
+    />
   );
 }

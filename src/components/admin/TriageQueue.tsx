@@ -464,10 +464,11 @@ export function TriageQueue({
               </section>
             ))
           : (
-              <div className="divide-y divide-[#EFECE4]">
-                <div className="grid grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
+              <div className="divide-y divide-[#EFECE4]" data-testid="ready-for-review-list">
+                {/* Desktop header only; mobile uses stacked cards via CSS, not a second tree. */}
+                <div className="hidden grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5 sm:grid">
                   <span className="studio-kicker">Vendor</span>
-                  <span className="studio-kicker hidden sm:block">Trade</span>
+                  <span className="studio-kicker">Trade</span>
                   <span className="studio-kicker">Stage</span>
                   <span className="studio-kicker text-right">Draft</span>
                 </div>
@@ -479,45 +480,50 @@ export function TriageQueue({
                     : exception.type === "founding-pitch"
                       ? vendorStageLabel("founding-pitch")
                       : "In review";
+                  const draftLabel =
+                    exception.agentStatus === "ready_for_review"
+                      ? "Draft ready"
+                      : exception.agentStatus === "saving_draft"
+                        ? "Saving"
+                        : exception.agentStatus === "completed"
+                          ? "Saved"
+                          : exception.agentStatus === "failed"
+                            ? "Failed"
+                            : "Drafting";
                   return (
-                  <button
-                    key={exception.id}
-                    type="button"
-                    data-testid="ready-for-review-item"
-                    data-trade={trade}
-                    onClick={() => openItem(exception.id)}
-                    className="grid w-full grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-[var(--nl-ink)]">
-                        {exception.entityLabel}
+                    <button
+                      key={exception.id}
+                      type="button"
+                      data-testid="ready-for-review-item"
+                      data-trade={trade}
+                      onClick={() => openItem(exception.id)}
+                      className="flex w-full flex-col gap-2 px-3 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)] sm:grid sm:grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] sm:items-center sm:gap-3 sm:px-4"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-[var(--nl-ink)]">
+                          {exception.entityLabel}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
+                          {trade}
+                        </span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
-                        {trade}
+                      <span className="hidden min-w-0 sm:block">
+                        <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                          {trade}
+                        </span>
                       </span>
-                    </span>
-                    <span className="hidden min-w-0 sm:block">
-                      <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
-                        {trade}
+                      <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:block">
+                        <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                          {stageLabel}
+                        </span>
+                        <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--nl-observed)] sm:hidden">
+                          {draftLabel}
+                        </span>
                       </span>
-                    </span>
-                    <span className="min-w-0">
-                      <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
-                        {stageLabel}
+                      <span className="hidden whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)] sm:block">
+                        {draftLabel}
                       </span>
-                    </span>
-                    <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
-                      {exception.agentStatus === "ready_for_review"
-                        ? "Draft ready"
-                        : exception.agentStatus === "saving_draft"
-                          ? "Saving"
-                          : exception.agentStatus === "completed"
-                            ? "Saved"
-                            : exception.agentStatus === "failed"
-                              ? "Failed"
-                              : "Drafting"}
-                    </span>
-                  </button>
+                    </button>
                   );
                 })}
               </div>
