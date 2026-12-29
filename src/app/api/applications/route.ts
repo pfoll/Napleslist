@@ -13,6 +13,8 @@ const schema = z.object({
   vendorSlug: z.string().optional(),
   category: z.string().optional(),
   message: z.string().min(1),
+  smsConsent: z.boolean().optional(),
+  smsConsentForm: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -23,7 +25,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
   return runStorageAware(async () => {
-    const { application } = await submitApplication(parsed.data);
+    const { application } = await submitApplication({
+      ...parsed.data,
+      smsConsent: parsed.data.smsConsent === true,
+      smsConsentForm: parsed.data.smsConsentForm ?? parsed.data.kind,
+      smsConsentAt: new Date().toISOString(),
+    });
     return NextResponse.json({ ok: true, id: application.id });
   });
 }

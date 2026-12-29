@@ -4,14 +4,15 @@ import { NewsletterSubscribeCard } from "@/components/site/NewsletterSubscribeCa
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
-import { estimateReadMinutes, newsletterIssues } from "@/data/newsletter";
+import { estimateReadMinutes } from "@/data/newsletter";
+import { publishedNewsletterIssues } from "@/lib/newsletter";
 import { newsletterArchiveJsonLd } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 
 export const metadata: Metadata = pageSocialMetadata({
-  title: "Wednesday Newsletter | Naples List",
+  title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
   description:
-    "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+    "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
   path: "/newsletter",
 });
 
@@ -28,17 +29,17 @@ export default function NewsletterArchivePage() {
         <div className="container-nl">
           <p className="eyebrow">The Wednesday Letter</p>
           <h1 className="mt-3 max-w-3xl font-serif text-5xl leading-[1.05] md:text-6xl">
-            Homeowner notes for the week Naples fills back in.
+            The Wednesday Letter: Naples Homeowner Archive
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-[var(--muted)]">
-            A short Wednesday letter for Collier County homeowners. Practical house checks, honest local math, and a curated path to trusted trades.
+            Every issue of the Naples List Wednesday letter, newest first. Each issue covers one practical house check, local cost context, and links to vetted Naples home-service pros. New issues are archived here after publication.
           </p>
         </div>
       </section>
 
       <section className="container-nl py-12 md:py-16">
         <div className="grid gap-8">
-          {newsletterIssues
+          {publishedNewsletterIssues()
             .slice()
             .reverse()
             .map((issue) => (
@@ -59,6 +60,16 @@ export default function NewsletterArchivePage() {
               </article>
             ))}
         </div>
+
+        <section className="mt-10">
+          <h2 className="font-serif text-3xl">Related homeowner guides</h2>
+          <ul className="mt-4 space-y-2">
+            <li><Link href="/guides/snowbird-house-closing-checklist" className="text-[var(--teal)] underline">Snowbird house-closing checklist</Link></li>
+            <li><Link href="/guides/air-duct-dryer-vent-cleaning-cost" className="text-[var(--teal)] underline">Air duct and dryer vent cleaning cost</Link></li>
+            <li><Link href="/guides/5000-ac-rule-naples-florida" className="text-[var(--teal)] underline">The $5,000 AC rule</Link></li>
+            <li><Link href="/guides/home-watch-cost" className="text-[var(--teal)] underline">Home Watch cost</Link></li>
+          </ul>
+        </section>
 
         <p className="mt-10 text-[var(--muted)]">
           Corrections, reader tips, or a local pro we should know about? Email{" "}

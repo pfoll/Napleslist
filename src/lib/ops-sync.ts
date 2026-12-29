@@ -5,6 +5,7 @@ import {
   writePrivateBlobText,
   type OpsBlobKey,
 } from "@/lib/blob-access";
+import { getOpsStore } from "@/lib/ops-backend";
 import { OPS_LOGICAL_KEYS, OPS_PATH_BY_LOGICAL, type OpsLogicalKey } from "@/lib/ops-keys";
 import { parseDemandRadarMatrix } from "@/lib/demand-radar";
 import { parseLaunchReadinessState } from "@/lib/launch-readiness";
@@ -30,6 +31,7 @@ export type OpsKeyValidation = {
 export type OpsImportPlan = {
   dryRun: boolean;
   force: boolean;
+  merge: boolean;
   keys: OpsKeyValidation[];
   canCommit: boolean;
 };
@@ -187,10 +189,11 @@ async function existingNonEmpty(path: string): Promise<boolean> {
 
 export async function planOpsImport(
   bundle: OpsBundle,
-  options: { commit?: boolean; force?: boolean } = {},
+  options: { commit?: boolean; force?: boolean; merge?: boolean } = {},
 ): Promise<OpsImportPlan> {
   const dryRun = !options.commit;
   const force = Boolean(options.force);
+  const merge = Boolean(options.merge);
   const keys: OpsKeyValidation[] = [];
 
   for (const logical of Object.keys(bundle.keys) as OpsLogicalKey[]) {
@@ -198,7 +201,8 @@ export async function planOpsImport(
     const value = bundle.keys[logical];
     const validated = validateKeyPayload(logical, value);
     const existing = await existingNonEmpty(path);
-    const blocked = existing && !force && !dryRun;
+    const mergeable = merge && (logical === "napleslist-state" || logical === "vendor-decision-makers");
+    const blocked = existing && !force && !dryRun && !mergeable;
     keys.push({
       key: logical,
       path,
@@ -216,7 +220,50 @@ export async function planOpsImport(
   const canCommit =
     !dryRun && keys.length > 0 && keys.every((item) => item.ok && item.errors.length === 0);
 
-  return { dryRun, force, keys, canCommit };
+  return { dryRun, force, merge, keys, canCommit };
+}
+
+function recordIdentity(record: Record<string, unknown>): string {
+  const slug = typeof record.vendorSlug === "string" ? record.vendorSlug.trim().toLowerCase() : "";
+  if (slug) return `slug:${slug}`;
+  const company = typeof record.companyName === "string" ? record.companyName.trim().toLowerCase() : "";
+  return `company:${company}`;
+}
+
+export async function mergeOpsValue(logical: OpsLogicalKey, incoming: unknown): Promise<unknown> {
+  const path = OPS_PATH_BY_LOGICAL[logical];
+  const existing = await getOpsStore().get(path);
+  if (existing.kind !== "ok") return incoming;
+  const current = JSON.parse(existing.text) as unknown;
+  if (logical === "napleslist-state" && isPlainObject(current) && isPlainObject(incoming)) {
+    const currentVendors = Array.isArray(current.vendors) ? current.vendors : [];
+    const incomingVendors = Array.isArray(incoming.vendors) ? incoming.vendors : [];
+    const seen = new Set(
+      currentVendors
+        .filter(isPlainObject)
+        .map((vendor) => String(vendor.id ?? "")),
+    );
+    const appended = incomingVendors.filter(
+      (vendor) => isPlainObject(vendor) && !seen.has(String(vendor.id ?? "")),
+    );
+    return { ...current, vendors: [...currentVendors, ...appended] };
+  }
+  if (logical === "vendor-decision-makers" && isPlainObject(current) && isPlainObject(incoming)) {
+    const currentRecords = Array.isArray(current.records) ? current.records : [];
+    const incomingRecords = Array.isArray(incoming.records) ? incoming.records : [];
+    const seen = new Set(
+      currentRecords.filter(isPlainObject).map((record) => recordIdentity(record)),
+    );
+    const appended = incomingRecords.filter(
+      (record) => isPlainObject(record) && !seen.has(recordIdentity(record)),
+    );
+    return {
+      ...current,
+      records: [...currentRecords, ...appended],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  return incoming;
 }
 
 export async function commitOpsImport(bundle: OpsBundle, plan: OpsImportPlan): Promise<void> {
@@ -225,7 +272,8 @@ export async function commitOpsImport(bundle: OpsBundle, plan: OpsImportPlan): P
   }
   for (const item of plan.keys) {
     const value = bundle.keys[item.key];
-    await writePrivateBlobText(item.path, JSON.stringify(value));
+    const next = plan.merge ? await mergeOpsValue(item.key, value) : value;
+    await writePrivateBlobText(item.path, JSON.stringify(next));
   }
   await revalidatePublicVendors();
 }

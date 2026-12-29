@@ -14,14 +14,18 @@ import {
   vendorProfileTitle,
 } from "@/lib/seo";
 import {
+  isPaidFeaturedVendor,
   publicPlacementLabel,
   showsCategoryAnchorBadge,
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
+import { withReferralUtm } from "@/lib/referral-tracking";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import {
+  FDACS_PEST_LICENSE_URL,
   FLORIDA_LICENSE_VERIFY_URL,
   formatLicenseVerifiedLabel,
+  isFdacsPestLicense,
 } from "@/lib/license-verified";
 import { getCachedPublicVendorBySlug, getCachedPublicVendors } from "@/lib/public-vendors";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
@@ -70,6 +74,7 @@ export default async function VendorProfilePage({
   if (!vendor) notFound();
   const featured =
     showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
+  const sealed = vendor.sealIssued === true;
   const categorySlug = categoryToSlug(vendor.category);
   const jsonLd = localBusinessJsonLd(vendor as Vendor);
   const breadcrumbLd = buildBreadcrumbJsonLd([
@@ -93,7 +98,7 @@ export default async function VendorProfilePage({
 
   return (
     <PublicShell>
-      <VendorEventTracker vendorId={vendor.id} vendorSlug={vendor.slug} />
+      <VendorEventTracker vendorId={vendor.id} vendorSlug={vendor.slug} category={vendor.category} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -136,7 +141,7 @@ export default async function VendorProfilePage({
               </p>
               <VendorProfileActions vendor={vendor as Vendor} featured={featured} />
             </div>
-            {featured ? (
+            {sealed ? (
               <div className="flex flex-col items-center text-center">
                 <PreferredVendorBadge
                   variant="dark"
@@ -144,6 +149,9 @@ export default async function VendorProfilePage({
                   className="h-48 w-48"
                 />
                 <p className="mt-4 font-semibold">{publicPlacementLabel(vendor)}</p>
+                <p className="mt-3 max-w-xs text-sm">
+                  Paid member seal: Naples List VETTED FOUNDING PARTNER 2027. Founding Partners pay a membership fee and must pass our license, insurance, and review check before receiving the seal. The seal is not a license or a guarantee of work.
+                </p>
               </div>
             ) : (
               <div className="flex flex-col items-center text-center">
@@ -174,12 +182,12 @@ export default async function VendorProfilePage({
                   <span className="mt-2 block text-sm text-[var(--muted)]">
                     Verify active Florida license status and insurance on{" "}
                     <a
-                      href={FLORIDA_LICENSE_VERIFY_URL}
+                      href={isFdacsPestLicense(license) ? FDACS_PEST_LICENSE_URL : FLORIDA_LICENSE_VERIFY_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[var(--teal)] underline"
                     >
-                      myfloridalicense.com
+                      {isFdacsPestLicense(license) ? "the FDACS pest control license report" : "myfloridalicense.com"}
                     </a>{" "}
                     before hiring.
                   </span>
@@ -202,7 +210,7 @@ export default async function VendorProfilePage({
               <div>
                 <dt className="text-sm text-[var(--muted)]">Website</dt>
                 <dd>
-                  <a href={website} target="_blank" rel="noopener noreferrer" className="text-[var(--teal)] underline">
+                  <a href={withReferralUtm(website, vendor.slug)} target="_blank" rel={isPaidFeaturedVendor(vendor) ? "sponsored noopener" : "noopener noreferrer"} className="text-[var(--teal)] underline">
                     {website}
                   </a>
                 </dd>

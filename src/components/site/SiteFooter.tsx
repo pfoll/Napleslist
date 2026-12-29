@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { AnalyticsOptOut } from "@/components/site/AnalyticsOptOut";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { listNeighborhoods } from "@/data/neighborhoods";
 
@@ -43,6 +44,14 @@ export function SiteFooter() {
         <div>
           <h2 className="font-serif text-2xl">Naples List</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+            <li><Link href="/about">About</Link></li>
+            <li><Link href="/contact">Contact</Link></li>
+            <li><Link href="/faq">FAQ</Link></li>
+            <li><Link href="/how-we-vet">How We Vet</Link></li>
+            <li><Link href="/privacy">Privacy</Link></li>
+            <li><Link href="/terms">Terms</Link></li>
+            <li><Link href="/cheat-sheet">Cheat sheet</Link></li>
+            <li><AnalyticsOptOut /></li>
             <li><Link href="/for-vendors">For vendors</Link></li>
             <li><Link href="/llms.txt">llms.txt</Link></li>
             <li><PublicEmailLink /></li>

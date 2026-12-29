@@ -1,10 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { captureVendorQuoteSubmit } from "@/lib/posthog-client";
 
 type QuoteModalProps = {
   vendorSlug: string;
+  vendorId?: string;
   vendorName: string;
   category?: string;
   buttonLabel?: string;
@@ -12,6 +14,7 @@ type QuoteModalProps = {
 
 export function QuoteModal({
   vendorSlug,
+  vendorId,
   vendorName,
   category = "",
   buttonLabel = "Request a Quote / Callback",
@@ -33,11 +36,14 @@ export function QuoteModal({
         vendorSlug,
         message: form.get("message"),
         company_website: form.get("company_website"),
+        smsConsent: form.get("smsConsent") === "on",
+        smsConsentForm: "quote-request",
       }),
     });
     setStatus(response.ok ? "ok" : "error");
     if (response.ok) {
       captureVendorQuoteSubmit({
+        vendor_id: vendorId,
         vendor_slug: vendorSlug,
         category,
       });
@@ -90,6 +96,14 @@ export function QuoteModal({
                   className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 text-[var(--ink)]"
                 />
               </label>
+              <label className="flex items-start gap-3 text-sm text-[var(--muted)]">
+                <input name="smsConsent" type="checkbox" className="mt-1" />
+                <span>
+                  Yes, text me. I agree to receive text messages from Naples List about this quote request at the phone number above. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase. See our{" "}
+                  <Link href="/privacy" className="underline">Privacy Policy</Link> and{" "}
+                  <Link href="/terms" className="underline">Terms of Use</Link>.
+                </span>
+              </label>
               <input
                 name="company_website"
                 tabIndex={-1}
@@ -112,7 +126,7 @@ export function QuoteModal({
               </button>
               {status === "ok" ? (
                 <p className="text-[var(--teal)]">
-                  Thanks. Naples List will review your request and connect you with the pro within one business day.
+                  Request received. Thanks for reaching out. To reach this business directly, call the number or visit the website on its listing.
                 </p>
               ) : null}
               {status === "error" ? <p className="text-[var(--coral)]">Please check the form and try again.</p> : null}

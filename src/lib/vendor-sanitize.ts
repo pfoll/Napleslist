@@ -30,15 +30,16 @@ export type PublicVendor = Pick<
   | "claimed"
   | "verifiedLicense"
   | "licenseVerifiedAt"
+  | "sealIssued"
   | "rating"
   | "reviewCount"
   | "updatedAt"
 >;
 
 const LICENSE_NUMBER =
-  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF)\s*#?\s*[A-Z]?\d{5,}\b/gi;
+  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/gi;
 const LICENSE_NUMBER_TEST =
-  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF)\s*#?\s*[A-Z]?\d{5,}\b/i;
+  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/i;
 
 const LICENSE_DISQUALIFIER =
   /\b(?:no license|no number|not verified|not independently verified|could be)\b/i;
@@ -526,6 +527,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     claimed: normalized.claimed,
     verifiedLicense: hasRealFlLicense(normalized),
     licenseVerifiedAt: normalized.licenseVerifiedAt ?? null,
+    sealIssued: normalized.sealIssued === true,
     rating: normalized.rating ?? null,
     reviewCount: normalized.reviewCount ?? null,
     updatedAt: normalized.updatedAt,

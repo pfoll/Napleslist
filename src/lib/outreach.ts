@@ -52,7 +52,7 @@ export function roiReceipt(
 }
 
 export function embedHtml(vendor: Vendor): string {
-  return `<a href="${profileUrl(vendor)}" target="_blank" rel="noopener noreferrer">
-  <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="${vendor.displayName} is a Naples List Preferred Vendor 2027" width="180" height="180" />
+  return `<a href="${profileUrl(vendor)}" target="_blank" rel="sponsored noopener">
+  <img src="https://napleslist.com/badges/naples-list-founding-partner-2027-seal.png" alt="${vendor.displayName} is a Naples List Vetted Founding Partner 2027" width="180" height="180" />
 </a>`;
 }

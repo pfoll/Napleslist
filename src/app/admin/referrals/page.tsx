@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { requireStudioPage } from "@/lib/admin-auth";
+import { readLatestReferralSnapshot } from "@/lib/referral-store";
+import { snapshotIsStale, REFERRAL_COUNT_KEYS } from "@/lib/referral-snapshot";
+import { vendorShareListingUrl } from "@/lib/referral-tracking";
+import { listVendors } from "@/lib/store";
+
+export default async function AdminReferralsPage() {
+  if (!(await requireStudioPage())) return null;
+
+  let latest: Awaited<ReturnType<typeof readLatestReferralSnapshot>> = null;
+  let storageError = false;
+  try {
+    latest = await readLatestReferralSnapshot();
+  } catch {
+    storageError = true;
+  }
+  const vendors = await listVendors().catch(() => []);
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <p className="eyebrow">Referral proof</p>
+        <h1 className="mt-2 font-serif text-4xl">Referrals</h1>
+        <p className="mt-3 max-w-3xl text-[var(--muted)]">
+          Studio reads the latest pushed snapshot. A real visitor is a PostHog event where internal is not true and the user agent is not a known bot.
+        </p>
+      </div>
+
+      {storageError ? (
+        <p className="card p-6">Referral storage is unavailable.</p>
+      ) : !latest ? (
+        <p className="card p-6">No referral snapshot has been pushed yet.</p>
+      ) : (
+        <>
+          <section className="card p-6">
+            <p>As of {latest.snapshot.asOf}</p>
+            {snapshotIsStale(latest.snapshot.asOf) ? (
+              <p className="mt-2 font-semibold text-[var(--coral)]">Stale. This snapshot is older than 36 hours.</p>
+            ) : null}
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              Window {latest.snapshot.window.start} to {latest.snapshot.window.end}
+            </p>
+          </section>
+
+          <section className="card overflow-x-auto p-6">
+            <h2 className="font-serif text-3xl">Site funnel</h2>
+            <ul className="mt-4 space-y-2">
+              {latest.snapshot.site.funnel.map((step) => (
+                <li key={step.step}>
+                  {step.step}: {step.count}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              Pageviews {latest.snapshot.site.pageviews}. Visitors {latest.snapshot.site.visitors}.
+            </p>
+          </section>
+
+          <section className="card overflow-x-auto p-6">
+            <h2 className="font-serif text-3xl">Vendors</h2>
+            <table className="mt-4 w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="py-2">Vendor</th>
+                  {REFERRAL_COUNT_KEYS.map((key) => (
+                    <th key={key} className="py-2">{key}</th>
+                  ))}
+                  <th className="py-2">Report</th>
+                </tr>
+              </thead>
+              <tbody>
+                {latest.snapshot.vendors.map((vendor) => (
+                  <tr key={vendor.vendorId} className="border-t border-[var(--border)]">
+                    <td className="py-2">{vendor.slug}</td>
+                    {REFERRAL_COUNT_KEYS.map((key) => (
+                      <td key={key} className="py-2">{vendor.counts[key]}</td>
+                    ))}
+                    <td className="py-2">
+                      <Link href={`/admin/referrals/report/${vendor.vendorId}?month=${latest.etDate.slice(0, 7)}`}>
+                        Monthly report
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {latest.snapshot.vendors[0]?.daily?.length ? (
+              <div className="mt-6">
+                <h3 className="font-serif text-2xl">Day series</h3>
+                <ul className="mt-3 space-y-1 text-sm">
+                  {latest.snapshot.vendors.flatMap((vendor) =>
+                    vendor.daily.map((day) => (
+                      <li key={`${vendor.vendorId}-${day.date}`}>
+                        {vendor.slug} {day.date}: views {day.profile_view}, calls {day.call_click}, sites {day.website_click}, quotes {day.quote_request}
+                      </li>
+                    )),
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card overflow-x-auto p-6">
+            <h2 className="font-serif text-3xl">Categories</h2>
+            <table className="mt-4 w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="py-2">Category</th>
+                  {REFERRAL_COUNT_KEYS.map((key) => (
+                    <th key={key} className="py-2">{key}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {latest.snapshot.categories.map((row) => (
+                  <tr key={row.category} className="border-t border-[var(--border)]">
+                    <td className="py-2">{row.category}</td>
+                    {REFERRAL_COUNT_KEYS.map((key) => (
+                      <td key={key} className="py-2">{row.counts[key]}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="card p-6">
+            <h2 className="font-serif text-3xl">Top pages and sources</h2>
+            <ul className="mt-4 space-y-1 text-sm">
+              {latest.snapshot.site.topPages.map((row) => (
+                <li key={row.path}>{row.path}: {row.views}</li>
+              ))}
+            </ul>
+            <ul className="mt-4 space-y-1 text-sm">
+              {latest.snapshot.site.topSources.map((row) => (
+                <li key={`${row.source}-${row.medium}`}>{row.source} / {row.medium}: {row.visits}</li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="card p-6">
+            <h2 className="font-serif text-3xl">Search Console</h2>
+            <p className="mt-3 text-sm">
+              Clicks {latest.snapshot.gsc.clicks ?? "unavailable"}. Impressions {latest.snapshot.gsc.impressions ?? "unavailable"}.
+            </p>
+            <ul className="mt-3 space-y-1 text-sm">
+              {latest.snapshot.gsc.topQueries.map((row) => (
+                <li key={row.query}>{row.query}: {row.clicks} clicks, {row.impressions} impressions</li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+
+      <section className="card p-6">
+        <h2 className="font-serif text-3xl">Vendor share kit</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Listing links carry utm_source=napleslist, utm_medium=share, and the vendor slug as utm_campaign.
+        </p>
+        <ul className="mt-4 space-y-2 text-sm">
+          {vendors.slice(0, 12).map((vendor) => (
+            <li key={vendor.id}>
+              {vendor.displayName}: {vendorShareListingUrl(vendor.slug)}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

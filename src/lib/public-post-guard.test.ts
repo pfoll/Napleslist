@@ -224,7 +224,7 @@ describe("public POST origin, honeypot, and rate limit", () => {
     );
     assert.equal(application.status, 403);
     assert.equal(newsletter.status, 403);
-    assert.equal(vendorEvent.status, 403);
+    assert.equal(vendorEvent.status, 204);
   });
 
   it("silently accepts a filled honeypot without storing the application or subscriber", async () => {

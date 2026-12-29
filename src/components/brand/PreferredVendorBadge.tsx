@@ -13,18 +13,18 @@ type PreferredVendorBadgeProps = {
 
 const BADGE_SRC = {
   preferred: {
-    light: "/badges/naples-list-preferred-vendor-2027-light.svg",
-    dark: "/badges/naples-list-preferred-vendor-2027-dark.svg",
+    light: "/badges/naples-list-founding-partner-2027-seal.png",
+    dark: "/badges/naples-list-founding-partner-2027-seal.png",
   },
   founding: {
-    light: "/badges/naples-list-founding-vendor-2027-light.svg",
-    dark: "/badges/naples-list-founding-vendor-2027-dark.svg",
+    light: "/badges/naples-list-founding-partner-2027-seal.png",
+    dark: "/badges/naples-list-founding-partner-2027-seal.png",
   },
 } as const;
 
 const BADGE_ALT = {
-  preferred: "Naples List Preferred Vendor 2027",
-  founding: "Naples List Founding Vendor 2027",
+  preferred: "Naples List Vetted Founding Partner 2027",
+  founding: "Naples List Vetted Founding Partner 2027",
 } as const;
 
 function LaurelStarIcon({ className = "h-5 w-5" }: { className?: string }) {
@@ -66,7 +66,7 @@ export function PreferredVendorBadge({
   label,
 }: PreferredVendorBadgeProps) {
   const resolvedLabel =
-    label ?? (kind === "founding" ? "Founding Vendor" : "Preferred Vendor");
+    label ?? "Founding Partner";
   const resolvedTitle = title ?? BADGE_ALT[kind];
 
   if (variant === "pill") {
@@ -87,8 +87,8 @@ export function PreferredVendorBadge({
       <Image
         src={src}
         alt={resolvedTitle}
-        width={512}
-        height={512}
+        width={240}
+        height={240}
         unoptimized
         className="h-full w-full object-contain"
       />

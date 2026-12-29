@@ -23,6 +23,7 @@ const primary = [
   { href: "/admin/vendors", label: "Vendors" },
   { href: "/admin/demand-radar", label: "Demand Radar" },
   { href: "/admin/relationships", label: "Relationships" },
+  { href: "/admin/referrals", label: "Referrals" },
 ];
 
 const more = [

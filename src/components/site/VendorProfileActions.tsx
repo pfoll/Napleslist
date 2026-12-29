@@ -3,6 +3,8 @@
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { trackVendorEvent } from "@/components/site/VendorEventTracker";
 import { formatPublicPhone } from "@/lib/phone-format";
+import { isPaidFeaturedVendor } from "@/lib/vendor-placement";
+import { withReferralUtm } from "@/lib/referral-tracking";
 import type { Vendor } from "@/lib/types";
 
 export function VendorProfileActions({
@@ -33,15 +35,16 @@ export function VendorProfileActions({
       ) : null}
       <QuoteModal
         vendorSlug={vendor.slug}
+        vendorId={vendor.id}
         vendorName={vendor.displayName}
         category={vendor.category}
       />
       {vendor.website ? (
         <a
           className={`btn ${featured ? "btn-ivory" : "btn-ghost"}`}
-          href={vendor.website}
+          href={withReferralUtm(vendor.website, vendor.slug)}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={isPaidFeaturedVendor(vendor) ? "sponsored noopener" : "noopener noreferrer"}
           onClick={() =>
             trackVendorEvent({
               vendorId: vendor.id,

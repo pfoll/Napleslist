@@ -280,7 +280,7 @@ describe("monthly vendor ROI receipt", () => {
     assert.equal(receipt.includes("Website Clicks: 4"), true);
     assert.equal(receipt.includes("Homeowner Quote Requests: 1"), true);
     assert.equal(receipt.includes("https://napleslist.com/services/sample-preferred"), true);
-    assert.equal(PREFERRED_BADGE_URL.includes("preferred-vendor-2027"), true);
+    assert.equal(PREFERRED_BADGE_URL.includes("founding-partner-2027-seal"), true);
     assertNoEmDash("nonzero receipt", receipt);
   });
 

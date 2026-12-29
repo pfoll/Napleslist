@@ -57,10 +57,8 @@ describe("phase 8 brand, badges, vendor copy, and redirects", () => {
       "src/app/favicon.ico",
       "src/app/icon.svg",
       "src/app/apple-icon.png",
-      "public/badges/naples-list-founding-vendor-2027-dark.svg",
-      "public/badges/naples-list-founding-vendor-2027-light.svg",
-      "public/badges/naples-list-preferred-vendor-2027-dark.svg",
-      "public/badges/naples-list-preferred-vendor-2027-light.svg",
+      "public/badges/naples-list-founding-partner-2027-seal.png",
+      "public/badges/naples-list-founding-partner-2027-seal.webp",
       "public/badges/naples-list-founding-vendor-2027-dark.png",
       "public/badges/naples-list-founding-vendor-2027-light.png",
       "public/badges/naples-list-preferred-vendor-2027-dark.png",
@@ -113,8 +111,8 @@ describe("phase 8 brand, badges, vendor copy, and redirects", () => {
     const badge = readRepo("src/components/brand/PreferredVendorBadge.tsx");
     assert.equal(page.includes('kind="founding"'), true);
     assert.equal(page.includes('kind="preferred"'), true);
-    assert.equal(badge.includes("naples-list-founding-vendor-2027"), true);
-    assert.equal(badge.includes("naples-list-preferred-vendor-2027"), true);
+    assert.equal(badge.includes("naples-list-founding-partner-2027-seal"), true);
+    assert.equal(badge.includes("naples-list-preferred-vendor-2027"), false);
     assert.equal(page.includes("2026"), false);
     assert.equal(badge.includes("2026"), false);
 

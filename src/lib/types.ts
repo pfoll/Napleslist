@@ -83,6 +83,13 @@ export type Vendor = {
   studioLicenseChecked?: boolean;
   /** ISO date (YYYY-MM-DD) when Studio last verified the FL license. */
   licenseVerifiedAt?: string | null;
+  /** FDACS or DBPR expiry date (YYYY-MM-DD). Studio flags upcoming expirations. */
+  licenseExpiresAt?: string | null;
+  /**
+   * Founding Partner medallion. Default false. Paid status never sets this.
+   * Studio issues it only after the documented license, insurance, and review check.
+   */
+  sealIssued?: boolean;
   /**
    * Hard Do-Not-Call / SMS / email suppression. When true, Studio must not
    * open call, SMS, or email channel actions or drafts for this vendor.
@@ -223,6 +230,10 @@ export type Application = {
   category?: string;
   message: string;
   createdAt: string;
+  /** Optional SMS consent. Unchecked forms store false. */
+  smsConsent?: boolean;
+  smsConsentForm?: string | null;
+  smsConsentAt?: string | null;
 };
 
 export type Subscriber = {

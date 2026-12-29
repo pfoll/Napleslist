@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 
@@ -40,6 +41,8 @@ export function VendorApplicationForm({
         vendorSlug: claimSlug,
         message: form.get("message"),
         company_website: form.get("company_website"),
+        smsConsent: form.get("smsConsent") === "on",
+        smsConsentForm: claimSlug ? "claim-listing" : "vendor-application",
       }),
     });
     setStatus(response.ok ? "ok" : "error");
@@ -69,7 +72,15 @@ export function VendorApplicationForm({
         className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4"
       />
       <input name="email" type="email" required placeholder="Email" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
-      <input name="phone" placeholder="Phone" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
+      <input name="phone" type="tel" placeholder="Phone" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
+      <label className="flex items-start gap-3 text-sm text-[var(--muted)]">
+        <input name="smsConsent" type="checkbox" className="mt-1" />
+        <span>
+          Yes, text me. I agree to receive text messages from Naples List about my listing, application, or inquiry at the phone number above. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase. See our{" "}
+          <Link href="/privacy" className="underline">Privacy Policy</Link> and{" "}
+          <Link href="/terms" className="underline">Terms of Use</Link>.
+        </span>
+      </label>
       <input name="category" placeholder="Trade category" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
       <input
         name="company_website"
@@ -83,7 +94,7 @@ export function VendorApplicationForm({
       <button className="btn btn-teal" type="submit">
         Send inquiry
       </button>
-      {status === "ok" ? <p className="text-[var(--teal)]">Received. Patrick will follow up.</p> : null}
+      {status === "ok" ? <p className="text-[var(--teal)]">Received. Thanks, we&apos;ll follow up by email.</p> : null}
       {status === "error" ? <p className="text-[var(--coral)]">Please check the form and try again.</p> : null}
     </form>
   );

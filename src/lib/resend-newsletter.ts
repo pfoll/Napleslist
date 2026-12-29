@@ -8,7 +8,7 @@ export const RESEND_GENERAL_SEGMENT_NAME = "General";
 export const NEWSLETTER_WELCOME_SUBJECT =
   "You're on the Naples List (your Wednesday preview inside)";
 export const NEWSLETTER_WELCOME_PREHEADER =
-  "Zero lead farms. Vetted 239 pros, real Collier County costs, and your first cheat sheet.";
+  "Zero lead farms. Listed 239 pros, real Collier County costs, and your first cheat sheet.";
 export const NEWSLETTER_WELCOME_HERO_URL =
   "https://napleslist.com/images/newsletter-welcome-hero.jpg";
 export const NEWSLETTER_UNSUBSCRIBE_URL =
@@ -169,10 +169,10 @@ export function buildNewsletterWelcomeText(): string {
   return [
     "Hi neighbor, I'm Patrick. I'm a homeowner here in Naples, and I'm glad you found us.",
     "",
-    "I built Naples List because I got tired of national lead farms selling my phone number to 7 strangers every time I needed a pro. Here, you get the vetted local trades your Naples neighbors actually use.",
+    "I built Naples List because I got tired of national lead farms selling my phone number to 7 strangers every time I needed a pro. Here, you get the listed local trades your Naples neighbors actually use.",
     "",
     "Your Day 1 cheat sheet",
-    "Browse Vetted 239 Pros: https://napleslist.com/services",
+    "Browse Listed 239 Pros: https://napleslist.com/services",
     "Collier County Home Watch Cost Guide: https://napleslist.com/guides/home-watch-cost",
     "Read Local Guides: https://napleslist.com/guides",
     "",
@@ -180,13 +180,13 @@ export function buildNewsletterWelcomeText(): string {
     "01. The Neighbor's Note",
     "A short, candid Collier County homeowner dispatch from someone who lives here too.",
     "",
-    "02. Vetted 239 Pro Spotlight",
+    "02. Listed 239 Pro Spotlight",
     "Licensed, insured local trades with direct phone numbers and zero lead-farm spam.",
     "",
     "03. Collier County Cost and Storm Playbook",
     "Honest local pricing benchmarks, scam red-flag alerts (like fake \"$49 air duct\" bait ads), August AC and hurricane prep.",
     "",
-    "Browse Vetted 239 Pros: https://napleslist.com/services",
+    "Browse Listed 239 Pros: https://napleslist.com/services",
     "Read the Home Watch Cost Guide: https://napleslist.com/guides/home-watch-cost",
     "",
     "Hit reply and tell me the one home project or contractor headache you're dealing with in Naples right now. I read every reply personally, and replying also tells your inbox we belong here.",

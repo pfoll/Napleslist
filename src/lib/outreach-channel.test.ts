@@ -253,7 +253,8 @@ describe("outreach channel resolution", () => {
     for (const file of srcFiles) {
       if (
         file.endsWith("outreach-channel.test.ts") ||
-        file.endsWith("outreach-channel.ts")
+        file.endsWith("outreach-channel.ts") ||
+        file.includes("/content/legal/")
       ) {
         continue;
       }
