@@ -1135,6 +1135,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
       "naples-hurricane-season-prep-checklist",
       "pool-service-repair-cost",
       "plumbing-water-heater-cost",
+      "plumber-cost-naples-florida",
     ],
   },
   {
