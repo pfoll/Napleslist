@@ -24,7 +24,21 @@ export async function POST(request: Request) {
   const key = configuredAdminAccessKey();
   if (!adminKeyConfigured() || !key) {
     if (missingAdminKeyAllowsAccess()) {
-      return NextResponse.json({ ok: true, preview: true });
+      const preview = NextResponse.json({ ok: true, preview: true });
+      preview.cookies.set("nl_internal_session", "1", {
+        httpOnly: false,
+        sameSite: "lax",
+        path: "/",
+        secure: adminCookieSecure(),
+      });
+      preview.cookies.set("nl_analytics_opt_out", "1", {
+        httpOnly: false,
+        sameSite: "lax",
+        path: "/",
+        secure: adminCookieSecure(),
+        maxAge: 60 * 60 * 24 * 365,
+      });
+      return preview;
     }
     return NextResponse.json(
       { error: "Admin access is not configured" },
@@ -46,6 +60,13 @@ export async function POST(request: Request) {
     sameSite: "lax",
     path: "/",
     secure: adminCookieSecure(),
+  });
+  response.cookies.set("nl_analytics_opt_out", "1", {
+    httpOnly: false,
+    sameSite: "lax",
+    path: "/",
+    secure: adminCookieSecure(),
+    maxAge: 60 * 60 * 24 * 365,
   });
   return response;
 }

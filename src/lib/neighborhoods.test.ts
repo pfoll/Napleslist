@@ -235,7 +235,7 @@ describe("naples neighborhood hubs", () => {
     assert.equal(page.includes("neighborhoodFaqJsonLd"), true);
     assert.equal(page.includes("generateMetadata"), true);
     assert.equal(page.includes("pageSocialMetadata"), true);
-    assert.equal(page.includes("priorityCategories"), true);
+    assert.equal(page.includes("indexableTradeLinksForNeighborhood"), true);
     assert.equal(page.includes("relatedGuides"), true);
     assert.equal(page.includes("Related guides"), true);
     assert.equal(page.includes("selectNeighborhoodVendors"), true);

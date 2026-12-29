@@ -13,6 +13,7 @@ import {
   slugToCategory,
   vendorsInCategory,
 } from "@/lib/category-slug";
+import { categoryNeighborhoodHubLinks } from "@/lib/internal-linking";
 import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
@@ -90,6 +91,10 @@ export default async function ServiceCategoryPage({
   const faqs = upgrade?.faqs ?? guide?.faqs ?? [];
   const faqJsonLd = faqs.length ? categoryFaqJsonLd(faqs) : null;
   const guideForPage = guide && upgrade ? { ...guide, faqs: upgrade.faqs } : guide;
+  const neighborhoodHubs =
+    upgrade?.neighborhoods?.length
+      ? upgrade.neighborhoods
+      : categoryNeighborhoodHubLinks(category);
   const breadcrumbLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Services", path: "/services" },
@@ -202,7 +207,7 @@ export default async function ServiceCategoryPage({
           <HomeWatchCategoryHub vendorCount={vendors.length} />
         ) : null}
         {guideForPage ? <CategoryHomeownerGuide guide={guideForPage} /> : null}
-        {upgrade ? (
+        {upgrade?.relatedGuides?.length ? (
           <section>
             <h2 className="font-serif text-3xl">Related guides</h2>
             <ul className="mt-4 space-y-2">
@@ -212,9 +217,13 @@ export default async function ServiceCategoryPage({
                 </li>
               ))}
             </ul>
-            <h2 className="mt-8 font-serif text-3xl">Neighborhood hubs</h2>
+          </section>
+        ) : null}
+        {neighborhoodHubs.length ? (
+          <section>
+            <h2 className="font-serif text-3xl">Neighborhood hubs</h2>
             <ul className="mt-4 flex flex-wrap gap-3">
-              {upgrade.neighborhoods.map((link) => (
+              {neighborhoodHubs.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="text-[var(--teal)] underline">{link.label}</Link>
                 </li>

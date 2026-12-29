@@ -10,7 +10,12 @@ import {
   otherNeighborhoods,
 } from "@/data/neighborhoods";
 import { getHomeownerGuide } from "@/lib/guides";
-import { categoryToSlug } from "@/lib/category-slug";
+import {
+  activeServiceCategories,
+  categoryToSlug,
+  vendorsInCategory,
+} from "@/lib/category-slug";
+import { indexableTradeLinksForNeighborhood } from "@/lib/internal-linking";
 import {
   neighborhoodCategoryFallback,
   selectNeighborhoodVendors,
@@ -71,6 +76,17 @@ export default async function NeighborhoodPage({
   ]);
   const nearby = otherNeighborhoods(neighborhood.slug);
   const headline = neighborhoodPageHeadline(neighborhood);
+  const categoryCounts = new Map<string, number>();
+  for (const category of activeServiceCategories(publicVendors)) {
+    categoryCounts.set(
+      categoryToSlug(category),
+      vendorsInCategory(publicVendors, category).length,
+    );
+  }
+  const tradeLinks = indexableTradeLinksForNeighborhood(
+    neighborhood,
+    categoryCounts,
+  );
 
   return (
     <PublicShell>
@@ -137,13 +153,13 @@ export default async function NeighborhoodPage({
           <p className="eyebrow">Top trades</p>
           <h2 className="mt-2 font-serif text-3xl">Browse by home service</h2>
           <div className="mt-4 flex flex-wrap gap-2">
-            {neighborhood.priorityCategories.map((category) => (
+            {tradeLinks.map((link) => (
               <Link
-                key={category}
-                href={`/services/category/${categoryToSlug(category)}`}
+                key={link.href}
+                href={link.href}
                 className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
               >
-                {category}
+                {link.label}
               </Link>
             ))}
           </div>

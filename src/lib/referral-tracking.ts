@@ -12,6 +12,7 @@ export type ReferralEventName = (typeof REFERRAL_EVENT_NAMES)[number];
 export const INTERNAL_TRAFFIC_STORAGE_KEY = "nl_internal";
 export const INTERNAL_TRAFFIC_COOKIE = "nl_internal_session";
 export const ANALYTICS_OPT_OUT_KEY = "nl_analytics_opt_out";
+export const ANALYTICS_OPT_OUT_COOKIE = "nl_analytics_opt_out";
 
 export type ReferralEventProperties = {
   vendor_id: string;
@@ -25,10 +26,18 @@ export type ReferralEventProperties = {
 };
 
 const BOT_UA =
-  /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|pingdom|lighthouse|headless|phantom|scrapy|python-requests|curl\/|wget|monitor|uptime/i;
+  /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|pingdom|lighthouse|headless|headlesschrome|playwright|phantom|scrapy|python-requests|curl\/|wget|monitor|uptime/i;
 
 export function isKnownBotUserAgent(userAgent: string | null | undefined): boolean {
   return BOT_UA.test(String(userAgent ?? ""));
+}
+
+export function isVercelPreviewHost(hostname: string | null | undefined): boolean {
+  const host = String(hostname ?? "")
+    .trim()
+    .toLowerCase();
+  if (!host) return false;
+  return host.endsWith(".vercel.app");
 }
 
 export function referrerDomain(referrer: string | null | undefined): string {
@@ -101,11 +110,40 @@ export function vendorShareListingUrl(vendorSlug: string): string {
   return url.toString();
 }
 
+function readInternalQueryFlag(search: string | null | undefined): "1" | "0" | null {
+  const params = new URLSearchParams(String(search ?? "").replace(/^\?/, ""));
+  const internal = params.get("internal");
+  const nlInternal = params.get("nl_internal");
+  const flag = nlInternal ?? internal;
+  if (flag === "1") return "1";
+  if (flag === "0") return "0";
+  return null;
+}
+
 export function applyInternalTrafficQuery(search: string, storage: Storage): void {
-  const params = new URLSearchParams(search.replace(/^\?/, ""));
-  const flag = params.get("nl_internal");
-  if (flag === "1") storage.setItem(INTERNAL_TRAFFIC_STORAGE_KEY, "1");
-  if (flag === "0") storage.removeItem(INTERNAL_TRAFFIC_STORAGE_KEY);
+  const flag = readInternalQueryFlag(search);
+  if (flag === "1") {
+    storage.setItem(INTERNAL_TRAFFIC_STORAGE_KEY, "1");
+    storage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
+  }
+  if (flag === "0") {
+    storage.removeItem(INTERNAL_TRAFFIC_STORAGE_KEY);
+    storage.removeItem(ANALYTICS_OPT_OUT_KEY);
+  }
+}
+
+/** Persist Studio / QA opt-out in localStorage (cookie is set by the unlock API). */
+export function persistInternalAnalyticsOptOut(storage: Storage): void {
+  storage.setItem(INTERNAL_TRAFFIC_STORAGE_KEY, "1");
+  storage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
+}
+
+export function hasAnalyticsOptOutCookie(cookie: string | null | undefined): boolean {
+  return /(?:^|;\s*)nl_analytics_opt_out=1(?:;|$)/.test(String(cookie ?? ""));
+}
+
+export function hasInternalSessionCookie(cookie: string | null | undefined): boolean {
+  return /(?:^|;\s*)nl_internal_session=1(?:;|$)/.test(String(cookie ?? ""));
 }
 
 export function browserInternalTraffic(input: {
@@ -113,13 +151,17 @@ export function browserInternalTraffic(input: {
   userAgent?: string;
   cookie?: string;
   storageValue?: string | null;
+  hostname?: string | null;
 }): boolean {
   if (isKnownBotUserAgent(input.userAgent)) return true;
-  const params = new URLSearchParams(String(input.search ?? "").replace(/^\?/, ""));
-  if (params.get("nl_internal") === "1") return true;
-  if (params.get("nl_internal") === "0") return false;
+  if (isVercelPreviewHost(input.hostname)) return true;
+  const queryFlag = readInternalQueryFlag(input.search);
+  if (queryFlag === "1") return true;
+  if (queryFlag === "0") return false;
   if (input.storageValue === "1") return true;
-  return /(?:^|;\s*)nl_internal_session=1(?:;|$)/.test(String(input.cookie ?? ""));
+  if (hasInternalSessionCookie(input.cookie)) return true;
+  if (hasAnalyticsOptOutCookie(input.cookie)) return true;
+  return false;
 }
 
 export function analyticsOptedOut(input: {
@@ -127,8 +169,10 @@ export function analyticsOptedOut(input: {
   windowDoNotTrack?: string | null;
   msDoNotTrack?: string | null;
   storageValue?: string | null;
+  cookie?: string | null;
 }): boolean {
   if (input.storageValue === "1") return true;
+  if (hasAnalyticsOptOutCookie(input.cookie)) return true;
   return [input.doNotTrack, input.windowDoNotTrack, input.msDoNotTrack].some(
     (value) => value === "1" || value === "yes",
   );

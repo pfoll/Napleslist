@@ -282,6 +282,10 @@ describe("release 1 referral, pest, seal, and merge", () => {
       true,
     );
     assert.equal(
+      browserInternalTraffic({ search: "?internal=1", userAgent: "Mozilla/5.0" }),
+      true,
+    );
+    assert.equal(
       browserInternalTraffic({ storageValue: "1", userAgent: "Mozilla/5.0" }),
       true,
     );
@@ -290,7 +294,40 @@ describe("release 1 referral, pest, seal, and merge", () => {
       true,
     );
     assert.equal(
+      browserInternalTraffic({
+        cookie: "nl_analytics_opt_out=1",
+        userAgent: "Mozilla/5.0",
+      }),
+      true,
+    );
+    assert.equal(
       browserInternalTraffic({ userAgent: "Googlebot/2.1" }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({
+        userAgent:
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36",
+      }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({
+        userAgent: "Mozilla/5.0 (compatible; Lighthouse)",
+      }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({
+        userAgent: "Mozilla/5.0 Playwright",
+      }),
+      true,
+    );
+    assert.equal(
+      browserInternalTraffic({
+        hostname: "napleslist-git-preview.vercel.app",
+        userAgent: "Mozilla/5.0",
+      }),
       true,
     );
     assert.equal(
@@ -303,6 +340,10 @@ describe("release 1 referral, pest, seal, and merge", () => {
     );
     assert.equal(analyticsOptedOut({ doNotTrack: "1" }), true);
     assert.equal(analyticsOptedOut({ storageValue: "1" }), true);
+    assert.equal(
+      analyticsOptedOut({ cookie: "nl_analytics_opt_out=1" }),
+      true,
+    );
     assert.equal(
       vendorShareListingUrl("pest-control-of-naples"),
       "https://napleslist.com/services/pest-control-of-naples?utm_source=napleslist&utm_medium=share&utm_campaign=pest-control-of-naples",
