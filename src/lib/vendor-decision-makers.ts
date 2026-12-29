@@ -4,6 +4,7 @@ import {
   getStorageAvailability,
   invalidateBlobTextCache,
   readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
   writePrivateBlobText,
   StorageUnavailableError,
@@ -826,7 +827,10 @@ async function ready(): Promise<VendorDecisionMakersState> {
   if (!blobEnabled()) {
     return memoryState();
   }
-  if (!getStorageAvailability().available) {
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
     globalDecisionMakers.__naplesVendorDecisionMakers = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(

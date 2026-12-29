@@ -1,15 +1,4 @@
-import {
-  BlobAccessError,
-  BlobNotFoundError,
-  BlobServiceNotAvailable,
-  BlobServiceRateLimited,
-  BlobStoreNotFoundError,
-  BlobStoreSuspendedError,
-  get,
-  head,
-  list,
-  put,
-} from "@vercel/blob";
+import { getOpsStore, setOpsStoreForTests } from "@/lib/ops-backend";
 
 /** Canonical private ops keys for Naples List Studio. */
 export const OPS_BLOB_KEYS = [
@@ -114,8 +103,9 @@ function callByPath(): Record<string, number> {
 
 type EnvLike = Record<string, string | undefined>;
 
-export function blobTokenPresent(env: EnvLike = process.env): boolean {
-  return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
+export function blobTokenPresent(env?: EnvLike): boolean {
+  if (env) return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
+  return getOpsStore().isConfigured();
 }
 
 /**
@@ -146,7 +136,18 @@ export class StorageUnavailableError extends Error {
 export function isStorageUnavailableError(
   value: unknown,
 ): value is StorageUnavailableError {
-  return value instanceof StorageUnavailableError;
+  if (value instanceof StorageUnavailableError) return true;
+  if (!value || typeof value !== "object") return false;
+  const err = value as { name?: unknown; message?: unknown; cause?: unknown };
+  if (err.name === "StorageUnavailableError") return true;
+  if (
+    typeof err.message === "string" &&
+    err.message.includes(STORAGE_UNAVAILABLE_BANNER)
+  ) {
+    return true;
+  }
+  if (err.cause) return isStorageUnavailableError(err.cause);
+  return false;
 }
 
 export function getStorageAvailability(): StorageAvailability {
@@ -194,6 +195,30 @@ export function assertStorageWritable(): void {
   }
 }
 
+/**
+ * While the latch is down, skip Blob for one TTL window, then retry a real
+ * read. A successful 200 clears the latch without a redeploy. Writes stay
+ * blocked until that successful read.
+ */
+export function shouldRetryUnavailableBlobRead(now = Date.now()): boolean {
+  const availability = getStorageAvailability();
+  if (availability.available) return true;
+  if (!availability.updatedAt) return true;
+  const stamped = Date.parse(availability.updatedAt);
+  if (!Number.isFinite(stamped)) return true;
+  return now - stamped >= BLOB_READ_TTL_MS;
+}
+
+export function ageStorageUnavailableForTests(msAgo: number): void {
+  const availability = getStorageAvailability();
+  g.__naplesBlobAvailability = {
+    available: false,
+    lastErrorClass: availability.lastErrorClass ?? "unavailable",
+    lastErrorMessage: availability.lastErrorMessage ?? STORAGE_UNAVAILABLE_BANNER,
+    updatedAt: new Date(Date.now() - msAgo).toISOString(),
+  };
+}
+
 export function recordBlobCall(op: BlobCallOp, path = "*"): void {
   const counts = callCounts();
   counts[op] += 1;
@@ -223,6 +248,7 @@ export function resetBlobAccessForTests(): void {
   };
   g.__naplesBlobCallCounts = { get: 0, put: 0, list: 0, head: 0 };
   g.__naplesBlobCallByPath = {};
+  setOpsStoreForTests(null);
 }
 
 /** Test helper: install a warm TTL cache entry without calling Blob. */
@@ -256,33 +282,15 @@ function classifyBlobError(error: unknown): { errorClass: string; message: strin
   if (error instanceof StorageUnavailableError) {
     return { errorClass: error.errorClass, message: error.message };
   }
-  if (error instanceof BlobStoreSuspendedError) {
-    return { errorClass: "BlobStoreSuspendedError", message: error.message };
-  }
-  if (error instanceof BlobAccessError) {
-    return { errorClass: "BlobAccessError", message: error.message };
-  }
-  if (error instanceof BlobServiceNotAvailable) {
-    return { errorClass: "BlobServiceNotAvailable", message: error.message };
-  }
-  if (error instanceof BlobServiceRateLimited) {
-    return { errorClass: "BlobServiceRateLimited", message: error.message };
-  }
-  if (error instanceof BlobStoreNotFoundError) {
-    return { errorClass: "BlobStoreNotFoundError", message: error.message };
-  }
-  if (error instanceof BlobNotFoundError) {
-    return { errorClass: "BlobNotFoundError", message: error.message };
-  }
   if (error && typeof error === "object" && "message" in error) {
     const message = String((error as { message?: unknown }).message ?? "Blob error");
     const name =
       "name" in error && typeof (error as { name?: unknown }).name === "string"
         ? String((error as { name: string }).name)
-        : "BlobError";
+        : "OpsStoreError";
     return { errorClass: name, message };
   }
-  return { errorClass: "BlobError", message: "Blob storage unavailable" };
+  return { errorClass: "OpsStoreError", message: "Ops storage unavailable" };
 }
 
 function cachedText(pathname: string, now = Date.now()): BlobReadOk | null {
@@ -316,12 +324,13 @@ export async function readPrivateBlobText(
   pathname: string,
   options?: { bypassCache?: boolean },
 ): Promise<BlobReadOutcome> {
-  if (!blobTokenPresent()) {
+  const store = getOpsStore();
+  if (!store.isConfigured()) {
     return { kind: "missing" };
   }
 
   const availability = getStorageAvailability();
-  if (!availability.available) {
+  if (!availability.available && !shouldRetryUnavailableBlobRead()) {
     return {
       kind: "unavailable",
       errorClass: availability.lastErrorClass ?? "unavailable",
@@ -336,32 +345,22 @@ export async function readPrivateBlobText(
 
   try {
     recordBlobCall("get", pathname);
-    const result = await get(pathname, {
-      access: "private",
-      useCache: false,
-    });
-    if (!result) {
+    const result = await store.get(pathname);
+    if (result.kind === "missing") {
       return { kind: "missing" };
     }
-    if (result.statusCode !== 200 || !result.stream) {
-      const errorClass = `http-${result.statusCode}`;
-      markStorageUnavailable(errorClass);
+    if (result.kind === "unavailable") {
+      markStorageUnavailable(result.errorClass);
       return {
         kind: "unavailable",
-        errorClass,
+        errorClass: result.errorClass,
         message: STORAGE_UNAVAILABLE_BANNER,
       };
     }
-    const text = await new Response(result.stream).text();
-    const size = result.blob.size ?? Buffer.byteLength(text, "utf8");
-    storeTextCache(pathname, text, size);
+    storeTextCache(pathname, result.text, result.size);
     markStorageAvailable();
-    return { kind: "ok", text, size, fromCache: false };
+    return { kind: "ok", text: result.text, size: result.size, fromCache: false };
   } catch (error) {
-    // Clean SDK not-found should not latch unavailable.
-    if (error instanceof BlobNotFoundError) {
-      return { kind: "missing" };
-    }
     const classified = classifyBlobError(error);
     markStorageUnavailable(classified.errorClass, STORAGE_UNAVAILABLE_BANNER);
     return {
@@ -380,17 +379,12 @@ export async function writePrivateBlobText(
   pathname: string,
   text: string,
 ): Promise<void> {
-  if (!blobTokenPresent()) return;
+  const store = getOpsStore();
+  if (!store.isConfigured()) return;
   assertStorageWritable();
   try {
     recordBlobCall("put", pathname);
-    await put(pathname, text, {
-      access: "private",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json",
-      cacheControlMaxAge: 60,
-    });
+    await store.put(pathname, text);
     storeTextCache(pathname, text, Buffer.byteLength(text, "utf8"));
     markStorageAvailable();
     g.__naplesBlobHealthCache = null;
@@ -470,7 +464,8 @@ export async function getOpsStorageHealth(options?: {
     return { ...g.__naplesBlobHealthCache.health, fromCache: true };
   }
 
-  if (!blobTokenPresent()) {
+  const store = getOpsStore();
+  if (!store.isConfigured()) {
     const health: OpsStorageHealth = {
       storageAvailable: true,
       state: "memory",
@@ -489,7 +484,7 @@ export async function getOpsStorageHealth(options?: {
   }
 
   const latch = getStorageAvailability();
-  if (!latch.available) {
+  if (!latch.available && !shouldRetryUnavailableBlobRead(now)) {
     const health: OpsStorageHealth = {
       storageAvailable: false,
       state: "unavailable",
@@ -513,12 +508,9 @@ export async function getOpsStorageHealth(options?: {
 
   try {
     recordBlobCall("list", "ops/");
-    const listed = await list({
-      prefix: "ops/",
-      limit: 100,
-    });
+    const listed = await store.listPrefix("ops/");
     const byPath = new Map(
-      listed.blobs.map((blob) => [blob.pathname.replace(/^\//, ""), blob] as const),
+      listed.map((blob) => [blob.pathname.replace(/^\//, ""), blob] as const),
     );
     const keys: OpsKeyHealth[] = OPS_BLOB_KEYS.map((key) => {
       const blob = byPath.get(key);
@@ -549,7 +541,7 @@ export async function getOpsStorageHealth(options?: {
     // Fall back to a single head on the primary key if list is blocked.
     try {
       recordBlobCall("head", OPS_BLOB_KEYS[0]);
-      const primary = await head(OPS_BLOB_KEYS[0]);
+      const primary = await store.head(OPS_BLOB_KEYS[0]);
       markStorageAvailable();
       const cached = cachedText(OPS_BLOB_KEYS[0], now);
       const health: OpsStorageHealth = {
@@ -561,8 +553,8 @@ export async function getOpsStorageHealth(options?: {
         fromCache: false,
         keys: OPS_BLOB_KEYS.map((key, index) => ({
           key,
-          present: index === 0,
-          size: index === 0 ? primary.size : null,
+          present: index === 0 && Boolean(primary),
+          size: index === 0 ? (primary?.size ?? null) : null,
           recordCount:
             index === 0 && cached
               ? countRecordsForOpsKey(key, cached.text)
@@ -604,7 +596,8 @@ export async function getOpsStorageHealth(options?: {
 export async function headPrivateBlob(
   pathname: string,
 ): Promise<{ size: number; pathname: string } | null> {
-  if (!blobTokenPresent()) return null;
+  const store = getOpsStore();
+  if (!store.isConfigured()) return null;
   const availability = getStorageAvailability();
   if (!availability.available) {
     throw new StorageUnavailableError(
@@ -613,10 +606,8 @@ export async function headPrivateBlob(
   }
   try {
     recordBlobCall("head", pathname);
-    const result = await head(pathname);
-    return { size: result.size, pathname: result.pathname };
+    return await store.head(pathname);
   } catch (error) {
-    if (error instanceof BlobNotFoundError) return null;
     const classified = classifyBlobError(error);
     markStorageUnavailable(classified.errorClass);
     throw new StorageUnavailableError(classified.errorClass);

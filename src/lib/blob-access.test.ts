@@ -5,6 +5,7 @@ import {
   OPS_BLOB_KEYS,
   STORAGE_UNAVAILABLE_BANNER,
   StorageUnavailableError,
+  ageStorageUnavailableForTests,
   allowSeedOnMissing,
   assertStorageWritable,
   getBlobCallCounters,
@@ -14,6 +15,7 @@ import {
   markStorageUnavailable,
   readPrivateBlobText,
   resetBlobAccessForTests,
+  shouldRetryUnavailableBlobRead,
   writePrivateBlobText,
 } from "@/lib/blob-access";
 
@@ -132,6 +134,20 @@ describe("blob-access read outcomes without network", () => {
     const outcome = await readPrivateBlobText("ops/napleslist-state.json");
     assert.equal(outcome.kind, "unavailable");
     assert.equal(getBlobCallCounters().byOp.get, 0);
+    assert.equal(getBlobCallCounters().byOp.put, 0);
+  });
+
+  it("retries a Blob read after the TTL so recovery does not need a redeploy", async () => {
+    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
+    markStorageUnavailable("BlobStoreSuspendedError");
+    assert.equal(shouldRetryUnavailableBlobRead(), false);
+    ageStorageUnavailableForTests(BLOB_READ_TTL_MS + 1);
+    assert.equal(shouldRetryUnavailableBlobRead(), true);
+    // Fake token: retry get fails and re-latches. Writes stay blocked.
+    const outcome = await readPrivateBlobText("ops/napleslist-state.json");
+    assert.equal(outcome.kind, "unavailable");
+    assert.equal(getStorageAvailability().available, false);
+    assert.ok(getBlobCallCounters().byOp.get >= 1);
     assert.equal(getBlobCallCounters().byOp.put, 0);
   });
 });

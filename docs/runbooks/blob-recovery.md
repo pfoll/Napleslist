@@ -15,6 +15,21 @@ other outage. **Do not write** until every read-only check below passes.
 If the store is still suspended, stop. Raising quota or waiting for unsuspend
 must finish first.
 
+While Blob is still down, public pages keep serving the in-repo published seed
+catalog (read-only). Studio and admin APIs stay fail-closed.
+
+Ops reads and writes go through `OpsStore`. The Vercel Blob backend is
+`src/lib/ops-backend-vercel-blob.ts`. A later store swap should not change
+fail-closed Studio behavior or the public seed fallback.
+
+### Latch recovery without a redeploy
+
+The unavailable latch is not sticky for the life of the process. After the 60s
+TTL, the next Blob read retries. A clean successful read clears the latch on
+that warm instance. No redeploy is required for Studio to leave the unavailable
+state once Blob access actually works again. Writes stay blocked until that
+successful read.
+
 ### 2. Read-only existence checks
 
 With a local machine that has `BLOB_READ_WRITE_TOKEN` for this store only, run

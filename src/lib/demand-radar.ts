@@ -4,6 +4,7 @@ import {
   getStorageAvailability,
   invalidateBlobTextCache,
   readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
   writePrivateBlobText,
   StorageUnavailableError,
@@ -400,7 +401,10 @@ function memoryMatrix(): DemandRadarMatrix {
 
 export async function loadDemandRadar(): Promise<DemandRadarMatrix> {
   if (!blobEnabled()) return memoryMatrix();
-  if (!getStorageAvailability().available) {
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
     globalRadar.__naplesDemandRadar = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(

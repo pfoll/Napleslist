@@ -10,6 +10,7 @@ import {
   isStorageUnavailableError,
   markStorageUnavailable,
   readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
   writePrivateBlobText,
   StorageUnavailableError,
@@ -386,7 +387,11 @@ async function hydrateFromBlob(): Promise<StoreShape> {
 }
 
 async function ready(): Promise<StoreShape> {
-  if (blobEnabled() && !getStorageAvailability().available) {
+  if (
+    blobEnabled() &&
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
     globalStore.__naplesListStore = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(
@@ -438,13 +443,9 @@ export async function listVendors(): Promise<Vendor[]> {
 }
 
 export async function listPublicVendors(): Promise<PublicVendor[]> {
-  try {
-    return (await listVendors()).map(sanitizePublicVendor);
-  } catch (error) {
-    // Public surface stays up with an empty directory rather than seed data.
-    if (isStorageUnavailableError(error)) return [];
-    throw error;
-  }
+  // Strict: throws StorageUnavailableError. Public pages catch outside
+  // unstable_cache and fall back to the published seed catalog.
+  return (await listVendors()).map(sanitizePublicVendor);
 }
 
 export async function getVendorBySlug(slug: string): Promise<Vendor | undefined> {

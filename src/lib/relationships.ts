@@ -6,6 +6,7 @@ import {
   invalidateBlobTextCache,
   markStorageUnavailable,
   readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
   writePrivateBlobText,
   StorageUnavailableError,
@@ -448,7 +449,10 @@ async function ready(): Promise<RelationshipsState> {
   if (!blobEnabled()) {
     return memoryState();
   }
-  if (!getStorageAvailability().available) {
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
     globalRelationships.__naplesRelationships = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(

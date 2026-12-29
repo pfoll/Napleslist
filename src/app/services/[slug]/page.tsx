@@ -23,7 +23,8 @@ import { getCachedPublicVendorBySlug, getCachedPublicVendors } from "@/lib/publi
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+export const dynamicParams = true;
 
 function published(value: string | null | undefined): string | null {
   const trimmed = value?.trim();

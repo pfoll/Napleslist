@@ -723,7 +723,7 @@ describe("private vendor decision makers", () => {
       true,
     );
     const blobAccess = readFileSync(
-      join(process.cwd(), "src/lib/blob-access.ts"),
+      join(process.cwd(), "src/lib/ops-backend-vercel-blob.ts"),
       "utf8",
     );
     assert.equal(blobAccess.includes('access: "private"'), true);

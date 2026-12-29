@@ -4,6 +4,7 @@ import {
   getStorageAvailability,
   invalidateBlobTextCache,
   readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
   writePrivateBlobText,
   StorageUnavailableError,
@@ -53,7 +54,10 @@ function memoryState(): LaunchReadinessPersistedState {
 
 export async function loadLaunchReadinessState(): Promise<LaunchReadinessPersistedState> {
   if (!blobEnabled()) return memoryState();
-  if (!getStorageAvailability().available) {
+  if (
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
     globalLaunchReadiness.__naplesLaunchReadiness = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(
