@@ -22,8 +22,6 @@ export const PARKED_DETAILING_PITCH_SLUGS = [
 const PARKED_NAME_SET = new Set(
   PARKED_DETAILING_PITCH_NAMES.map((name) => normalizeName(name)),
 );
-const PARKED_SLUG_SET = new Set<string>(PARKED_DETAILING_PITCH_SLUGS);
-
 export function resolveDetailingParkConfig(
   settings?: StudioOpsSettings | null,
 ): { until: string; slugs: Set<string> } {

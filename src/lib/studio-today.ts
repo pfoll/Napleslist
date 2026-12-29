@@ -6,13 +6,7 @@ import {
   isParkedDetailingVendor,
   resolveDetailingParkConfig,
 } from "@/lib/outreach-park";
-import type {
-  Application,
-  DecisionRecord,
-  ExceptionItem,
-  Interaction,
-  Vendor,
-} from "@/lib/types";
+import type { Interaction, Vendor } from "@/lib/types";
 
 export type TodayFollowUpKind =
   | "interaction"
