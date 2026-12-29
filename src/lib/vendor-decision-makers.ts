@@ -3,7 +3,6 @@ import {
   defaultOutreachChannel,
   isPhoneLike,
   isValidEmail,
-  resolveContact,
   resolveDecisionMaker,
   type ContactFields,
   type DecisionMakerCardModel,
@@ -533,19 +532,6 @@ export function findDecisionMakerForVendor(
   return bestScore >= FUZZY_THRESHOLD ? best : null;
 }
 
-export function emailTypeBadgeFor(
-  record: VendorDecisionMakerRecord | null | undefined,
-  fallbackEmail?: string | null,
-): EmailTypeBadge {
-  if (record) {
-    if (record.emailType === "direct") return "Direct Email";
-    if (record.emailType === "office") return "Office Email";
-    return "Phone-only · Quo";
-  }
-  if (isValidEmail(fallbackEmail)) return "Office Email";
-  return "Phone-only · Quo";
-}
-
 export function firstNameFromContact(contactName: string | null | undefined): string | null {
   const trimmed = trimOrNull(contactName);
   if (!trimmed) return null;
@@ -553,14 +539,118 @@ export function firstNameFromContact(contactName: string | null | undefined): st
   return first || null;
 }
 
+export type ResolvedOutreachChannel = {
+  channel: OutreachChannel;
+  /** Email address or phone number for the default channel To field. */
+  target: string;
+  /** Decision-maker first name for greetings (e.g. "George"), or null. */
+  greetingName: string | null;
+  /** Contact-readiness label shared by cards, badges, and pipeline summary. */
+  readinessLabel: EmailTypeBadge;
+  directEmail: string | null;
+  officeEmail: string | null;
+  phone: string | null;
+};
+
+/**
+ * Single source of truth for Focus, Vendors, and Pipeline Contact Readiness.
+ * Owner rule: prefer email whenever any email exists.
+ * Priority: verified direct email, then office/generic email (DM officeEmail,
+ * typed office email, or vendor listing email), then Quo SMS/Call when phone-only.
+ */
+export function resolveOutreachChannel(
+  vendor: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null | undefined,
+  decisionMaker?: VendorDecisionMakerRecord | null,
+): ResolvedOutreachChannel {
+  const record = decisionMaker ?? null;
+  const directEmail =
+    record?.emailType === "direct" && isValidEmail(record.email)
+      ? String(record.email).trim()
+      : null;
+  const typedOffice =
+    record?.emailType === "office" && isValidEmail(record.email)
+      ? String(record.email).trim()
+      : null;
+  const storedOffice = isValidEmail(record?.officeEmail)
+    ? String(record!.officeEmail).trim()
+    : null;
+  const listingEmail = isValidEmail(vendor?.email) ? String(vendor!.email).trim() : null;
+  const officeEmail = typedOffice ?? storedOffice ?? listingEmail;
+  const phone =
+    (isPhoneLike(record?.phone) ? String(record!.phone).trim() : null) ??
+    (isPhoneLike(record?.officePhone) ? String(record!.officePhone).trim() : null) ??
+    (isPhoneLike(vendor?.phone) ? String(vendor!.phone).trim() : null) ??
+    (isPhoneLike(vendor?.phoneHref) ? String(vendor!.phoneHref).trim() : null);
+
+  const greetingName = firstNameFromContact(record?.contactName);
+
+  if (directEmail) {
+    return {
+      channel: "email",
+      target: directEmail,
+      greetingName,
+      readinessLabel: "Direct Email",
+      directEmail,
+      officeEmail,
+      phone,
+    };
+  }
+
+  if (officeEmail) {
+    return {
+      channel: "email",
+      target: officeEmail,
+      greetingName,
+      readinessLabel: "Office Email",
+      directEmail: null,
+      officeEmail,
+      phone,
+    };
+  }
+
+  const callPreferred = record?.recommendedChannel === "call";
+  return {
+    channel: phone ? (callPreferred ? "call" : "sms") : "email",
+    target: phone ?? "",
+    greetingName,
+    readinessLabel: "Phone-only · Quo",
+    directEmail: null,
+    officeEmail: null,
+    phone,
+  };
+}
+
+export function emailTypeBadgeFor(
+  record: VendorDecisionMakerRecord | null | undefined,
+  fallbackEmail?: string | null,
+  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
+): EmailTypeBadge {
+  if (vendor || record) {
+    return resolveOutreachChannel(
+      vendor ?? {
+        email: fallbackEmail ?? null,
+        phone: record?.phone ?? null,
+        phoneHref: null,
+        displayName: record?.companyName ?? "",
+        name: record?.companyName ?? "",
+        slug: record?.vendorSlug ?? "",
+      },
+      record,
+    ).readinessLabel;
+  }
+  if (isValidEmail(fallbackEmail)) return "Office Email";
+  return "Phone-only · Quo";
+}
+
 export function contactFieldsFromDecisionMaker(
   record: VendorDecisionMakerRecord | null | undefined,
-  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref"> | null,
+  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
 ): ContactFields {
+  const resolved = resolveOutreachChannel(vendor, record);
   if (!record) {
     return {
-      email: vendor?.email,
-      phone: vendor?.phone,
+      email: resolved.officeEmail ?? vendor?.email,
+      phone: resolved.phone ?? vendor?.phone,
       phoneHref: vendor?.phoneHref,
       decisionMakerName: null,
       decisionMakerTitle: null,
@@ -572,22 +662,25 @@ export function contactFieldsFromDecisionMaker(
     record.decisionMakerStatus === "verified" ||
     (record.decisionMakerStatus !== "generic" && Boolean(record.contactName));
   return {
-    email: record.emailType === "none" ? null : record.email ?? vendor?.email,
-    phone: record.phone ?? record.officePhone ?? vendor?.phone,
+    email: resolved.directEmail ?? resolved.officeEmail,
+    phone: resolved.phone,
     phoneHref: vendor?.phoneHref,
     decisionMakerName: verified ? record.contactName : null,
     decisionMakerTitle: verified ? record.contactRole : null,
-    decisionMakerEmail: record.emailType === "direct" ? record.email : null,
+    decisionMakerEmail: resolved.directEmail,
     decisionMakerPhone: record.phone,
   };
 }
 
 export function decisionMakerCardFromRecord(
   record: VendorDecisionMakerRecord | null | undefined,
-  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref"> | null,
+  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
 ): DecisionMakerCardModel {
+  const resolved = resolveOutreachChannel(vendor, record);
   const fields = contactFieldsFromDecisionMaker(record, vendor);
   const model = resolveDecisionMaker(fields);
+  // Prefer the shared resolver's email so card email matches the default To.
+  const email = resolved.directEmail ?? resolved.officeEmail;
   if (record?.decisionMakerStatus === "generic") {
     return {
       ...model,
@@ -595,37 +688,34 @@ export function decisionMakerCardFromRecord(
       verified: false,
       name: null,
       title: null,
+      email,
+      phone: resolved.phone ?? model.phone,
       enrichNote: "Enrich owner contact",
-      emailTypeBadge: emailTypeBadgeFor(record, fields.email),
+      emailTypeBadge: resolved.readinessLabel,
       personalizationHook: record.personalizationHook ?? null,
     };
   }
   return {
     ...model,
-    emailTypeBadge: emailTypeBadgeFor(record, fields.email),
+    email: email ?? model.email,
+    phone: resolved.phone ?? model.phone,
+    emailTypeBadge: resolved.readinessLabel,
     personalizationHook: record?.personalizationHook ?? null,
   };
 }
 
 /**
- * Patrick's channel priority with private enrichment:
- * email (direct or office) => email; phone-only => sms or call.
+ * Patrick's channel priority with private enrichment.
+ * Delegates to resolveOutreachChannel so Focus and Vendors never diverge.
  */
 export function defaultChannelFromDecisionMaker(
   record: VendorDecisionMakerRecord | null | undefined,
-  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref"> | null,
+  vendor?: Pick<Vendor, "email" | "phone" | "phoneHref" | "displayName" | "name" | "slug"> | null,
 ): OutreachChannel {
-  if (record) {
-    if (record.emailType === "none" || !record.email) {
-      return record.recommendedChannel === "call" ? "call" : "sms";
-    }
-    return "email";
+  if (!vendor && !record) {
+    return defaultOutreachChannel({ email: null, phone: null });
   }
-  return defaultOutreachChannel({
-    email: vendor?.email,
-    phone: vendor?.phone,
-    phoneHref: vendor?.phoneHref,
-  });
+  return resolveOutreachChannel(vendor, record).channel;
 }
 
 export function upsertDecisionMakerRecords(
@@ -834,22 +924,18 @@ export function buildContactReadinessWithEnrichment(
 
   for (const vendor of vendors) {
     const enrichment = findDecisionMakerForVendor(records, vendor);
-    if (enrichment) {
-      if (enrichment.emailType === "direct") directEmailReady += 1;
-      else if (enrichment.emailType === "office") officeEmailReady += 1;
-      else phoneOnlyQuoReady += 1;
-      if (
-        enrichment.decisionMakerStatus === "generic" ||
-        !enrichment.contactName
-      ) {
-        needsDecisionMaker += 1;
-      }
-      continue;
+    const resolved = resolveOutreachChannel(vendor, enrichment);
+    if (resolved.readinessLabel === "Direct Email") directEmailReady += 1;
+    else if (resolved.readinessLabel === "Office Email") officeEmailReady += 1;
+    else if (resolved.phone) phoneOnlyQuoReady += 1;
+
+    if (
+      !enrichment ||
+      enrichment.decisionMakerStatus === "generic" ||
+      !enrichment.contactName
+    ) {
+      needsDecisionMaker += 1;
     }
-    const contact = resolveContact(vendor);
-    if (contact.hasEmail) officeEmailReady += 1;
-    else if (contact.hasPhone) phoneOnlyQuoReady += 1;
-    needsDecisionMaker += 1;
   }
 
   return {

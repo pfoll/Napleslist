@@ -16,6 +16,7 @@ import { stripeCheckoutLinks } from "@/lib/stripe-links";
 import {
   contactFieldsFromDecisionMaker,
   decisionMakerCardFromRecord,
+  resolveOutreachChannel,
 } from "@/lib/vendor-decision-makers";
 import type { AgentStatus, ExceptionItem, Vendor } from "@/lib/types";
 
@@ -83,43 +84,58 @@ export function DraftReviewCard({
   const [message, setMessage] = useState("");
 
   const deliverable = exception.deliverable;
-  const fallbackVendor: Vendor = {
-    id: exception.entityId,
-    slug: exception.entityId,
-    name: exception.entityLabel,
-    displayName: exception.entityLabel,
-    category: "Uncategorized",
-    services: [],
-    website: null,
-    phone: isPhoneFallback(normalized.to) ? normalized.to : null,
-    phoneHref: null,
-    email: normalized.to.includes("@") ? normalized.to : null,
-    address: null,
-    serviceArea: null,
-    hours: null,
-    founded: null,
-    license: null,
-    blurb: "",
-    listingTier: "basic",
-    preferred: false,
-    claimed: false,
-    pipelineStage: "researched",
-    mrr: 0,
-    verifiedLicense: false,
-  };
+  const fallbackVendor = useMemo<Vendor>(
+    () => ({
+      id: exception.entityId,
+      slug: exception.entityId,
+      name: exception.entityLabel,
+      displayName: exception.entityLabel,
+      category: "Uncategorized",
+      services: [],
+      website: null,
+      phone: isPhoneFallback(normalized.to) ? normalized.to : null,
+      phoneHref: null,
+      email: normalized.to.includes("@") ? normalized.to : null,
+      address: null,
+      serviceArea: null,
+      hours: null,
+      founded: null,
+      license: null,
+      blurb: "",
+      listingTier: "basic",
+      preferred: false,
+      claimed: false,
+      pipelineStage: "researched",
+      mrr: 0,
+      verifiedLicense: false,
+    }),
+    [exception.entityId, exception.entityLabel, normalized.to],
+  );
   const decisionMaker = enrichment
     ? decisionMakerCardFromRecord(enrichment, vendor ?? fallbackVendor)
     : decisionMakerFromVendor(vendor ?? fallbackVendor);
 
-  const initialDraft = useMemo<OutreachComposerValue>(
-    () => ({
-      channel: normalizeOutreachChannel(normalized.channel, normalized.to),
-      to: normalized.to,
-      subject: normalized.subject,
-      body: normalized.body,
-    }),
-    [normalized.channel, normalized.to, normalized.subject, normalized.body],
-  );
+  // Prefer the shared channel resolver over a stale persisted deliverable channel
+  // so Focus matches Vendors for the same vendor + decision-maker record.
+  const initialDraft = useMemo<OutreachComposerValue>(() => {
+    const resolved = resolveOutreachChannel(vendor ?? fallbackVendor, enrichment);
+    const sameChannel =
+      normalizeOutreachChannel(normalized.channel, normalized.to) === resolved.channel;
+    return {
+      channel: resolved.channel,
+      to: resolved.target || (sameChannel ? normalized.to : ""),
+      subject: resolved.channel === "email" ? (sameChannel ? normalized.subject : "") : "",
+      body: sameChannel ? normalized.body : "",
+    };
+  }, [
+    enrichment,
+    vendor,
+    fallbackVendor,
+    normalized.channel,
+    normalized.to,
+    normalized.subject,
+    normalized.body,
+  ]);
 
   const checkoutLinks = deliverable?.checkoutLinks?.length
     ? deliverable.checkoutLinks

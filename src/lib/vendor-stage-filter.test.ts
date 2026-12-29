@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { foundingPitchException } from "./founding-pitch-queue";
 import type { Vendor } from "./types";
 import {
   PIPELINE_STAGES,
+  containsRawStageSlug,
   filterVendorsByStage,
+  humanizeStageSlugsInCopy,
   mrrRunRateVendorHref,
   parseVendorStageParam,
   vendorStageHref,
@@ -81,6 +86,75 @@ describe("vendor stage URL filter", () => {
       const label = vendorStageLabel(stage);
       assert.equal(/OUTREACH-SENT|FOUNDING-PITCH|ACTIVE-PREFERRED/i.test(label), false);
       assert.equal(label.includes("-"), false);
+    }
+  });
+
+  it("humanizes raw stage slugs in operator-facing Studio copy", () => {
+    const raw =
+      "Basic listing in the founding-pitch pipeline with outreach-sent follow-up.";
+    const humanized = humanizeStageSlugsInCopy(raw);
+    assert.equal(containsRawStageSlug(humanized), false);
+    assert.equal(humanized.includes("Founding Pitch"), true);
+    assert.equal(humanized.includes("Outreach Sent"), true);
+    assert.equal(humanized.includes("founding-pitch"), false);
+    assert.equal(containsRawStageSlug(raw), true);
+  });
+
+  it("fails if rendered Studio labels/copy still expose raw stage slugs", () => {
+    const root = join(process.cwd(), "src");
+    const surfaces = [
+      "lib/founding-pitch-queue.ts",
+      "components/admin/VendorStudio.tsx",
+      "components/admin/TriageQueue.tsx",
+      "components/admin/StandingRuleForm.tsx",
+      "app/admin/memory/page.tsx",
+    ];
+    for (const relative of surfaces) {
+      const source = readFileSync(join(root, relative), "utf8");
+      // Option values may keep slugs; visible option children and Why copy must not.
+      assert.equal(
+        /<option[^>]*>\s*founding-pitch\s*<\/option>/i.test(source),
+        false,
+        `${relative} still renders raw founding-pitch option text`,
+      );
+      assert.equal(
+        /in the founding-pitch pipeline/i.test(source),
+        false,
+        `${relative} still has founding-pitch pipeline copy`,
+      );
+    }
+
+    const sample = foundingPitchException(
+      {
+        id: "v-fixture",
+        slug: "fixture-vendor",
+        name: "Fixture Vendor",
+        displayName: "Fixture Vendor",
+        category: "HVAC",
+        services: [],
+        website: null,
+        phone: null,
+        phoneHref: null,
+        email: null,
+        address: null,
+        serviceArea: null,
+        hours: null,
+        founded: null,
+        license: null,
+        blurb: "",
+        listingTier: "basic",
+        preferred: false,
+        claimed: false,
+        pipelineStage: "founding-pitch",
+        mrr: 0,
+        verifiedLicense: false,
+      },
+      [],
+    );
+    assert.equal(containsRawStageSlug(sample.why), false);
+    assert.equal(sample.why.includes("Founding Pitch"), true);
+    for (const stage of PIPELINE_STAGES) {
+      assert.equal(containsRawStageSlug(vendorStageLabel(stage)), false);
     }
   });
 });

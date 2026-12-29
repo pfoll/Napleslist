@@ -16,6 +16,7 @@ import {
   parseVendorDecisionMakersPayload,
   planVendorDecisionMakerImport,
   resetVendorDecisionMakersMemoryForTests,
+  resolveOutreachChannel,
   saveVendorDecisionMakers,
   scoreCompanyMatch,
   type VendorDecisionMakerRecord,
@@ -327,6 +328,107 @@ describe("private vendor decision makers", () => {
     assert.equal(officeCard.badge, "Verified decision maker");
     assert.equal(officeCard.name, "Kurt Mills");
     assert.equal(firstNameFromContact("Kurt Mills"), "Kurt");
+  });
+
+  it("uses one resolveOutreachChannel path for Focus, Vendors, and readiness", () => {
+    const directVendor = sampleVendor({
+      slug: "fixture-direct-email",
+      displayName: "Fixture Direct Email Co",
+      phone: "(239) 555-9001",
+      email: null,
+    });
+    const officeOnlyVendor = sampleVendor({
+      slug: "fixture-office-email",
+      displayName: "Fixture Office Email Co",
+      phone: "(239) 555-9002",
+      email: null,
+    });
+    const phoneOnlyVendor = sampleVendor({
+      slug: "fixture-phone-only",
+      displayName: "Fixture Phone Only Co",
+      phone: "(239) 555-9003",
+      email: null,
+    });
+
+    const directDm: VendorDecisionMakerRecord = {
+      vendorSlug: "fixture-direct-email",
+      companyName: "Fixture Direct Email Co",
+      contactName: "Casey Direct",
+      contactRole: "Owner",
+      email: "casey@fixture-direct.example",
+      emailType: "direct",
+      phone: "(239) 555-9001",
+      recommendedChannel: "email",
+      personalizationHook: null,
+    };
+    const officeDm: VendorDecisionMakerRecord = {
+      vendorSlug: "fixture-office-email",
+      companyName: "Fixture Office Email Co",
+      contactName: "George Office",
+      contactRole: "Director",
+      email: null,
+      emailType: "none",
+      officeEmail: "office@fixture-office.example",
+      phone: "(239) 555-9002",
+      recommendedChannel: "sms",
+      personalizationHook: null,
+    };
+    const phoneDm: VendorDecisionMakerRecord = {
+      vendorSlug: "fixture-phone-only",
+      companyName: "Fixture Phone Only Co",
+      contactName: null,
+      contactRole: null,
+      email: null,
+      emailType: "none",
+      phone: "(239) 555-9003",
+      recommendedChannel: "sms",
+      personalizationHook: null,
+    };
+
+    for (const [vendor, dm] of [
+      [directVendor, directDm],
+      [officeOnlyVendor, officeDm],
+      [phoneOnlyVendor, phoneDm],
+    ] as const) {
+      const focus = resolveOutreachChannel(vendor, dm);
+      const vendorsDrawer = resolveOutreachChannel(vendor, dm);
+      assert.deepEqual(focus, vendorsDrawer);
+      assert.equal(defaultChannelFromDecisionMaker(dm, vendor), focus.channel);
+      assert.equal(
+        decisionMakerCardFromRecord(dm, vendor).emailTypeBadge,
+        focus.readinessLabel,
+      );
+      assert.equal(emailTypeBadgeFor(dm, null, vendor), focus.readinessLabel);
+    }
+
+    const direct = resolveOutreachChannel(directVendor, directDm);
+    assert.equal(direct.channel, "email");
+    assert.equal(direct.target, "casey@fixture-direct.example");
+    assert.equal(direct.greetingName, "Casey");
+    assert.equal(direct.readinessLabel, "Direct Email");
+
+    const officeResolved = resolveOutreachChannel(officeOnlyVendor, officeDm);
+    assert.equal(officeResolved.channel, "email");
+    assert.equal(officeResolved.target, "office@fixture-office.example");
+    assert.equal(officeResolved.greetingName, "George");
+    assert.equal(officeResolved.readinessLabel, "Office Email");
+    assert.equal(
+      decisionMakerCardFromRecord(officeDm, officeOnlyVendor).email,
+      "office@fixture-office.example",
+    );
+
+    const phone = resolveOutreachChannel(phoneOnlyVendor, phoneDm);
+    assert.equal(phone.channel, "sms");
+    assert.equal(phone.target, "(239) 555-9003");
+    assert.equal(phone.readinessLabel, "Phone-only · Quo");
+
+    const readiness = buildContactReadinessWithEnrichment(
+      [directVendor, officeOnlyVendor, phoneOnlyVendor],
+      [directDm, officeDm, phoneDm],
+    );
+    assert.equal(readiness.directEmailReady, 1);
+    assert.equal(readiness.officeEmailReady, 1);
+    assert.equal(readiness.phoneOnlyQuoReady, 1);
   });
 
   it("builds contact readiness from private enrichment", () => {

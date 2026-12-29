@@ -1,4 +1,9 @@
 import { PUBLIC_CONCIERGE_PHONE, PUBLIC_CONCIERGE_PHONE_HREF } from "@/lib/public-contact";
+import {
+  FOUNDING_CLASS_DATE,
+  daysUntilFoundingClass,
+  todayIso,
+} from "@/lib/studio-dates";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import type { AgentDeliverable, DeliverableChannel, Vendor } from "@/lib/types";
 
@@ -7,8 +12,12 @@ export type OutreachChannel = "email" | "sms" | "call";
 
 export const QUO_FROM_LABEL = `Quo ${PUBLIC_CONCIERGE_PHONE}`;
 export const QUO_FROM_HREF = PUBLIC_CONCIERGE_PHONE_HREF;
-export const QUO_SMS_STATUS_NOTE = "A2P 10DLC unlocks Jan 4 · Outreach opens Jan 15";
-export const SMS_CHAR_LIMIT = 320;
+/** @deprecated Prefer quoSmsStatusNote(); kept for string-search guards in tests. */
+export const QUO_SMS_STATUS_NOTE = "Sending opens Jan 15";
+/** Max SMS segments (GSM-7 160/153 or UCS-2 70/67). */
+export const SMS_MAX_SEGMENTS = 2;
+/** Soft char cap for the textarea (2 concatenated GSM-7 segments = 306). */
+export const SMS_CHAR_LIMIT = 306;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 const PHONE_DIGIT_RE = /\d/g;
@@ -191,9 +200,34 @@ export function countSmsSegments(body: string): SmsMetrics {
     chars: displayChars,
     segments,
     encoding,
-    overLimit: displayChars > SMS_CHAR_LIMIT,
+    overLimit: segments > SMS_MAX_SEGMENTS,
     label: `${displayChars} chars · ${segments} SMS segment${segments === 1 ? "" : "s"}`,
   };
+}
+
+/**
+ * Neutral pre-send status for Quo SMS drawers. Dynamic off the Founding Class
+ * date so the label disappears once outreach is open.
+ */
+export function quoSmsStatusNote(today: string = todayIso()): string | null {
+  if (daysUntilFoundingClass(today) <= 0) return null;
+  const [, month, day] = FOUNDING_CLASS_DATE.split("-");
+  const monthIndex = Number(month) - 1;
+  const monthLabel = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ][monthIndex] ?? "Jan";
+  return `Sending opens ${monthLabel} ${Number(day)}`;
 }
 
 export function stripEmDashes(value: string): string {
@@ -374,12 +408,35 @@ export function profileUrlFor(vendor: Pick<Vendor, "slug">): string {
   return `https://napleslist.com/services/${vendor.slug}`;
 }
 
-/** Concise SMS-ready founding copy (<= 320 chars, zero em dashes). */
+/**
+ * Concise SMS-ready founding copy. Enforced to <= 2 SMS segments
+ * (GSM-7 160/153 rules; UCS-2 if non-GSM chars). Zero em dashes.
+ */
 export function buildQuoSmsDraft(vendor: Pick<Vendor, "displayName" | "category" | "slug">): string {
-  const body = stripEmDashes(
-    `Patrick with Naples List. ${vendor.displayName} is live on the ${vendor.category} list: ${profileUrlFor(vendor)}. Founding Preferred $99/mo (capped at 3) opens Jan 15. Hold a seat through Jan 31?`,
+  const shortName =
+    vendor.displayName.length > 28
+      ? `${vendor.displayName.slice(0, 25).trim()}...`
+      : vendor.displayName;
+  const candidates = [
+    `Patrick, Naples List. ${shortName} is live: ${profileUrlFor(vendor)}. Founding Preferred $99/mo opens Jan 15. Hold a seat?`,
+    `Patrick, Naples List. ${shortName} is live on napleslist.com. Founding Preferred $99/mo opens Jan 15. Hold a seat?`,
+    `Patrick, Naples List. ${shortName}: founding Preferred $99/mo opens Jan 15. Reply to hold a seat.`,
+  ];
+  for (const candidate of candidates) {
+    const body = stripEmDashes(candidate);
+    if (countSmsSegments(body).segments <= SMS_MAX_SEGMENTS) return body;
+  }
+  const fallback = stripEmDashes(
+    `Patrick, Naples List. Founding Preferred $99/mo opens Jan 15. Hold a seat for ${shortName}?`,
   );
-  return body.length <= SMS_CHAR_LIMIT ? body : body.slice(0, SMS_CHAR_LIMIT).trim();
+  let trimmed = fallback;
+  while (
+    trimmed.length > 40 &&
+    countSmsSegments(trimmed).segments > SMS_MAX_SEGMENTS
+  ) {
+    trimmed = trimmed.slice(0, Math.max(40, trimmed.length - 12)).trim();
+  }
+  return trimmed;
 }
 
 /** Tight 3-bullet call script / opener for Quo Call mode. */

@@ -544,12 +544,60 @@ export function VendorStudio({
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile (<640px): stacked cards so Stage, Tier, and Action stay visible. */}
+            <div className="space-y-2 p-3 sm:hidden" data-testid="vendor-card-list">
+              {pagedVendors.map((vendor) => {
+                const active = selected?.id === vendor.id;
+                return (
+                  <article
+                    key={vendor.id}
+                    className={`rounded-[12px] border border-[var(--nl-border)] p-3.5 transition ${
+                      active
+                        ? "bg-[rgba(14,86,100,0.05)]"
+                        : "bg-white"
+                    }`}
+                    data-testid="vendor-list-item"
+                    data-stage={vendor.pipelineStage}
+                    data-paid={isPaidVendor(vendor) ? "true" : "false"}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-[var(--nl-ink)]">
+                          {vendor.displayName}
+                        </p>
+                        <p className="mt-0.5 text-[12px] text-[var(--nl-ink-2)]">
+                          {vendor.category}
+                        </p>
+                      </div>
+                      <button
+                        className="shrink-0 text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                        type="button"
+                        data-testid="vendor-open-drawer"
+                        onClick={() => openDrawer(vendor.id)}
+                      >
+                        Inspect →
+                      </button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <span className="inline-flex rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                        {vendorStageLabel(vendor.pipelineStage)}
+                      </span>
+                      <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] text-[var(--nl-ink)]">
+                        {tierLabel(vendor)}
+                        {vendor.pipelineStage === "founding-pitch" ? " · Founding" : ""}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto sm:block">
               <table className="min-w-full border-collapse text-left" data-testid="vendor-table">
                 <thead className="bg-[var(--nl-surface-subtle)]">
                   <tr className="border-b border-[var(--nl-border)] text-[11px] uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
                     <th className="min-w-[260px] px-4 py-2.5 font-semibold">Vendor</th>
-                    <th className="hidden px-2 py-2.5 font-semibold sm:table-cell">Trade</th>
+                    <th className="px-2 py-2.5 font-semibold">Trade</th>
                     <th className="px-2 py-2.5 font-semibold">Stage</th>
                     <th className="hidden px-2 py-2.5 font-semibold md:table-cell">Tier</th>
                     <th className="hidden px-2 py-2.5 font-semibold lg:table-cell">License</th>
@@ -575,11 +623,8 @@ export function VendorStudio({
                           <div className="truncate text-[13.5px] font-medium text-[var(--nl-ink)]">
                             {vendor.displayName}
                           </div>
-                          <div className="mt-0.5 truncate text-[11px] text-[var(--nl-ink-3)] sm:hidden">
-                            {vendor.category}
-                          </div>
                         </td>
-                        <td className="hidden px-2 py-2 sm:table-cell">
+                        <td className="px-2 py-2">
                           <span className="inline-flex max-w-[120px] truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
                             {vendor.category}
                           </span>
@@ -905,7 +950,7 @@ function OverviewTab({
         >
           {STAGES.map((stage) => (
             <option key={stage} value={stage}>
-              {stage}
+              {vendorStageLabel(stage)}
             </option>
           ))}
         </select>

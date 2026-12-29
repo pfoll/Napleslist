@@ -68,7 +68,9 @@ async function runViewport(browser, viewport) {
     ok(!body.includes("Application error"), `${route} application error`);
     ok(!body.includes("—"), `${route} contains em dash`);
     ok(!body.includes("Closes Jan 2"), `${route} contains Closes Jan 2`);
-    ok(!/\bJan(?:uary)?\s*2\b/.test(body) || /Jan 15|Jan 31|Jan 4/.test(body), `${route} stale Jan 2`);
+    ok(!/\bJan(?:uary)?\s*2\b/.test(body) || /Jan 15|Jan 31/.test(body), `${route} stale Jan 2`);
+    ok(!body.includes("A2P 10DLC"), `${route} still mentions A2P 10DLC`);
+    ok(!body.includes("Jan 4"), `${route} still mentions Jan 4`);
     summary.routes[route] = response.status();
   }
 
@@ -148,7 +150,9 @@ async function runViewport(browser, viewport) {
   ok((await page.getByTestId("vendor-outreach-save-hey").count()) === 0, "SMS mode still shows HEY CTA");
   const draftsBody = await page.getByTestId("vendor-drawer").innerText();
   ok(!draftsBody.includes("Closes Jan 2"), "drawer has Closes Jan 2");
-  ok(!draftsBody.includes("Jan 2") || /Jan 15|Jan 31|Jan 4/.test(draftsBody), "drawer stale Jan 2");
+  ok(!draftsBody.includes("Jan 2") || /Jan 15|Jan 31/.test(draftsBody), "drawer stale Jan 2");
+  ok(!draftsBody.includes("A2P 10DLC"), "drawer still mentions A2P 10DLC");
+  ok(!draftsBody.includes("Jan 4"), "drawer still mentions Jan 4");
   ok(/Decision Maker|Generic company line|Verified decision maker/.test(draftsBody), "missing Decision Maker");
 
   if (viewport.width >= 1400) {

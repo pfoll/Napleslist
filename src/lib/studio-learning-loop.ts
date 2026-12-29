@@ -46,7 +46,44 @@ export function completedReviewDecisions(
     .slice(0, 3);
 }
 
-function decisionLabel(decision: DecisionRecord): string {
+function looksLikeInternalId(value: string): boolean {
+  return /^(v-|ex-|d-)/i.test(value) || /^v-\d+$/i.test(value);
+}
+
+function readableEntityLabel(
+  decision: DecisionRecord,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[],
+): string {
+  const raw = String(decision.entityId ?? "").trim();
+  if (raw && !looksLikeInternalId(raw)) return raw;
+
+  const byVendor = vendors.find(
+    (vendor) =>
+      vendor.id === raw ||
+      vendor.slug === raw ||
+      vendor.displayName === raw ||
+      vendor.name === raw,
+  );
+  if (byVendor) return byVendor.displayName;
+
+  const byException = exceptions.find(
+    (item) =>
+      item.id === decision.exceptionId ||
+      item.entityId === raw ||
+      item.id === raw,
+  );
+  if (byException?.entityLabel) return byException.entityLabel;
+  if (byException?.title) return byException.title;
+
+  return "a Studio action";
+}
+
+function decisionLabel(
+  decision: DecisionRecord,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[],
+): string {
   const verb =
     decision.patrickDecision === "approve"
       ? "Approved"
@@ -55,7 +92,7 @@ function decisionLabel(decision: DecisionRecord): string {
         : decision.patrickDecision === "defer"
           ? "Skipped"
           : "Rejected";
-  return `${verb} ${decision.entityId || decision.exceptionId}`;
+  return `${verb} ${readableEntityLabel(decision, vendors, exceptions)}`;
 }
 
 /**
@@ -76,7 +113,9 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
   const pendingDrafts = Math.max(0, input.reviewCount);
 
   if (decisions.length > 0) {
-    const labels = decisions.map(decisionLabel).slice(0, 3);
+    const labels = decisions
+      .map((item) => decisionLabel(item, input.vendors, input.exceptions))
+      .slice(0, 3);
     insights.push({
       id: "recent-decisions",
       title: `Last ${labels.length} review decision${labels.length === 1 ? "" : "s"}`,

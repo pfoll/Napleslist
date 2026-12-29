@@ -1,5 +1,6 @@
 import { scarcityGrid } from "@/lib/scarcity";
 import type { ExceptionItem, ExceptionStatus, Vendor } from "@/lib/types";
+import { vendorStageLabel } from "@/lib/vendor-stage-filter";
 
 const ACTED_ON_STATUSES = new Set<ExceptionStatus>([
   "approved",
@@ -58,7 +59,7 @@ export function foundingPitchException(vendor: Vendor, vendors: Vendor[]): Excep
     entityId: vendor.id,
     entityLabel: vendor.displayName,
     title: `${vendor.displayName} is ready for a founding pitch`,
-    why: `${vendor.displayName} is a basic ${vendor.category} listing in the founding-pitch pipeline and does not yet have an open outreach exception. ${vendor.category} still has ${anchorsOpen} Anchor and ${preferredOpen} Preferred seats open.`,
+    why: `${vendor.displayName} is a basic ${vendor.category} listing in the ${vendorStageLabel("founding-pitch")} pipeline and does not yet have an open outreach exception. ${vendor.category} still has ${anchorsOpen} Anchor and ${preferredOpen} Preferred seats open.`,
     confidence: 0.86,
     evidence: [
       { label: "Public profile", href: `/services/${vendor.slug}` },

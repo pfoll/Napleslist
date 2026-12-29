@@ -125,6 +125,67 @@ describe("studio learning loop", () => {
     );
   });
 
+  it("hides internal record IDs in What Studio learned copy", () => {
+    const vendors = seedVendors as Vendor[];
+    const terra =
+      vendors.find((vendor) => vendor.slug === "terra-garden-solutions") ??
+      ({
+        id: "v-1798326579065",
+        slug: "terra-garden-solutions",
+        displayName: "Terra Garden Solutions",
+      } as Vendor);
+    const decisions: DecisionRecord[] = [
+      {
+        id: "d1",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-1",
+        exceptionType: "founding-pitch",
+        entityId: terra.id,
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+      {
+        id: "d2",
+        timestamp: "2026-12-28T12:05:00.000Z",
+        exceptionId: "ex-2",
+        exceptionType: "founding-pitch",
+        entityId: "v-nlc2-naples-air-duct-cleaning-pros",
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+    ];
+    const insights = buildLearningLoopInsights({
+      exceptions: [
+        {
+          id: "ex-2",
+          entityId: "v-nlc2-naples-air-duct-cleaning-pros",
+          entityLabel: "Naples Air Duct Cleaning Pros",
+          title: "Founding pitch draft",
+        } as ExceptionItem,
+      ],
+      vendors: [
+        terra,
+        {
+          id: "v-nlc2-naples-air-duct-cleaning-pros",
+          slug: "naples-air-duct-cleaning-pros",
+          displayName: "Naples Air Duct Cleaning Pros",
+        } as Vendor,
+      ],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions,
+    });
+    const detail = insights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(detail.includes("v-1798326579065"), false);
+    assert.equal(detail.includes("v-nlc2-"), false);
+    assert.match(detail, /Terra Garden Solutions|Naples Air Duct Cleaning Pros/);
+  });
+
   it("reacts when paid vendors and review count change", () => {
     const empty = buildLearningLoopInsights({
       exceptions: [],

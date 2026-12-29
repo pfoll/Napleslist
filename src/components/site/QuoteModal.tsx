@@ -52,16 +52,52 @@ export function QuoteModal({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="card w-full max-w-lg p-6">
             <div className="flex items-start justify-between gap-4">
-              <h2 className="font-serif text-3xl">Ask {vendorName} to call</h2>
+              <h2 className="font-serif text-3xl">Request a callback from {vendorName}</h2>
               <button className="btn btn-ghost" type="button" onClick={() => setOpen(false)}>
                 Close
               </button>
             </div>
             <form onSubmit={onSubmit} className="mt-5 space-y-3">
-              <input name="name" required placeholder="Your name" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
-              <input name="email" type="email" required placeholder="Email" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
-              <input name="phone" placeholder="Phone" className="min-h-12 w-full rounded-xl border border-[var(--border)] px-4" />
-              <textarea name="message" required placeholder="What do you need?" className="min-h-28 w-full rounded-xl border border-[var(--border)] px-4 py-3" />
+              <label className="block text-sm text-[var(--muted)]">
+                Your name
+                <input
+                  name="name"
+                  required
+                  autoComplete="name"
+                  placeholder="Jane Homeowner"
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 text-[var(--ink)]"
+                />
+              </label>
+              <label className="block text-sm text-[var(--muted)]">
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="hello@napleslist.com"
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 text-[var(--ink)]"
+                />
+              </label>
+              <label className="block text-sm text-[var(--muted)]">
+                Phone
+                <input
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="(239) 555-0100"
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 text-[var(--ink)]"
+                />
+              </label>
+              <label className="block text-sm text-[var(--muted)]">
+                What do you need?
+                <textarea
+                  name="message"
+                  required
+                  placeholder="Briefly describe the job"
+                  className="mt-1.5 min-h-28 w-full rounded-xl border border-[var(--border)] px-4 py-3 text-[var(--ink)]"
+                />
+              </label>
               <button className="btn btn-teal w-full" type="submit">
                 Send request
               </button>
