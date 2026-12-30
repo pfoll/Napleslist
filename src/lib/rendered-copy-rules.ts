@@ -8,10 +8,17 @@ const DINING_RE = /\b(restaurant|dining|dinner|lunch|brunch|eat and drink)\b/i;
 const RATING_RE =
   /aggregateRating|rated\s+\d(?:\.\d+)?\s+stars|\d+\s+Google reviews/i;
 const BRIARWOOD_RE = /\bbriarwood\b/i;
+/** Main HTML matcher: Patrick matches even inside Patrick's / Patrick’s. */
 const ASSOCIATION_RE =
   /\b(Patrick|Follen|founder|I live|I'm a|I am a|our home|about me)\b/i;
 // Case-sensitive so a lowercase "i" in markup does not count as first person.
 const BARE_FIRST_PERSON_RE = /\bI\b/;
+/**
+ * Plain-text-only exemption: the exact vendor business name (ASCII or curly
+ * apostrophe), matched as a whole token, not a prefix.
+ */
+const PLAIN_TEXT_VENDOR_PATRICK_RE =
+  /\bPatrick(?:'|’)s Remodeling And More LLC\b/gi;
 
 export type RenderedCopyViolation = {
   rule: string;
@@ -19,6 +26,8 @@ export type RenderedCopyViolation = {
 };
 
 export const REPORT_ONLY_RENDERED_COPY_RULES = ["vetted-outside-seal"] as const;
+
+export const EXTRA_RENDERED_COPY_PATHS = ["/llms.txt", "/llms-full.txt"] as const;
 
 export function stripEarnedSealBlocks(html: string): string {
   // Allow "vetted" only inside the earned Founding Partner seal copy.
@@ -43,9 +52,25 @@ export function splitRenderableSections(html: string): string[] {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+/** Plain-text proximity windows: each non-empty paragraph and each line. */
+export function splitPlainTextProximityWindows(text: string): string[] {
+  const windows: string[] = [];
+  for (const paragraph of text.split(/\n\s*\n/)) {
+    const trimmed = paragraph.trim();
+    if (!trimmed) continue;
+    windows.push(trimmed);
+    for (const line of trimmed.split("\n")) {
+      const lineTrimmed = line.trim();
+      if (lineTrimmed) windows.push(lineTrimmed);
+    }
+  }
+  return windows;
+}
+
 export function pathKind(pathname: string): {
   isBriarwoodHub: boolean;
   isFounderSurface: boolean;
+  isPlainText: boolean;
 } {
   const path = pathname.toLowerCase();
   const isBriarwoodHub =
@@ -58,11 +83,40 @@ export function pathKind(pathname: string): {
     path.startsWith("/newsletter/") ||
     path.includes("founder") ||
     path.includes("bio");
-  return { isBriarwoodHub, isFounderSurface };
+  const isPlainText =
+    path === "/llms.txt" ||
+    path === "/llms-full.txt" ||
+    path.endsWith(".txt");
+  return { isBriarwoodHub, isFounderSurface, isPlainText };
 }
 
-function sectionHasAssociation(section: string): boolean {
+/** Main HTML association matcher, same as main. */
+export function sectionHasAssociation(section: string): boolean {
   return ASSOCIATION_RE.test(section) || BARE_FIRST_PERSON_RE.test(section);
+}
+
+/**
+ * Plain-text association: scrub the exact vendor business name, then apply
+ * the same HTML matcher. Prefixes such as "Patrick's home" or
+ * "Patrick's Remodeling And More LLCx" are not exempt.
+ */
+export function plainTextSectionHasAssociation(section: string): boolean {
+  const scrubbed = section.replace(PLAIN_TEXT_VENDOR_PATRICK_RE, " ");
+  return sectionHasAssociation(scrubbed);
+}
+
+function briarwoodAssociationWindows(
+  body: string,
+  isPlainText: boolean,
+): string[] {
+  if (isPlainText) return splitPlainTextProximityWindows(body);
+  return splitRenderableSections(body);
+}
+
+function windowHasAssociation(window: string, isPlainText: boolean): boolean {
+  return isPlainText
+    ? plainTextSectionHasAssociation(window)
+    : sectionHasAssociation(window);
 }
 
 export function findRenderedCopyViolations(
@@ -71,7 +125,7 @@ export function findRenderedCopyViolations(
   privacyHashes: readonly string[] = FORBIDDEN_PRIVACY_CONTENT_HASHES,
 ): RenderedCopyViolation[] {
   const violations: RenderedCopyViolation[] = [];
-  const { isBriarwoodHub, isFounderSurface } = pathKind(pathname);
+  const { isBriarwoodHub, isFounderSurface, isPlainText } = pathKind(pathname);
 
   if (html.includes(EM_DASH)) {
     violations.push({ rule: "em-dash", detail: "contains an em dash" });
@@ -113,13 +167,14 @@ export function findRenderedCopyViolations(
       });
     }
     if (!isBriarwoodHub) {
-      for (const section of splitRenderableSections(html)) {
-        if (!BRIARWOOD_RE.test(section)) continue;
-        if (sectionHasAssociation(section)) {
+      for (const window of briarwoodAssociationWindows(html, isPlainText)) {
+        if (!BRIARWOOD_RE.test(window)) continue;
+        if (windowHasAssociation(window, isPlainText)) {
           violations.push({
             rule: "briarwood-association",
-            detail:
-              "Briarwood appears in the same section as a founder or first-person tie",
+            detail: isPlainText
+              ? "Briarwood appears on the same line or paragraph as a founder or first-person tie"
+              : "Briarwood appears in the same section as a founder or first-person tie",
           });
           break;
         }

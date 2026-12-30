@@ -9,6 +9,7 @@
  *   E2E_BASE_URL=http://127.0.0.1:4311 node --import tsx scripts/rendered-copy-rules-e2e.mjs
  */
 import {
+  EXTRA_RENDERED_COPY_PATHS,
   findRenderedCopyViolations,
   isGatingRenderedCopyRule,
 } from "../src/lib/rendered-copy-rules.ts";
@@ -40,10 +41,16 @@ const locs = [...sitemap.text.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map(
 );
 assert(locs.length > 0, "sitemap contained no URLs");
 
+const pathnames = [
+  ...new Set([
+    ...locs.map(toPathname),
+    ...EXTRA_RENDERED_COPY_PATHS,
+  ]),
+];
+
 const failures = [];
 const reports = [];
-for (const loc of locs) {
-  const pathname = toPathname(loc);
+for (const pathname of pathnames) {
   const page = await get(pathname);
   if (page.status !== 200) {
     failures.push(`${pathname}: HTTP ${page.status}`);
@@ -71,5 +78,5 @@ if (failures.length) {
 }
 
 console.log(
-  `PASS: gating rendered copy rules clean across ${locs.length} sitemap URLs at ${base}`,
+  `PASS: gating rendered copy rules clean across ${pathnames.length} URLs (${locs.length} sitemap + llms) at ${base}`,
 );
