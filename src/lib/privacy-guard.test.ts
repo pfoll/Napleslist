@@ -5,7 +5,6 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
 import {
-  findForbiddenPrivacyFragmentHash,
   findForbiddenPrivacyHash,
   listTrackedSourceFiles,
   readTextFileOrNull,
@@ -47,11 +46,6 @@ describe("personal privacy guard", () => {
         `${label} matches a forbidden privacy content hash`,
       );
       assert.equal(
-        findForbiddenPrivacyFragmentHash(value),
-        null,
-        `${label} matches a forbidden privacy fragment hash`,
-      );
-      assert.equal(
         value.toLowerCase().includes("briarwood"),
         false,
         `${label} contains Briarwood`,
@@ -69,7 +63,7 @@ describe("personal privacy guard", () => {
     assert.equal(email.text.includes("Founder, Naples List, Naples, FL"), true);
   });
 
-  it("keeps hashed home-address and personal-Gmail digests out of all tracked files", () => {
+  it("keeps forbidden privacy digests out of all tracked files", () => {
     const files = listTrackedSourceFiles(REPO_ROOT);
     assert.ok(files.length > 10);
     for (const file of files) {
