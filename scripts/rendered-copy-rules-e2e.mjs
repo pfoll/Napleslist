@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Rendered copy-rule audit against a local next start server.
- * Fetches every sitemap URL. Briarwood, privacy, em dash, dining, and ratings
- * fail the process. Unearned "vetted" is report-only unless
- * RENDERED_COPY_GATE_VETTED=1.
+ * Fetches every sitemap URL. Briarwood, privacy, em dash, dining, ratings,
+ * and unearned "vetted" fail the process when RENDERED_COPY_GATE_VETTED=1.
+ * CI sets that flag. Unset, vetted stays report-only.
  *
  * Usage:
  *   E2E_BASE_URL=http://127.0.0.1:4311 node --import tsx scripts/rendered-copy-rules-e2e.mjs

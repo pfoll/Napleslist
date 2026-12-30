@@ -72,10 +72,10 @@ jobs:
         run: npm run build
 
       - name: Rendered copy rules
-        # Post-build crawl of local next start. Briarwood and privacy rules gate.
-        # Unearned vetted stays report-only until the vetted copy cleanup lands.
+        # Post-build crawl of local next start. Briarwood, privacy, and unearned
+        # vetted all fail the job now that the vetted copy cleanup is on main.
         env:
-          RENDERED_COPY_GATE_VETTED: "0"
+          RENDERED_COPY_GATE_VETTED: "1"
         run: npm run test:e2e:copy-rules
 
       - name: Run unit tests
