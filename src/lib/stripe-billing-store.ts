@@ -92,6 +92,9 @@ function withClaimToken(record: BillingEventRecord): BillingEventRecord {
 }
 
 export function createMemoryBillingDedupeStore(): BillingDedupeStore {
+  // Each memory store starts empty. The map is process-global, so a new store
+  // must not inherit processed reconcile/webhook ids from a previous test run.
+  memoryMap().clear();
   return {
     async claimEvent(eventId, record) {
       const map = memoryMap();
@@ -238,9 +241,11 @@ export function getBillingDedupeStore(
 
 export function setBillingDedupeStoreForTests(store: BillingDedupeStore | null): void {
   const g = globalThis as BillingGlobals;
+  // Always drop leftover claims. Passing a new store used to leave the global
+  // map intact, so later runs skipped already-processed reconcile event ids.
+  memoryMap().clear();
   if (!store) {
     delete g.__naplesBillingDedupe;
-    memoryMap().clear();
     return;
   }
   g.__naplesBillingDedupe = store;
