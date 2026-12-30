@@ -1034,7 +1034,7 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     });
     // Atomic charge-level dedupe: the real write removes any synthesized companion
     // in the same commit, so both rows never remain.
-    let refunds = await listStripeRefunds();
+    const refunds = await listStripeRefunds();
     assert.equal(refunds.length, 1);
     assert.equal(refunds[0]?.id, "re_cleanup");
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
