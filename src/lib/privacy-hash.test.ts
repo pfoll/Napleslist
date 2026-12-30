@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
+  FORBIDDEN_PRIVACY_CONTENT_HASH_COUNT,
   FORBIDDEN_PRIVACY_CONTENT_HASHES,
   findForbiddenPrivacyHash,
   normalizePrivacyText,
@@ -8,24 +12,30 @@ import {
 } from "./privacy-hash";
 
 describe("privacy hash matcher", () => {
-  it("normalizes case and collapsed whitespace before hashing", () => {
-    assert.equal(normalizePrivacyText("  Alpha\nBeta\t "), "alpha beta");
+  it("normalizes case, spacing, and punctuation before hashing", () => {
+    assert.equal(normalizePrivacyText("  Alpha,\nBeta\t "), "alpha beta");
     assert.equal(
       privacySha256Hex("Alpha Beta"),
-      privacySha256Hex("  alpha   beta "),
+      privacySha256Hex("  alpha,   beta "),
     );
   });
 
-  it("detects a synthetic forbidden phrase by hash without storing plaintext secrets", () => {
-    const probe = "synthetic privacy probe phrase";
-    const digest = privacySha256Hex(probe);
-    const hit = findForbiddenPrivacyHash(`prefix ${probe} suffix`, [digest]);
-    assert.equal(hit, digest);
+  it("catches a planted case and spacing variant in a temp file", () => {
+    const digest = privacySha256Hex("221B Example Lane");
+    const dir = mkdtempSync(join(tmpdir(), "privacy-hash-"));
+    const planted = join(dir, "note.txt");
+    writeFileSync(planted, "site note: 221b   EXAMPLE, lane\n", "utf8");
+    const text = readFileSync(planted, "utf8");
+    assert.equal(findForbiddenPrivacyHash(text, [digest]), digest);
     assert.equal(findForbiddenPrivacyHash("clean napleslist copy", [digest]), null);
   });
 
-  it("keeps committed forbidden digests shaped like sha256 hex", () => {
-    assert.ok(FORBIDDEN_PRIVACY_CONTENT_HASHES.length >= 2);
+  it("keeps the committed forbidden digest list non-empty at the expected count", () => {
+    assert.ok(FORBIDDEN_PRIVACY_CONTENT_HASHES.length > 0);
+    assert.equal(
+      FORBIDDEN_PRIVACY_CONTENT_HASHES.length,
+      FORBIDDEN_PRIVACY_CONTENT_HASH_COUNT,
+    );
     for (const digest of FORBIDDEN_PRIVACY_CONTENT_HASHES) {
       assert.match(digest, /^[a-f0-9]{64}$/);
     }

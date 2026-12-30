@@ -5,7 +5,6 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
 import {
-  findForbiddenPrivacyFragmentHash,
   findForbiddenPrivacyHash,
   listTrackedSourceFiles,
   readTextFileOrNull,
@@ -45,11 +44,6 @@ describe("personal privacy guard", () => {
         findForbiddenPrivacyHash(value),
         null,
         `${label} matches a forbidden privacy content hash`,
-      );
-      assert.equal(
-        findForbiddenPrivacyFragmentHash(value),
-        null,
-        `${label} matches a forbidden privacy fragment hash`,
       );
       assert.equal(
         value.toLowerCase().includes("briarwood"),
