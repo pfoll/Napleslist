@@ -24,16 +24,26 @@ import {
 import { signStripePayload, verifyStripeSignature } from "@/lib/stripe-signature";
 import {
   commitStripeProcessing,
+  createStoreInstanceForTests,
   listExceptions,
   listStripePayments,
   listStripeRefunds,
   listStripeSubscriptions,
   listVendors,
   mutateNaplesListState,
+  ready,
   resetNaplesListStoreMemoryForTests,
   revenueSummary,
+  runWithStoreInstanceForTests,
+  setStripeCommitCasRetryForTests,
   upsertVendor,
 } from "@/lib/store";
+import { createMemoryOpsStore } from "@/lib/ops-backend-memory";
+import { setOpsStoreForTests } from "@/lib/ops-backend";
+import {
+  resetStripeRefundGateMemoryForTests,
+  setStripeRefundGateForTests,
+} from "@/lib/stripe-refund-gate";
 import { resetBlobAccessForTests } from "@/lib/blob-access";
 import type { Vendor } from "@/lib/types";
 
@@ -43,6 +53,10 @@ const originalEnv = { ...process.env };
 afterEach(() => {
   resetBlobAccessForTests();
   resetNaplesListStoreMemoryForTests();
+  setOpsStoreForTests(null);
+  setStripeRefundGateForTests(null);
+  resetStripeRefundGateMemoryForTests();
+  setStripeCommitCasRetryForTests(true);
   setBillingDedupeStoreForTests(null);
   setStripeProcessFaultForTests(null);
   resetLeadAlertsForTests();
@@ -1169,5 +1183,121 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
         assert.equal(refunds.filter((row) => !isSynthesizedChargeRefundId(row.id)).length, 1);
       }
     }
+  });
+
+  it("two store instances keep the real refund when charge.refunded overlaps refund.created", async () => {
+    const seeded = await ready();
+    const inner = createMemoryOpsStore();
+    await inner.put("ops/napleslist-state.json", JSON.stringify(seeded));
+
+    let releaseStaleWrite!: () => void;
+    const staleWriteHeld = new Promise<void>((resolve) => {
+      releaseStaleWrite = resolve;
+    });
+    let staleWriteEntered = false;
+    let holdNextCompareAndSet = false;
+    const compareAndSet = inner.compareAndSet.bind(inner);
+    setOpsStoreForTests({
+      ...inner,
+      id: "memory-test",
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+      compareAndSet: async (key, expectedRevision, text) => {
+        if (holdNextCompareAndSet) {
+          holdNextCompareAndSet = false;
+          staleWriteEntered = true;
+          await staleWriteHeld;
+        }
+        return compareAndSet(key, expectedRevision, text);
+      },
+    });
+    resetNaplesListStoreMemoryForTests();
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    resetStripeRefundGateMemoryForTests();
+
+    const chargeId = "ch_two_instance";
+    const pi = "pi_two_instance";
+    const paid = await processStripeEvent({
+      id: "evt_pay_two_instance",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_two_instance",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 2500,
+          payment_intent: pi,
+        },
+      },
+    });
+    assert.equal(paid.handled, true);
+    await mutateNaplesListState((state) => {
+      const payment = state.stripePayments[0];
+      if (payment) payment.chargeId = chargeId;
+    });
+
+    const stale = createStoreInstanceForTests();
+    const writer = createStoreInstanceForTests();
+    await runWithStoreInstanceForTests(stale, () => ready());
+
+    holdNextCompareAndSet = true;
+    const staleRun = runWithStoreInstanceForTests(stale, () =>
+      processStripeEvent({
+        id: "evt_charge_two_instance",
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+    const started = Date.now();
+    while (!staleWriteEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error("stale charge.refunded did not reach persist");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const writerResult = await runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: "evt_re_two_instance",
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "re_two_instance",
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+    releaseStaleWrite();
+    const staleResult = await staleRun;
+
+    assert.equal(writerResult.handled, true);
+    assert.equal(staleResult.handled, true);
+
+    const reader = createStoreInstanceForTests();
+    const refunds = await runWithStoreInstanceForTests(reader, () => listStripeRefunds());
+    assert.equal(
+      refunds.some((row) => row.id === "re_two_instance"),
+      true,
+    );
+    assert.equal(
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
   });
 });
