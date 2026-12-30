@@ -408,6 +408,7 @@ export function buildSitemapEntries(
       priority: 0.8,
     },
     { url: absoluteUrl("/cheat-sheet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/price-index"), lastModified: "2026-12-30", changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteUrl("/privacy"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/terms"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/how-we-vet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },

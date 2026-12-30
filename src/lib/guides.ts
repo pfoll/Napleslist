@@ -165,6 +165,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Collier County hiring checklist",
         paragraphs: [
           "Look up the CAC license on myfloridalicense.com, ask for insurance, and get the repair or replacement scope in writing before anyone recovers refrigerant.",
+          "See what AC changeout permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#ac-replacement).",
         ],
         bullets: [
           "Confirm the quote includes the permit if the condenser, air handler, or line set is replaced.",
@@ -234,6 +235,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Collier County hiring checklist",
         paragraphs: [
           "Ask what a weekly visit includes, whether chemicals are billed separately, and who is licensed if the job includes electrical or heater work.",
+          "See what new-pool permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#pool-new-construction).",
         ],
         bullets: [
           "Get the visit frequency, chemical policy, and filter-clean interval in writing.",
@@ -303,6 +305,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Collier County hiring checklist",
         paragraphs: [
           "Roof repair and replacement generally need a Florida licensed contractor and a permit. Look up the license on myfloridalicense.com and ask who meets the inspector.",
+          "See what roof replacement permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#roof-replacement).",
         ],
         bullets: [
           "Get photos, a written repair map, and the permit plan before work starts.",
@@ -372,6 +375,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Collier County hiring checklist",
         paragraphs: [
           "Look up the CFC or plumbing license on myfloridalicense.com when the work requires it, and ask who pulls the permit for a water heater replacement.",
+          "See what water heater permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#water-heater-replacement).",
         ],
         bullets: [
           "Get the diagnosis, parts, and permit plan in writing.",
@@ -775,6 +779,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Collier County hiring checklist",
         paragraphs: [
           "Ask for Florida Product Approval numbers, a permit plan, and HOA or ARC approval before fabrication. Compare [hurricane shutter installers in Naples](/services/category/hurricane-shutters).",
+          "See what shutter and storm-protection permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#shutters-storm-protection).",
         ],
         bullets: [
           "Get an opening-by-opening quote, not a single per-square-foot teaser.",
@@ -913,6 +918,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         heading: "Hiring checklist",
         paragraphs: [
           "Confirm the contractor will pull the permit, look up the Florida license, and secure HOA approval for color and grid pattern. The Collier County PRSD permit checklist requires Florida Product Approval or Miami-Dade NOA numbers. Confirm an active Florida contractor license under s. 489.105 on myfloridalicense.com.",
+          "See what window and door permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#windows-doors-only).",
         ],
         bullets: [
           "Get sizes, frame color, glass package, and hardware in writing.",
@@ -1560,6 +1566,7 @@ export const HOMEOWNER_GUIDES: HomeownerGuide[] = [
         paragraphs: [
           "Florida licenses air conditioning contractors through DBPR. A Class A air conditioning contractor is unlimited in system size. A Class B air conditioning contractor is limited to 25 tons of cooling and 500,000 Btu of heating in any one system, which covers typical residential work. Look up the license on myfloridalicense.com, confirm it is current and active, and ask for proof of insurance.",
           "A full AC changeout needs a mechanical permit. In unincorporated Collier County, a like-for-like replacement of 5 tons or less in a single-family home can be self-issued on the county portal as an A/C Replacement permit (PRAR). Homes inside City of Naples limits are permitted by the city, which also requires mechanical equipment to be screened from view to the full height of the equipment.",
+          "See what AC changeout permits in unincorporated Collier County were declared to cost in the [Naples Home Price Index](/price-index#ac-replacement).",
           "The federal Section 25C Energy Efficient Home Improvement Credit ended for equipment placed in service after December 31, 2025, so a 2026 replacement does not qualify. FPL lists a $200 instant rebate for FPL residential customers who replace both indoor and outdoor units with a system rated SEER2 15.2 or higher, installed by an FPL Participating Independent Contractor. Some Collier County communities, including Marco Island and Immokalee, are served by LCEC, so check your electric bill.",
         ],
         bullets: [

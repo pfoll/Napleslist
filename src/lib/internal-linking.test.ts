@@ -157,6 +157,7 @@ describe("internal linking hubs", () => {
       "/neighborhoods/golden-gate-estates",
       "/neighborhoods/marco-island",
       "/cheat-sheet",
+      "/price-index",
       "/terms",
       "/privacy",
       "/faq",

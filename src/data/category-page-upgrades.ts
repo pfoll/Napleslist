@@ -51,6 +51,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
         href: "/guides/pool-service-repair-cost",
       },
       {
+        label: "Naples Home Price Index: median declared pool permit values",
+        href: "/price-index#pool-new-construction",
+      },
+      {
         label: "Snowbird house-closing checklist",
         href: "/guides/snowbird-house-closing-checklist",
       },
@@ -98,6 +102,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Plumbing and water heater cost guide",
         "href": "/guides/plumbing-water-heater-cost"
+      },
+      {
+        "label": "Naples Home Price Index: median declared water heater permit values",
+        "href": "/price-index#water-heater-replacement"
       },
       {
         "label": "Water damage restoration cost guide",
@@ -257,6 +265,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Impact windows and doors cost guide",
         "href": "/guides/impact-windows-doors-cost"
+      },
+      {
+        "label": "Naples Home Price Index: median declared shutter permit values",
+        "href": "/price-index#shutters-storm-protection"
       },
       {
         "label": "Naples hurricane-season prep checklist",
@@ -537,6 +549,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
         "href": "/guides/impact-window-rebates-naples-florida"
       },
       {
+        "label": "Naples Home Price Index: median declared window and door permit values",
+        "href": "/price-index#windows-doors-only"
+      },
+      {
         "label": "Hurricane shutter cost guide",
         "href": "/guides/hurricane-shutters-cost"
       }
@@ -588,6 +604,10 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "The $5,000 AC rule guide",
         "href": "/guides/5000-ac-rule-naples-florida"
+      },
+      {
+        "label": "Naples Home Price Index: median declared AC changeout permit values",
+        "href": "/price-index#ac-replacement"
       },
       {
         "label": "Air duct and dryer vent cleaning cost guide",

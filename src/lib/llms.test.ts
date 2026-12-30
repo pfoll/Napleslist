@@ -86,6 +86,7 @@ describe("llms.txt builders", () => {
     assert.equal(text.includes("https://napleslist.com/llms-full.txt"), true);
     assert.equal(text.includes("https://napleslist.com/guides"), true);
     assert.equal(text.includes("## Homeowner cheat sheet"), true);
+    assert.equal(text.includes("## Naples Home Price Index"), true);
     for (const entry of LLMS_CHEAT_SHEET_ENTRIES) {
       assert.equal(
         text.includes(`https://napleslist.com${entry.path}`),
@@ -94,6 +95,7 @@ describe("llms.txt builders", () => {
       );
       assert.equal(text.includes(entry.description), true, entry.description);
     }
+    assert.equal(text.includes("https://napleslist.com/price-index"), true);
     assert.equal(neighborhoods.length, 9);
     assert.equal(guides.length, 24);
     assert.equal(text.includes("### How much do hurricane shutters cost in Naples?"), true);

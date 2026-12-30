@@ -94,6 +94,29 @@ function cheatSheetLines(): string[] {
   ];
 }
 
+function priceIndexLines(includeTable: boolean): string[] {
+  const lines = [
+    "## Naples Home Price Index",
+    "",
+    ...LLMS_PRICE_INDEX_ENTRIES.map(
+      (entry) =>
+        `- [${entry.label}](${absoluteUrl(entry.path)}): ${cleanCopy(entry.description)}`,
+    ),
+    "",
+  ];
+  if (includeTable) {
+    lines.push("Trailing 12 months (December 2025 through November 2026), median declared value, unincorporated Collier County:");
+    lines.push("");
+    for (const row of LLMS_PRICE_INDEX_TRAILING_ROWS) {
+      lines.push(
+        `- ${row.label}: median ${row.median}, middle half ${row.iqr}, n ${row.n}`,
+      );
+    }
+    lines.push("");
+  }
+  return lines;
+}
+
 type LlmsQuickAnswer = {
   heading: string;
   answer: string;
@@ -115,6 +138,24 @@ export const LLMS_CHEAT_SHEET_ENTRIES = [
     description:
       "Printable one-page Naples homeowner cheat sheet. No email required.",
   },
+] as const;
+
+export const LLMS_PRICE_INDEX_ENTRIES = [
+  {
+    label: "Naples Home Price Index",
+    path: "/price-index",
+    description:
+      "Quarterly median and middle-half range of declared permit values for residential AC changeouts, roof replacements, water heaters, pools, windows, shutters and screen enclosures in unincorporated Collier County, FL, compiled from Collier County issued building permit records. Includes methodology and CSV downloads.",
+  },
+] as const;
+
+export const LLMS_PRICE_INDEX_TRAILING_ROWS = [
+  { label: "AC changeout", median: "$9,214", iqr: "$7,475 to $11,957", n: "8,002" },
+  { label: "Roof replacement", median: "$20,900", iqr: "$12,000 to $40,832", n: "2,518" },
+  { label: "Water heater", median: "$1,978", iqr: "$1,686 to $2,269", n: "1,669" },
+  { label: "New pool", median: "$68,378", iqr: "$35,000 to $100,000", n: "1,304" },
+  { label: "Windows and doors", median: "$15,520", iqr: "$8,500 to $27,748", n: "3,477" },
+  { label: "Hurricane shutters", median: "$13,894", iqr: "$9,251 to $19,954", n: "1,559" },
 ] as const;
 
 function llmsQuickAnswers(): LlmsQuickAnswer[] {
@@ -233,6 +274,7 @@ export function buildLlmsTxt(
     "",
     ...startHereLines(),
     ...cheatSheetLines(),
+    ...priceIndexLines(false),
     ...quickAnswersLines(),
     "## What Naples List Is & Vetting Standard",
     "",
@@ -324,6 +366,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     "",
     ...startHereLines(),
     ...cheatSheetLines(),
+    ...priceIndexLines(true),
     "## Homeowner guides",
     "",
   ];

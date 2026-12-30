@@ -39,6 +39,7 @@ const pills = [
   { href: "/services/category/home-watch", label: "Home Watch" },
   { href: "/guides", label: "Guides" },
   { href: "/cheat-sheet", label: "Cheat sheet" },
+  { href: "/price-index", label: "Price Index" },
   { href: "/newsletter", label: "Newsletter" },
 ];
 
@@ -214,6 +215,21 @@ export default async function HomePage() {
           <div className="flex flex-wrap gap-3">
             <Link href="/cheat-sheet" className="btn btn-ghost">View the cheat sheet</Link>
             <CheatSheetDownload source="homepage" />
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--border)] py-14">
+        <div className="container-nl flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow">Naples Home Price Index</p>
+            <h2 className="mt-2 font-serif text-3xl">Median declared permit values for Collier County jobs.</h2>
+            <p className="mt-2 max-w-2xl text-[var(--muted)]">
+              AC changeouts, roofs, water heaters, pools, windows, and shutters from county issued-permit records in unincorporated Collier County.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/price-index" className="btn btn-ghost">Open the Price Index</Link>
           </div>
         </div>
       </section>
