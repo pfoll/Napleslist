@@ -7,7 +7,7 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing } from "@/config/pricing";
-import { scarcityGrid } from "@/lib/scarcity";
+import { FOUNDING_SEATS_PER_TRADE, scarcityGrid } from "@/lib/scarcity";
 import {
   FOR_VENDORS_DESCRIPTION,
   FOR_VENDORS_FAQS,
@@ -239,14 +239,20 @@ export default async function ForVendorsPage({
       <section className="band-linen py-16">
         <div className="container-nl">
           <p className="eyebrow">Founding seat scarcity</p>
-          <h2 className="mt-2 font-serif text-4xl">2 Founding Seats Open in every trade.</h2>
+          <h2 className="mt-2 font-serif text-4xl">
+            {FOUNDING_SEATS_PER_TRADE.total} Founding Seats Open in every trade.
+          </h2>
           <p className="mt-3 max-w-3xl text-[var(--muted)]">
-            Each category has 1 Exclusive Category Anchor and 1 Founding Preferred Vendor. That is 2 founding seats total per trade.
+            Each category has {FOUNDING_SEATS_PER_TRADE.anchor} Exclusive Category Anchor and{" "}
+            {FOUNDING_SEATS_PER_TRADE.preferred} Founding Preferred Vendor. That is{" "}
+            {FOUNDING_SEATS_PER_TRADE.total} founding seats total per trade, including Roofing.
+            Seat openness is calculated from live listings. Checkout uses the same Founding Preferred
+            and Anchor Stripe Payment Links for every trade.
           </p>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {seats.map((row) => {
-              const filled = 2 - row.foundingSeatsOpen;
-              const filledPct = (filled / 2) * 100;
+              const filled = FOUNDING_SEATS_PER_TRADE.total - row.foundingSeatsOpen;
+              const filledPct = (filled / FOUNDING_SEATS_PER_TRADE.total) * 100;
               return (
                 <div key={row.category} className="card p-5">
                   <div className="flex items-center justify-between gap-3">

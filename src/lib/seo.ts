@@ -1,5 +1,6 @@
 import { listCategoryGuides } from "@/data/category-guides";
 import { getCategoryPageUpgrade } from "@/data/category-page-upgrades";
+import { listPriceIndexAreaPages } from "@/data/price-index-area-pages-v1";
 import {
   listNeighborhoods,
   neighborhoodAreaServed,
@@ -13,7 +14,7 @@ import {
   categoryToSlug,
   vendorsInCategory,
 } from "@/lib/category-slug";
-import { HOME_WATCH_CATEGORY, PEST_CONTROL_CATEGORY, ROOFING_CATEGORY } from "@/lib/types";
+import { HOME_WATCH_CATEGORY, PEST_CONTROL_CATEGORY } from "@/lib/types";
 import { listHomeownerGuides } from "@/lib/guides";
 import {
   areaServedFromServiceArea,
@@ -40,10 +41,9 @@ export function categoryPageShouldNoindex(
   category: string,
   memberCount: number,
 ): boolean {
-  return (
-    memberCount === 0 &&
-    (category === PEST_CONTROL_CATEGORY || category === ROOFING_CATEGORY)
-  );
+  // Roofing stays indexable once published as a founding-seat trade hub, even
+  // before dedicated roofing listings land. Pest Control stays empty-noindex.
+  return memberCount === 0 && category === PEST_CONTROL_CATEGORY;
 }
 export const HOME_PAGE_DESCRIPTION =
   "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
@@ -438,6 +438,13 @@ export function buildSitemapEntries(
     priority: 0.8,
   }));
 
+  const priceIndexAreaPages = listPriceIndexAreaPages().map((page) => ({
+    url: absoluteUrl(page.path),
+    lastModified: "2026-12-30",
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
   // Demo / sample partner pages stay out of the sitemap (isDemo partners are filtered).
   const realtorPages = listIndexableRealtorPartners().map((partner) => ({
     url: absoluteUrl(realtorConciergePath(partner.slug)),
@@ -451,6 +458,7 @@ export function buildSitemapEntries(
     ...guidePages,
     ...issuePages,
     ...neighborhoodPages,
+    ...priceIndexAreaPages,
     ...categoryPages,
     ...vendorPages,
     ...realtorPages,

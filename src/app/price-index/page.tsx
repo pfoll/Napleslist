@@ -25,6 +25,7 @@ import {
   trailingRowForJob,
   zipsForJob,
 } from "@/lib/price-index";
+import { listPriceIndexAreaPages } from "@/lib/price-index-area-pages";
 import { absoluteUrl, buildBreadcrumbJsonLd } from "@/lib/seo";
 
 const TITLE = "Naples Home Price Index | Naples List";
@@ -395,7 +396,7 @@ export default function PriceIndexPage() {
         </div>
       </section>
 
-      <section className="border-y border-[var(--border)] bg-[#f3ede2] py-12">
+      <section id="methodology" className="scroll-mt-24 border-y border-[var(--border)] bg-[#f3ede2] py-12">
         <div className="container-nl max-w-3xl">
           <h2 className="font-serif text-3xl">Methodology</h2>
           <ul className="mt-6 list-disc space-y-3 pl-5 text-[var(--muted)]">
@@ -508,6 +509,26 @@ export default function PriceIndexPage() {
           </a>
           .
         </p>
+      </section>
+
+      <section className="container-nl py-12">
+        <h2 className="font-serif text-3xl">By neighborhood</h2>
+        <p className="mt-3 max-w-3xl text-[var(--muted)]">
+          Area pages with at least 30 permits in the trailing 12 months, for jobs that map to a Naples List trade hub. Figures are median declared values in unincorporated Collier County.
+        </p>
+        <ul className="mt-6 columns-1 gap-x-10 space-y-2 md:columns-2">
+          {listPriceIndexAreaPages().map((page) => (
+            <li key={page.path} className="break-inside-avoid">
+              <Link href={page.path} className="text-[var(--teal)] underline">
+                {page.jobLabel} in {page.areaLabel}
+              </Link>
+              <span className="text-sm text-[var(--muted)]">
+                {" "}
+                ({formatDeclaredDollars(page.median)}, n {formatPermitCount(page.n)})
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="border-t border-[var(--border)] bg-[#f3ede2] py-12">

@@ -62,6 +62,30 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
         label: "Naples hurricane-season prep checklist",
         href: "/guides/naples-hurricane-season-prep-checklist",
       },
+      {
+        label: "Naples Home Price Index: New pool construction in Central and coastal Naples",
+        href: "/price-index/central-naples/new-pool",
+      },
+      {
+        label: "Naples Home Price Index: New pool construction in East Naples",
+        href: "/price-index/east-naples/new-pool",
+      },
+      {
+        label: "Naples Home Price Index: New pool construction in Golden Gate Estates",
+        href: "/price-index/golden-gate-estates/new-pool",
+      },
+      {
+        label: "Naples Home Price Index: New pool construction in Immokalee and Ave Maria",
+        href: "/price-index/immokalee-ave-maria/new-pool",
+      },
+      {
+        label: "Naples Home Price Index: New pool construction in North Naples",
+        href: "/price-index/north-naples/new-pool",
+      },
+      {
+        label: "Naples Home Price Index: Pool resurfacing in North Naples",
+        href: "/price-index/north-naples/pool-resurfacing",
+      },
     ],
     neighborhoods: [
       { label: "Pelican Bay", href: "/neighborhoods/pelican-bay" },
@@ -114,7 +138,23 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Snowbird house-closing checklist",
         "href": "/guides/snowbird-house-closing-checklist"
-      }
+      },
+      {
+        "label": "Naples Home Price Index: Water heater replacement in Central and coastal Naples",
+        "href": "/price-index/central-naples/water-heater-replacement"
+      },
+      {
+        "label": "Naples Home Price Index: Water heater replacement in East Naples",
+        "href": "/price-index/east-naples/water-heater-replacement"
+      },
+      {
+        "label": "Naples Home Price Index: Water heater replacement in Golden Gate Estates",
+        "href": "/price-index/golden-gate-estates/water-heater-replacement"
+      },
+      {
+        "label": "Naples Home Price Index: Water heater replacement in North Naples",
+        "href": "/price-index/north-naples/water-heater-replacement"
+      },
     ],
     "neighborhoods": [
       {
@@ -277,7 +317,27 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Hurricane shutters on Marco Island",
         "href": "/guides/hurricane-shutters-marco-island"
-      }
+      },
+      {
+        "label": "Naples Home Price Index: Hurricane shutters in Central and coastal Naples",
+        "href": "/price-index/central-naples/hurricane-shutters"
+      },
+      {
+        "label": "Naples Home Price Index: Hurricane shutters in East Naples",
+        "href": "/price-index/east-naples/hurricane-shutters"
+      },
+      {
+        "label": "Naples Home Price Index: Hurricane shutters in Golden Gate Estates",
+        "href": "/price-index/golden-gate-estates/hurricane-shutters"
+      },
+      {
+        "label": "Naples Home Price Index: Hurricane shutters in Immokalee and Ave Maria",
+        "href": "/price-index/immokalee-ave-maria/hurricane-shutters"
+      },
+      {
+        "label": "Naples Home Price Index: Hurricane shutters in North Naples",
+        "href": "/price-index/north-naples/hurricane-shutters"
+      },
     ],
     "compareSection": {
       "heading": "How to compare hurricane shutter installers in Naples",
@@ -555,7 +615,31 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "Hurricane shutter cost guide",
         "href": "/guides/hurricane-shutters-cost"
-      }
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in Bonita Springs (Collier portion)",
+        "href": "/price-index/bonita-springs/windows-doors"
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in Central and coastal Naples",
+        "href": "/price-index/central-naples/windows-doors"
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in East Naples",
+        "href": "/price-index/east-naples/windows-doors"
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in Golden Gate Estates",
+        "href": "/price-index/golden-gate-estates/windows-doors"
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in Immokalee and Ave Maria",
+        "href": "/price-index/immokalee-ave-maria/windows-doors"
+      },
+      {
+        "label": "Naples Home Price Index: Windows and doors in North Naples",
+        "href": "/price-index/north-naples/windows-doors"
+      },
     ],
     "neighborhoods": [
       {
@@ -620,7 +704,31 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
       {
         "label": "AC repair in Golden Gate Estates",
         "href": "/guides/ac-repair-golden-gate-estates"
-      }
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in Bonita Springs (Collier portion)",
+        "href": "/price-index/bonita-springs/ac-changeout"
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in Central and coastal Naples",
+        "href": "/price-index/central-naples/ac-changeout"
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in East Naples",
+        "href": "/price-index/east-naples/ac-changeout"
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in Golden Gate Estates",
+        "href": "/price-index/golden-gate-estates/ac-changeout"
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in Immokalee and Ave Maria",
+        "href": "/price-index/immokalee-ave-maria/ac-changeout"
+      },
+      {
+        "label": "Naples Home Price Index: AC changeout in North Naples",
+        "href": "/price-index/north-naples/ac-changeout"
+      },
     ],
     "neighborhoods": [
       {
@@ -640,7 +748,75 @@ export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
         "href": "/neighborhoods/golden-gate-estates"
       }
     ]
-  }
+  },
+  roofing: {
+    slug: "roofing",
+    title: "Roofing Contractors in Naples, FL | Naples List",
+    description:
+      "Find Naples roofing contractors for repair, replacement, and hurricane inspections. Compare Florida license checks and Collier County permit notes.",
+    h1: "Roofing in Naples, FL",
+    intro:
+      "Naples roof work usually starts with a leak trace or a pre-storm inspection, then moves to tile, shingle, or flashing repair when the photos show a clear defect. Salt air, afternoon storms, and estate-scale roofs change the scope. Ask who pulls the permit for replacement work, and keep the closed inspection record for insurance and resale.",
+    quickAnswer:
+      "A pre-storm or insurance roof inspection in Naples often lands around $150 to $450, and roof leak diagnosis about $150 to $400. Minor tile, shingle, or flashing repair commonly runs $350 to $1,500. Most roof repair and all replacement work need a permit and a licensed contractor.",
+    faqs: [
+      {
+        question: "How much does a roof inspection typically cost in Naples?",
+        answer:
+          "A pre-storm or insurance roof inspection often lands around $150 to $450. Ask whether photos and a written repair list are included.",
+      },
+      {
+        question: "Do roof repairs need a permit in Collier County?",
+        answer:
+          "Most roof repair and all replacement work need a permit and a licensed contractor. Ask who pulls the permit and keep the closed inspection record.",
+      },
+      {
+        question: "Where can I see neighborhood roof replacement permit values?",
+        answer:
+          "The Naples Home Price Index publishes median declared values for roof replacement permits in unincorporated Collier County, including neighborhood pages when the sample is large enough.",
+      },
+    ],
+    relatedGuides: [
+      {
+        label: "Roof repair and hurricane inspection cost guide",
+        href: "/guides/roof-repair-hurricane-inspection-cost",
+      },
+      {
+        label: "Naples Home Price Index: median declared roof permit values",
+        href: "/price-index#roof-replacement",
+      },
+      {
+        label: "Naples hurricane-season prep checklist",
+        href: "/guides/naples-hurricane-season-prep-checklist",
+      },
+      {
+        label: "Naples Home Price Index: Roof replacement in Central and coastal Naples",
+        href: "/price-index/central-naples/roof-replacement",
+      },
+      {
+        label: "Naples Home Price Index: Roof replacement in East Naples",
+        href: "/price-index/east-naples/roof-replacement",
+      },
+      {
+        label: "Naples Home Price Index: Roof replacement in Golden Gate Estates",
+        href: "/price-index/golden-gate-estates/roof-replacement",
+      },
+      {
+        label: "Naples Home Price Index: Roof replacement in Immokalee and Ave Maria",
+        href: "/price-index/immokalee-ave-maria/roof-replacement",
+      },
+      {
+        label: "Naples Home Price Index: Roof replacement in North Naples",
+        href: "/price-index/north-naples/roof-replacement",
+      },
+    ],
+    neighborhoods: [
+      { label: "North Naples", href: "/neighborhoods/north-naples" },
+      { label: "East Naples", href: "/neighborhoods/east-naples" },
+      { label: "Golden Gate Estates", href: "/neighborhoods/golden-gate-estates" },
+      { label: "Marco Island", href: "/neighborhoods/marco-island" },
+    ],
+  },
 };
 
 export function getCategoryPageUpgrade(slug: string): CategoryPageUpgrade | undefined {

@@ -402,8 +402,8 @@ export const PRICE_INDEX_RELATED_LINKS = [
   },
   {
     job: "roof_replacement",
-    categoryHref: null,
-    categoryLabel: null,
+    categoryHref: "/services/category/roofing",
+    categoryLabel: "Roofing category",
     guides: [
       {
         href: "/guides/roof-repair-hurricane-inspection-cost",
