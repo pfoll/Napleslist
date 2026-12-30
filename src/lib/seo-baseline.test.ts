@@ -64,7 +64,7 @@ function collectIndexableMeta() {
       url: "https://napleslist.com/services",
       title: "Home Services in Naples, FL | Naples List",
       description:
-        "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
+        "Browse Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
     },
     {
       url: "https://napleslist.com/for-vendors",
@@ -75,7 +75,7 @@ function collectIndexableMeta() {
       url: "https://napleslist.com/newsletter",
       title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
       description:
-        "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
+        "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and local pros.",
     },
     {
       url: "https://napleslist.com/guides",
@@ -87,7 +87,7 @@ function collectIndexableMeta() {
       url: "https://napleslist.com/neighborhoods",
       title: "Naples Neighborhood Home Services | Naples List",
       description:
-        "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.",
+        "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus Naples List pros and homeowner cost guides.",
     },
   ];
 

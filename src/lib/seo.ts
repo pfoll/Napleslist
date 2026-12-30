@@ -36,7 +36,7 @@ import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 export const SITE_URL = "https://napleslist.com";
 export const CONTENT_BASELINE_DATE = "2026-12-28";
 export const HOME_PAGE_TITLE =
-  "Naples List | Vetted Naples Home Services & Newsletter";
+  "Naples List | Naples Home Services & Newsletter";
 /**
  * Empty licensed-trade category hubs stay noindex until they have public
  * listings. Sitemap entries must use the same rule so crawlers never see a
@@ -51,7 +51,7 @@ export function categoryPageShouldNoindex(
   return memberCount === 0 && category === PEST_CONTROL_CATEGORY;
 }
 export const HOME_PAGE_DESCRIPTION =
-  "Vetted Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
+  "Naples home services and the Wednesday homeowner newsletter. Trusted local pros for the people who keep a house here.";
 export const FOR_VENDORS_DESCRIPTION =
   "Founding Preferred is $99/mo, under 2 verified Collier County Google Ads clicks in mold or water damage. Capped category seats and direct homeowner calls.";
 export const NEWSLETTER_ISSUE_DESCRIPTION =
@@ -663,7 +663,7 @@ export function servicesCollectionJsonLd(
     "@type": "CollectionPage",
     name: "Home Services in Naples, FL | Naples List",
     description:
-      "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
+      "Browse Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
     url: absoluteUrl("/services"),
     mainEntity: {
       "@type": "ItemList",
@@ -771,7 +771,7 @@ export function newsletterArchiveJsonLd(
     name: "Wednesday Letter Archive | Naples List",
     url: absoluteUrl("/newsletter"),
     description:
-      "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
+      "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and local pros.",
     publisher,
     mainEntity: {
       "@type": "ItemList",
@@ -800,7 +800,7 @@ export function neighborhoodFaqJsonLd(
 
 export function neighborhoodsIndexJsonLd(neighborhoods: Neighborhood[]) {
   const description =
-    "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.";
+    "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus Naples List pros and homeowner cost guides.";
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",

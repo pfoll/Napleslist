@@ -51,7 +51,7 @@ export const metadata: Metadata = {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Naples List: Vetted Naples Home Services and Wednesday Homeowner Letter",
+        alt: "Naples List: Naples Home Services and Wednesday Homeowner Letter",
       },
     ],
   },

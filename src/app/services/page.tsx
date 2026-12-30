@@ -18,7 +18,7 @@ export const revalidate = 60;
 export const metadata: Metadata = pageSocialMetadata({
   title: "Home Services in Naples, FL | Naples List",
   description:
-    "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
+    "Browse Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
   path: "/services",
 });
 

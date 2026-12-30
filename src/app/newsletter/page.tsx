@@ -12,7 +12,7 @@ import { pageSocialMetadata } from "@/lib/social-metadata";
 export const metadata: Metadata = pageSocialMetadata({
   title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
   description:
-    "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
+    "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and local pros.",
   path: "/newsletter",
 });
 

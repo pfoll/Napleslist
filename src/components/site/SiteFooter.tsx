@@ -22,7 +22,7 @@ export function SiteFooter({
             className="h-28 w-auto"
           />
           <p className="mt-5 max-w-xs text-[#f7f1e6]/88">
-            Vetted Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
+            Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
           </p>
         </div>
         <div>

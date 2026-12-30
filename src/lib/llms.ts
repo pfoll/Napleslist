@@ -404,7 +404,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     lines.push(`## ${cleanCopy(category)}`);
     lines.push("");
     lines.push(`Canonical category: ${absoluteUrl(`/services/category/${slug}`)}`);
-    lines.push(`Listed vetted pros: ${members.length}`);
+    lines.push(`Listed pros: ${members.length}`);
     if (matchingGuides.length) {
       lines.push(
         `Matching guides: ${matchingGuides
