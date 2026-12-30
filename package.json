@@ -35,10 +35,14 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.9",
+    "fast-check": "^4.11.1",
     "playwright": "^1.49.1",
     "stripe": "^23.4.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.21.0"
   }
 }
