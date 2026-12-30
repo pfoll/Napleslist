@@ -40,14 +40,22 @@ export async function dispatchLeadWebhook(
 
 export async function submitApplication(
   input: Omit<Application, "id" | "createdAt">,
-): Promise<{ application: Application; webhook: GrokDispatchResult }> {
+): Promise<{
+  application: Application;
+  created: boolean;
+  webhook: GrokDispatchResult | null;
+}> {
   const vendor = input.vendorSlug ? await getVendorBySlug(input.vendorSlug) : undefined;
-  const application = await addApplication({
+  const { application, created } = await addApplication({
     id: `app-${Date.now()}`,
     createdAt: new Date().toISOString(),
     ...input,
     category: input.category ?? vendor?.category,
   });
+
+  if (!created) {
+    return { application, created: false, webhook: null };
+  }
 
   const webhook = await dispatchLeadWebhook({
     eventType: KIND_EVENT[application.kind],
@@ -78,7 +86,7 @@ export async function submitApplication(
     });
   }
 
-  return { application, webhook };
+  return { application, created: true, webhook };
 }
 
 export async function submitNewsletterSignup(input: {

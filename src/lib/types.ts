@@ -259,6 +259,12 @@ export type Application = {
   smsConsentAt?: string | null;
   /** HOA / community partner attribution code from ?ref=. */
   partnerRef?: string | null;
+  /**
+   * Client-generated idempotency key (crypto.randomUUID per form mount).
+   * Repeat POSTs with the same id return the original application without
+   * re-notifying.
+   */
+  clientSubmissionId?: string | null;
 };
 
 export type Subscriber = {

@@ -669,27 +669,43 @@ export async function updateVendor(
   return upsertVendor(next);
 }
 
-export async function addApplication(application: Application): Promise<Application> {
-  const state = await ready();
-  state.applications.unshift(application);
-  if (application.kind === "quote-request") {
-    const vendor = application.vendorSlug
-      ? state.vendors.find((item) => item.slug === application.vendorSlug)
-      : undefined;
-    const keys = [
-      application.category,
-      vendor?.demandCategory,
-      vendor?.category,
-    ].filter((value): value is string => Boolean(value));
-    for (const key of new Set(keys)) {
-      state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
+export async function addApplication(
+  application: Application,
+): Promise<{ application: Application; created: boolean }> {
+  return mutateNaplesListState((state) => {
+    const clientSubmissionId = application.clientSubmissionId?.trim();
+    if (clientSubmissionId) {
+      const existing = state.applications.find(
+        (item) => item.clientSubmissionId === clientSubmissionId,
+      );
+      if (existing) {
+        return { application: existing, created: false };
+      }
     }
-    if (vendor) {
-      recordVendorEventOnState(state, vendor.id, "quote_requests");
+
+    const stored: Application = {
+      ...application,
+      clientSubmissionId: clientSubmissionId || application.clientSubmissionId || null,
+    };
+    state.applications.unshift(stored);
+    if (stored.kind === "quote-request") {
+      const vendor = stored.vendorSlug
+        ? state.vendors.find((item) => item.slug === stored.vendorSlug)
+        : undefined;
+      const keys = [
+        stored.category,
+        vendor?.demandCategory,
+        vendor?.category,
+      ].filter((value): value is string => Boolean(value));
+      for (const key of new Set(keys)) {
+        state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
+      }
+      if (vendor) {
+        recordVendorEventOnState(state, vendor.id, "quote_requests");
+      }
     }
-  }
-  await persist(state);
-  return application;
+    return { application: stored, created: true };
+  });
 }
 
 export async function listQuoteRequests(): Promise<Record<string, number>> {
