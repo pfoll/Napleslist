@@ -115,4 +115,76 @@ describe("rendered copy rules", () => {
       false,
     );
   });
+
+  it("plain-text mode allows a neutral Briarwood neighborhood list", () => {
+    const body = [
+      "## Neighborhood hubs",
+      "",
+      "- [Naples area neighborhoods](https://example.test/neighborhoods)",
+      "- [Pelican Bay](https://example.test/neighborhoods/pelican-bay)",
+      "- [Briarwood](https://example.test/neighborhoods/briarwood)",
+      "- [Port Royal](https://example.test/neighborhoods/port-royal)",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", body).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+  });
+
+  it("plain-text mode allows FAQ Can I lines away from Briarwood", () => {
+    const body = [
+      "## Quick answers",
+      "",
+      "### Can I get a rebate for impact windows in Florida?",
+      "Some Naples homeowners can get help paying for impact windows.",
+      "",
+      "## Neighborhood hubs",
+      "",
+      "- [Briarwood](https://example.test/neighborhoods/briarwood)",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", body).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+  });
+
+  it("plain-text mode allows Patrick inside Patrick's Remodeling And More LLC", () => {
+    const body = [
+      "## Remodeling",
+      "",
+      "- Patrick's Remodeling And More LLC (P.R.A.M.)",
+      "",
+      "## Neighborhood hubs",
+      "",
+      "- [Briarwood](https://example.test/neighborhoods/briarwood)",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms-full.txt", body).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+  });
+
+  it("mutation: plain-text same-paragraph founder tie with Briarwood must fail", () => {
+    const planted = [
+      "## Notes",
+      "",
+      "Briarwood is listed here. I live nearby and our home is in the gate.",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", planted).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      true,
+    );
+  });
 });
