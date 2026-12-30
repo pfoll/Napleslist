@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
+import {
+  findForbiddenPrivacyFragmentHash,
+  findForbiddenPrivacyHash,
+  listTrackedSourceFiles,
+  readTextFileOrNull,
+} from "./privacy-hash";
 import {
   NEWSLETTER_WELCOME_PREHEADER,
   NEWSLETTER_WELCOME_SUBJECT,
@@ -12,37 +18,8 @@ import {
   renderNewsletterWelcomeHtml,
 } from "./resend-newsletter";
 
-const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WELCOME_HTML_PATH = new URL("./newsletter-welcome.html", import.meta.url);
-
-const WELCOME_PRIVACY_NEEDLES = ["Briarwood", "1446", "Vintage", "gmail.com"] as const;
-const SRC_HOME_ADDRESS = ["1446", "Vintage"].join(" ");
-const SRC_PERSONAL_GMAIL = ["pfollen", "gmail.com"].join("@");
-
-function countInsensitive(haystack: string, needle: string): number {
-  const source = haystack.toLowerCase();
-  const target = needle.toLowerCase();
-  if (!target) return 0;
-  let count = 0;
-  let from = 0;
-  while (from <= source.length) {
-    const index = source.indexOf(target, from);
-    if (index < 0) break;
-    count += 1;
-    from = index + target.length;
-  }
-  return count;
-}
-
-function srcFiles(dir: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) files.push(...srcFiles(full));
-    else files.push(full);
-  }
-  return files;
-}
 
 describe("personal privacy guard", () => {
   it("keeps welcome email HTML, subject, preheader, and plain text free of home-location identifiers", () => {
@@ -64,13 +41,21 @@ describe("personal privacy guard", () => {
     };
 
     for (const [label, value] of Object.entries(surfaces)) {
-      for (const needle of WELCOME_PRIVACY_NEEDLES) {
-        assert.equal(
-          countInsensitive(value, needle),
-          0,
-          `${label} contains ${needle}`,
-        );
-      }
+      assert.equal(
+        findForbiddenPrivacyHash(value),
+        null,
+        `${label} matches a forbidden privacy content hash`,
+      );
+      assert.equal(
+        findForbiddenPrivacyFragmentHash(value),
+        null,
+        `${label} matches a forbidden privacy fragment hash`,
+      );
+      assert.equal(
+        value.toLowerCase().includes("briarwood"),
+        false,
+        `${label} contains Briarwood`,
+      );
     }
 
     assert.equal(fileHtml.includes("Naples, FL"), true);
@@ -84,21 +69,17 @@ describe("personal privacy guard", () => {
     assert.equal(email.text.includes("Founder, Naples List, Naples, FL"), true);
   });
 
-  it("keeps the home street address and personal Gmail out of src/", () => {
-    const files = srcFiles(SRC_ROOT);
+  it("keeps hashed home-address and personal-Gmail digests out of all tracked files", () => {
+    const files = listTrackedSourceFiles(REPO_ROOT);
     assert.ok(files.length > 10);
     for (const file of files) {
-      const source = readFileSync(file, "utf8");
-      const label = relative(SRC_ROOT, file);
+      const source = readTextFileOrNull(file);
+      if (source === null) continue;
+      const label = relative(REPO_ROOT, file);
       assert.equal(
-        countInsensitive(source, SRC_HOME_ADDRESS),
-        0,
-        `${label} contains the home street address`,
-      );
-      assert.equal(
-        countInsensitive(source, SRC_PERSONAL_GMAIL),
-        0,
-        `${label} contains the personal Gmail address`,
+        findForbiddenPrivacyHash(source),
+        null,
+        `${label} matches a forbidden privacy content hash`,
       );
     }
   });
