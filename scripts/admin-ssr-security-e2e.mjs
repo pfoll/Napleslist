@@ -13,8 +13,11 @@ const routes = [
   "/admin/relationships",
 ];
 
+const founderInbox =
+  process.env.FOUNDER_CONTACT_EMAIL?.trim() || "founder@example.test";
+
 const FORBIDDEN = [
-  "pfollen@hey.com",
+  founderInbox,
   "patrick@napleslist.com",
   "courtney@anchormanagers.com",
   "ADMIN_ACCESS_KEY",

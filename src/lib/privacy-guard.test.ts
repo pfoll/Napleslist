@@ -63,7 +63,7 @@ describe("personal privacy guard", () => {
     assert.equal(email.text.includes("Founder, Naples List, Naples, FL"), true);
   });
 
-  it("keeps hashed home-address and personal-Gmail digests out of all tracked files", () => {
+  it("keeps forbidden privacy digests out of all tracked files", () => {
     const files = listTrackedSourceFiles(REPO_ROOT);
     assert.ok(files.length > 10);
     for (const file of files) {

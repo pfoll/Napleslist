@@ -4,13 +4,17 @@ import { sha256Utf8Hex } from "@/lib/privacy-sha256";
  * Privacy scanners compare SHA-256 digests of normalized candidates.
  * Forbidden plaintext never belongs in the repo; only these digests do.
  */
-export const FORBIDDEN_PRIVACY_CONTENT_HASH_COUNT = 2;
+export const FORBIDDEN_PRIVACY_CONTENT_HASH_COUNT = 4;
 
 export const FORBIDDEN_PRIVACY_CONTENT_HASHES = [
-  // Street-address phrase. Digest only.
+  // House-number + street-name phrase. Digest only.
   "efe0ac6ac9c5bd1c7864f11a3ca9251b25f564cb4e84257b3adf902c18dca4a7",
+  // Street-name + suffix phrase. Digest only.
+  "e951cec2ad9552bd379812f7bfb9e315ba8827172c71f9c15d8d10904c898e7e",
   // Personal mailbox. Digest only, after punctuation is stripped.
   "37843e7091d8c092115909292a12de0128b1077e8f6decfe63d24594166713c1",
+  // Personal inbox. Digest only, after punctuation is stripped.
+  "1ea91cb151d82915a1f8cbef9ea0f1c899311b58b3520d838484d4b1dbcd64b6",
 ] as const;
 
 const EMAIL_CANDIDATE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
