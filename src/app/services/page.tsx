@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
-import { listNeighborhoods } from "@/data/neighborhoods";
+import { listCrossLinkNeighborhoods } from "@/data/neighborhoods";
 import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
 import {
   buildBreadcrumbJsonLd,
@@ -18,7 +18,7 @@ export const revalidate = 60;
 export const metadata: Metadata = pageSocialMetadata({
   title: "Home Services in Naples, FL | Naples List",
   description:
-    "Browse vetted Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
+    "Browse Naples home services by trade and neighborhood. Claimed featured memberships sit first when a seat is filled, then public listings.",
   path: "/services",
 });
 
@@ -30,7 +30,7 @@ export default async function ServicesPage({
   const { q } = await searchParams;
   const vendors = await getCachedPublicVendors();
   const categories = activeServiceCategories(vendors);
-  const neighborhoods = listNeighborhoods();
+  const neighborhoods = listCrossLinkNeighborhoods();
   const collectionLd = servicesCollectionJsonLd(categories, vendors as Vendor[]);
   const breadcrumbLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
@@ -52,7 +52,7 @@ export default async function ServicesPage({
           <p className="eyebrow">Flagship directory</p>
           <h1 className="mt-3 max-w-3xl font-serif text-5xl md:text-6xl">Home services, kept short on purpose.</h1>
           <p className="mt-4 max-w-2xl text-lg text-[var(--muted)]">
-            Vetted public listings stay free to browse, with a quiet claim link. Paid Founding Preferred and Exclusive Category Anchor memberships appear only after a business claims and enrolls. No lead auctions.
+            Public listings stay free to browse, with a quiet claim link. Paid Founding Preferred and Exclusive Category Anchor memberships appear only after a business claims and enrolls. No lead auctions.
           </p>
         </div>
       </section>

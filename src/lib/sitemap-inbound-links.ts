@@ -1,4 +1,7 @@
-import { listNeighborhoods } from "@/data/neighborhoods";
+import {
+  listCrossLinkNeighborhoods,
+  listNeighborhoods,
+} from "@/data/neighborhoods";
 import {
   CATEGORY_PAGE_UPGRADES,
   getCategoryPageUpgrade,
@@ -67,7 +70,7 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
     "/price-index",
     "/for-vendors",
     "/llms.txt",
-    ...listNeighborhoods().map((hub) => `/neighborhoods/${hub.slug}`),
+    ...listCrossLinkNeighborhoods().map((hub) => `/neighborhoods/${hub.slug}`),
   ];
   for (const to of footerTargets) {
     edges.push({ from: "/", to });

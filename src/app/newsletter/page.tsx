@@ -12,7 +12,7 @@ import { pageSocialMetadata } from "@/lib/social-metadata";
 export const metadata: Metadata = pageSocialMetadata({
   title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
   description:
-    "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
+    "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and local pros.",
   path: "/newsletter",
 });
 
@@ -32,7 +32,7 @@ export default function NewsletterArchivePage() {
             The Wednesday Letter: Naples Homeowner Archive
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-[var(--muted)]">
-            Every issue of the Naples List Wednesday letter, newest first. Each issue covers one practical house check, local cost context, and links to vetted Naples home-service pros. New issues are archived here after publication.
+            Every issue of the Naples List Wednesday letter, newest first. Each issue covers one practical house check, local cost context, and links to Naples home-service pros. New issues are archived here after publication.
           </p>
         </div>
       </section>

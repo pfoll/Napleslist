@@ -473,7 +473,7 @@ export async function processStripeEvent(
     receivedAt: new Date().toISOString(),
   };
   const claim = await dedupe.claimEvent(eventId, claimRecord);
-  if (claim === "unavailable") {
+  if (claim.status === "unavailable") {
     return {
       handled: false,
       duplicate: false,
@@ -483,7 +483,7 @@ export async function processStripeEvent(
       storageUnavailable: true,
     };
   }
-  if (claim === "duplicate") {
+  if (claim.status === "duplicate") {
     const existing = await dedupe.getEvent(eventId);
     if (existing?.state !== "processed") {
       return {
@@ -503,9 +503,10 @@ export async function processStripeEvent(
       createdExceptionId: null,
     };
   }
+  const claimToken = claim.claimToken;
 
   if (!HANDLED_EVENTS.has(eventType)) {
-    await dedupe.markProcessed(eventId);
+    await dedupe.markProcessed(eventId, claimToken);
     return {
       handled: false,
       duplicate: false,
@@ -644,7 +645,7 @@ export async function processStripeEvent(
           recommendedAction: "Review refund impact; MRR changes only with subscription state.",
         });
       }
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: committed.duplicate,
@@ -764,7 +765,7 @@ export async function processStripeEvent(
           recommendedAction: "Review dispute; do not auto-unclaim.",
         });
       }
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: committed.duplicate,
@@ -861,7 +862,7 @@ export async function processStripeEvent(
             "Follow up on the failed ACH payment before granting access.",
         });
       }
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: committed.duplicate,
@@ -882,6 +883,7 @@ export async function processStripeEvent(
           return finishUnpaidCheckout({
             dedupe,
             eventId,
+            claimToken,
             eventType,
             checkoutSessionId,
             customerId,
@@ -889,7 +891,7 @@ export async function processStripeEvent(
             businessName,
           });
         }
-        await dedupe.markProcessed(eventId);
+        await dedupe.markProcessed(eventId, claimToken);
         return {
           handled: true,
           duplicate: false,
@@ -951,7 +953,7 @@ export async function processStripeEvent(
           recommendedAction: "Review one-time payment; no subscription seat granted.",
         });
       }
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: committed.duplicate,
@@ -962,7 +964,7 @@ export async function processStripeEvent(
     }
 
     if (eventType === "checkout.session.completed" && mode === "setup") {
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: false,
@@ -982,6 +984,7 @@ export async function processStripeEvent(
         return finishUnpaidCheckout({
           dedupe,
           eventId,
+          claimToken,
           eventType,
           checkoutSessionId,
           customerId,
@@ -989,7 +992,7 @@ export async function processStripeEvent(
           businessName,
         });
       }
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: false,
@@ -1006,7 +1009,7 @@ export async function processStripeEvent(
       paymentStatus &&
       paymentStatus !== "paid"
     ) {
-      await dedupe.markProcessed(eventId);
+      await dedupe.markProcessed(eventId, claimToken);
       return {
         handled: true,
         duplicate: false,
@@ -1103,7 +1106,7 @@ export async function processStripeEvent(
           payment,
           skipVendorActivation: true,
         });
-        await dedupe.markProcessed(eventId);
+        await dedupe.markProcessed(eventId, claimToken);
         return {
           handled: true,
           duplicate: committed.duplicate,
@@ -1281,7 +1284,7 @@ export async function processStripeEvent(
       }
     }
 
-    await dedupe.markProcessed(eventId);
+    await dedupe.markProcessed(eventId, claimToken);
     return {
       handled: true,
       duplicate: committed.duplicate,
@@ -1292,7 +1295,7 @@ export async function processStripeEvent(
   } catch {
     // Processing failed after the pending claim. Clear it so the Stripe retry is not skipped.
     try {
-      await dedupe.releaseEvent(eventId);
+      await dedupe.releaseEvent(eventId, claimToken);
     } catch {
       // The pending TTL still lets a later retry reclaim the event.
     }
@@ -1310,6 +1313,7 @@ export async function processStripeEvent(
 async function finishUnpaidCheckout(input: {
   dedupe: NonNullable<ReturnType<typeof getBillingDedupeStore>>;
   eventId: string;
+  claimToken: string;
   eventType: string;
   checkoutSessionId: string | null;
   customerId: string | null;
@@ -1332,7 +1336,7 @@ async function finishUnpaidCheckout(input: {
       businessName: input.businessName,
     });
   }
-  await input.dedupe.markProcessed(input.eventId);
+  await input.dedupe.markProcessed(input.eventId, input.claimToken);
   return {
     handled: true,
     duplicate: committed.duplicate,

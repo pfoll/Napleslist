@@ -4,8 +4,11 @@ import { describe, it } from "node:test";
 import {
   NEIGHBORHOOD_SLUGS,
   getNeighborhood,
+  CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+  listCrossLinkNeighborhoods,
   listNeighborhoods,
   neighborhoodCopyText,
+  otherNeighborhoods,
 } from "../data/neighborhoods";
 import { seedVendors } from "../data/vendors";
 import sitemap from "../app/sitemap";
@@ -243,5 +246,26 @@ describe("naples neighborhood hubs", () => {
     assert.equal(page.includes("/neighborhoods"), true);
     assert.equal(page.includes("TOP_CATEGORY_GUIDE_SLUGS"), false);
     assert.equal(page.includes("—"), false);
+  });
+
+  it("keeps the gated hub published and off shared cross-link lists", () => {
+    assert.equal(listNeighborhoods().length, 9);
+    assert.ok(
+      listNeighborhoods().some(
+        (neighborhood) => neighborhood.slug === CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+      ),
+    );
+    assert.equal(
+      listCrossLinkNeighborhoods().some(
+        (neighborhood) => neighborhood.slug === CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+      ),
+      false,
+    );
+    assert.equal(
+      otherNeighborhoods("north-naples").some(
+        (neighborhood) => neighborhood.slug === CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+      ),
+      false,
+    );
   });
 });

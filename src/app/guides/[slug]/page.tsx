@@ -5,7 +5,10 @@ import { GuideRichText } from "@/components/site/GuideRichText";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
-import { getNeighborhood } from "@/data/neighborhoods";
+import {
+  CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+  getNeighborhood,
+} from "@/data/neighborhoods";
 import {
   seedServiceCategories,
   slugToCategory,
@@ -139,6 +142,7 @@ export default async function HomeownerGuidePage({
         .filter((item) => item.slug !== guide.slug)
         .slice(0, 4));
   const existingNeighborhoods = guide.neighborhoodSlugs
+    .filter((neighborhoodSlug) => neighborhoodSlug !== CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG)
     .map((neighborhoodSlug) => getNeighborhood(neighborhoodSlug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
