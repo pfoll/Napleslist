@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { POST } from "@/app/api/vendors/route";
+import { PATCH, POST } from "@/app/api/vendors/route";
 import { getVendorBySlug, resetNaplesListStoreMemoryForTests } from "@/lib/store";
 import { resetBlobAccessForTests } from "@/lib/blob-access";
 
@@ -18,6 +18,27 @@ function adminPost(body: unknown) {
       body: JSON.stringify(body),
     }),
   );
+}
+
+function adminPatch(id: string, patch: Record<string, unknown>) {
+  return PATCH(
+    new Request("http://localhost/api/vendors", {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-key": ADMIN_KEY,
+      },
+      body: JSON.stringify({ id, patch }),
+    }),
+  );
+}
+
+async function seedVendorId() {
+  const response = await adminPost(vendorBody());
+  assert.equal(response.status, 200);
+  const saved = await getVendorBySlug("dm-persist-fixture");
+  assert.ok(saved?.id);
+  return saved.id;
 }
 
 function vendorBody(overrides: Record<string, unknown> = {}) {
@@ -93,5 +114,24 @@ describe("vendor decision maker persistence", () => {
     assert.equal(response.status, 400);
     const payload = (await response.json()) as { error?: string };
     assert.match(payload.error ?? "", /phone number/i);
+  });
+
+  it("rejects a malformed decision maker email on PATCH", async () => {
+    const id = await seedVendorId();
+    const response = await adminPatch(id, { decisionMakerEmail: "alex@" });
+    assert.equal(response.status, 400);
+    const payload = (await response.json()) as { error?: string };
+    assert.equal(
+      payload.error,
+      "Decision maker email needs a valid email address",
+    );
+  });
+
+  it("rejects a malformed decision maker phone on PATCH", async () => {
+    const id = await seedVendorId();
+    const response = await adminPatch(id, { decisionMakerPhone: "123" });
+    assert.equal(response.status, 400);
+    const payload = (await response.json()) as { error?: string };
+    assert.equal(payload.error, "Decision maker phone needs a phone number");
   });
 });
