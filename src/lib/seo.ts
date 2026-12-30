@@ -72,45 +72,45 @@ const SHORT_CATEGORY_LABELS: Record<string, string> = {
 
 const CATEGORY_META_DESCRIPTIONS: Record<string, string> = {
   "air-duct-dryer-vent-cleaning":
-    "Find vetted air duct and dryer vent cleaning pros in Naples, FL. Compare duct cleaning, dryer vent service, and local cost guidance for Collier County.",
+    "Find air duct and dryer vent cleaning pros in Naples, FL. Compare duct cleaning, dryer vent service, and local cost guidance for Collier County.",
   cleaning:
-    "Find vetted house cleaning pros in Naples, FL. Compare residential cleaning services, coverage, and contact details for Collier County homes.",
+    "Find house cleaning pros in Naples, FL. Compare residential cleaning services, coverage, and contact details for Collier County homes.",
   electrical:
-    "Find vetted electricians serving Naples, FL. Compare residential electrical services, licensing notes, and coverage across Collier County.",
+    "Find electricians serving Naples, FL. Compare residential electrical services, licensing notes, and coverage across Collier County.",
   handyman:
-    "Find vetted handyman services in Naples, FL. Compare pros for small repairs, drywall, trim, doors, and home maintenance in Collier County.",
+    "Find handyman services in Naples, FL. Compare pros for small repairs, drywall, trim, doors, and home maintenance in Collier County.",
   "hurricane-shutters":
-    "Find vetted hurricane shutter companies in Naples, FL. Compare shutter types, motor repair, installation, and Collier County permit notes.",
-  hvac: "Find vetted HVAC and AC repair pros in Naples, FL. Compare services, licensing notes, and local AC repair cost guidance for Collier County homes.",
+    "Find hurricane shutter companies in Naples, FL. Compare shutter types, motor repair, installation, and Collier County permit notes.",
+  hvac: "Find HVAC and AC repair pros in Naples, FL. Compare services, licensing notes, and local AC repair cost guidance for Collier County homes.",
   "impact-windows-doors":
-    "Find vetted impact window and door installers in Naples, FL. Compare products, licensing notes, and installed cost guidance for Collier County.",
+    "Find impact window and door installers in Naples, FL. Compare products, licensing notes, and installed cost guidance for Collier County.",
   "lawn-landscaping":
-    "Find vetted lawn care and landscaping pros in Naples, FL. Compare design, maintenance, and irrigation services plus local cost guidance.",
+    "Find lawn care and landscaping pros in Naples, FL. Compare design, maintenance, and irrigation services plus local cost guidance.",
   "mobile-detailing-ceramic-coating":
-    "Find vetted mobile detailing and ceramic coating pros in Naples, FL. Compare car, boat, and RV detailing services and local price guidance.",
+    "Find mobile detailing and ceramic coating pros in Naples, FL. Compare car, boat, and RV detailing services and local price guidance.",
   "mold-inspection-remediation":
-    "Find vetted mold inspection and remediation pros in Naples, FL. Compare 24/7 response, assessment steps, and local cost guidance.",
+    "Find mold inspection and remediation pros in Naples, FL. Compare 24/7 response, assessment steps, and local cost guidance.",
   "outdoor-lighting":
-    "Find vetted outdoor lighting pros in Naples, FL. Compare landscape and patio lighting design and installation for Collier County homes.",
+    "Find outdoor lighting pros in Naples, FL. Compare landscape and patio lighting design and installation for Collier County homes.",
   painting:
-    "Find vetted painting contractors in Naples, FL. Compare interior, exterior, and cabinet painting plus local cost guidance for Collier County.",
+    "Find painting contractors in Naples, FL. Compare interior, exterior, and cabinet painting plus local cost guidance for Collier County.",
   pavers:
-    "Find vetted paver installers serving Naples, FL. Compare driveway, patio, and pool deck paver installation and repair for Collier County homes.",
+    "Find paver installers serving Naples, FL. Compare driveway, patio, and pool deck paver installation and repair for Collier County homes.",
   "pest-control":
-    "Find vetted pest control and termite pros in Naples, FL. Compare treatment options, WDO inspections, and local cost guidance for Collier County.",
+    "Find pest control and termite pros in Naples, FL. Compare treatment options, WDO inspections, and local cost guidance for Collier County.",
   plumbing:
-    "Find vetted plumbers in Naples, FL. Compare plumbing repair, water heater service, licensing notes, and local cost guidance for Collier County.",
-  pool: "Find vetted pool service and repair companies in Naples, FL. Compare weekly maintenance, repairs, and renovations plus local cost guidance.",
+    "Find plumbers in Naples, FL. Compare plumbing repair, water heater service, licensing notes, and local cost guidance for Collier County.",
+  pool: "Find pool service and repair companies in Naples, FL. Compare weekly maintenance, repairs, and renovations plus local cost guidance.",
   remodeling:
-    "Find vetted remodeling contractors in Naples, FL. Compare kitchen, bath, and whole-home remodeling pros and licensing notes in Collier County.",
+    "Find remodeling contractors in Naples, FL. Compare kitchen, bath, and whole-home remodeling pros and licensing notes in Collier County.",
   roofing:
-    "Find vetted roofing contractors serving Naples, FL. Compare roof repair, replacement, and hurricane inspection guidance for Collier County homes.",
+    "Find roofing contractors serving Naples, FL. Compare roof repair, replacement, and hurricane inspection guidance for Collier County homes.",
   "stone-countertops":
-    "Find vetted stone and countertop fabricators in Naples, FL. Compare quartz, granite, and marble templating, fabrication, and installation.",
+    "Find stone and countertop fabricators in Naples, FL. Compare quartz, granite, and marble templating, fabrication, and installation.",
   "tree-services":
-    "Find vetted tree service pros in Naples, FL. Compare trimming, removal, stump grinding, and storm prep for Collier County homeowners.",
+    "Find tree service pros in Naples, FL. Compare trimming, removal, stump grinding, and storm prep for Collier County homeowners.",
   "water-damage-restoration":
-    "Find vetted water damage restoration pros in Naples, FL. Compare 24/7 extraction, drying, and mitigation plus local cost guidance.",
+    "Find water damage restoration pros in Naples, FL. Compare 24/7 extraction, drying, and mitigation plus local cost guidance.",
   "home-watch":
     "Find Naples Home Watch for seasonal homes. Collier County NHWA and bonded hiring checks, storm visits, and local cost guidance.",
 };
@@ -290,7 +290,7 @@ export function categoryPageDescription(category: string): string {
   return (
     CATEGORY_META_DESCRIPTIONS[slug] ??
     fitMetaDescription(
-      `Find vetted ${category} pros in Naples, FL. Compare services, licensing notes, and local cost guidance for Collier County homes.`,
+      `Find ${category} pros in Naples, FL. Compare services, licensing notes, and local cost guidance for Collier County homes.`,
     )
   );
 }
@@ -306,9 +306,9 @@ export function categoryPageIntro(category: string): string {
   const upgrade = getCategoryPageUpgrade(categoryToSlug(category));
   if (upgrade) return upgrade.intro;
   if (category === HOME_WATCH_CATEGORY) {
-    return "Seasonal Naples homeowners can start here for Home Watch while the house sits empty. Naples List lists vetted Collier County pros after review. No invented companies and no lead auctions.";
+    return "Seasonal Naples homeowners can start here for Home Watch while the house sits empty. Naples List lists Collier County pros after review. No invented companies and no lead auctions.";
   }
-  return `Naples homeowners looking for ${category} can start here. Claimed featured memberships sit first when a seat is filled, then vetted public listings. No lead auctions.`;
+  return `Naples homeowners looking for ${category} can start here. Claimed featured memberships sit first when a seat is filled, then public listings. No lead auctions.`;
 }
 
 export function neighborhoodPageTitle(name: string): string {
@@ -316,7 +316,7 @@ export function neighborhoodPageTitle(name: string): string {
 }
 
 export function neighborhoodPageDescription(name: string, description: string): string {
-  return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of vetted public listings and paid featured memberships.`;
+  return description.trim() || `Find trusted home services in ${name}, Naples, FL. Naples List keeps a short local directory of public listings and paid featured memberships.`;
 }
 
 export function vendorContentDate(
@@ -667,7 +667,7 @@ export function servicesCollectionJsonLd(
     url: absoluteUrl("/services"),
     mainEntity: {
       "@type": "ItemList",
-      name: "Naples home-service categories and vetted directory listings",
+      name: "Naples home-service categories and directory listings",
       numberOfItems: itemListElement.length,
       itemListElement,
     },
@@ -997,7 +997,7 @@ export const FOR_VENDORS_FAQS = [
   {
     question: "Does Naples List sell leads or pay-per-click placement?",
     answer:
-      "No. Category visibility is capped. Naples List does not run Angi or Thumbtack style lead-bidding wars, and it does not resell the same homeowner to 5 competitors. Homeowner calls and quote requests go straight to the contractor. Paid memberships are flat-rate featured placement for claimed, vetted Naples businesses.",
+      "No. Category visibility is capped. Naples List does not run Angi or Thumbtack style lead-bidding wars, and it does not resell the same homeowner to 5 competitors. Homeowner calls and quote requests go straight to the contractor. Paid memberships are flat-rate featured placement for claimed Naples businesses.",
   },
   {
     question: "What 2027 credibility assets come with a paid membership?",
@@ -1020,7 +1020,7 @@ export function forVendorsServiceJsonLd() {
     areaServed: ["Naples, FL", "Collier County, FL"],
     url: absoluteUrl("/for-vendors"),
     description:
-      "Flat-rate featured memberships for vetted Naples home-service businesses. Founding Preferred is $99 per month, which is less than 2 verified Collier County Google Ads clicks in mold remediation at $79.04, water damage restoration at $68.42, or exterior painting at $54.52, and right around 2 clicks in HVAC at $49.37. Category visibility is capped, with direct homeowner calls and quote requests, a Wednesday newsletter spotlight, and the Founding Partner gold medallion after the seal check.",
+      "Flat-rate featured memberships for Naples home-service businesses. Founding Preferred is $99 per month, which is less than 2 verified Collier County Google Ads clicks in mold remediation at $79.04, water damage restoration at $68.42, or exterior painting at $54.52, and right around 2 clicks in HVAC at $49.37. Category visibility is capped, with direct homeowner calls and quote requests, a Wednesday newsletter spotlight, and the Founding Partner gold medallion after the seal check.",
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "Naples List vendor tiers",

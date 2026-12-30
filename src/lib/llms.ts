@@ -22,7 +22,7 @@ import {
 
 export const LLMS_PAGE_TITLE = "Naples List";
 export const LLMS_SUMMARY =
-  "Vetted home services directory and Wednesday homeowner newsletter for Naples and Collier County, Florida.";
+  "Home services directory and Wednesday homeowner newsletter for Naples and Collier County, Florida.";
 
 export const LLMS_TEXT_HEADERS = {
   "Content-Type": "text/plain; charset=utf-8",
@@ -356,7 +356,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     "",
     `Last updated: ${lastUpdated}`,
     "",
-    "This file lists every active public Naples List category and every sanitized public vetted pro.",
+    "This file lists every active public Naples List category and every sanitized public pro.",
     "",
     "Paid featured memberships for claimed businesses include Founding Preferred and Exclusive Category Anchor. Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months.",
     "",
@@ -414,7 +414,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     }
     lines.push("");
     if (!members.length) {
-      lines.push("No public vetted pros are listed in this category yet.");
+      lines.push("No public pros are listed in this category yet.");
       lines.push("");
       continue;
     }

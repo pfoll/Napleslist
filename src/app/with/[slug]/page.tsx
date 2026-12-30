@@ -107,7 +107,7 @@ function ShortListSection({ section }: { section: RealtorShortListSection }) {
             Vetting in progress for Collier County
           </h4>
           <p className="mt-3 max-w-2xl text-[var(--muted)]">
-            Naples List does not invent vendors. When a vetted {section.label}{" "}
+            Naples List does not invent vendors. When a listed {section.label}{" "}
             pro is live, the card will appear here.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -240,7 +240,7 @@ export default async function RealtorConciergePage({
           <div className="max-w-3xl">
             <p className="eyebrow">First 90 days</p>
             <h2 className="mt-3 font-serif text-4xl md:text-5xl">
-              New Naples homeowner vetted short list
+              New Naples homeowner short list
             </h2>
             <p className="mt-4 text-lg text-[var(--muted)]">
               Live Naples List directory picks for the six trades that matter
@@ -262,7 +262,7 @@ export default async function RealtorConciergePage({
                 One weekly Naples homeowner briefing
               </h2>
               <p className="mt-4 max-w-xl text-[var(--muted)]">
-                Quiet coastal maintenance notes, storm timing, and vetted local
+                Quiet coastal maintenance notes, storm timing, and local
                 context. Unsubscribe anytime. Zero spam.
               </p>
               <ConciergeNewsletterForm

@@ -52,7 +52,7 @@ export default async function ServicesPage({
           <p className="eyebrow">Flagship directory</p>
           <h1 className="mt-3 max-w-3xl font-serif text-5xl md:text-6xl">Home services, kept short on purpose.</h1>
           <p className="mt-4 max-w-2xl text-lg text-[var(--muted)]">
-            Vetted public listings stay free to browse, with a quiet claim link. Paid Founding Preferred and Exclusive Category Anchor memberships appear only after a business claims and enrolls. No lead auctions.
+            Public listings stay free to browse, with a quiet claim link. Paid Founding Preferred and Exclusive Category Anchor memberships appear only after a business claims and enrolls. No lead auctions.
           </p>
         </div>
       </section>

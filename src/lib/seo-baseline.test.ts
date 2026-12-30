@@ -361,7 +361,7 @@ describe("SEO baseline invariants", () => {
       assert.deepEqual([...listed].sort(), [...live].sort(), category);
       if (live.size) {
         assert.equal(
-          section?.includes("No public vetted pros are listed in this category yet."),
+          section?.includes("No public pros are listed in this category yet."),
           false,
           category,
         );

@@ -32,7 +32,7 @@ export default function NewsletterArchivePage() {
             The Wednesday Letter: Naples Homeowner Archive
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-[var(--muted)]">
-            Every issue of the Naples List Wednesday letter, newest first. Each issue covers one practical house check, local cost context, and links to vetted Naples home-service pros. New issues are archived here after publication.
+            Every issue of the Naples List Wednesday letter, newest first. Each issue covers one practical house check, local cost context, and links to Naples home-service pros. New issues are archived here after publication.
           </p>
         </div>
       </section>

@@ -224,7 +224,7 @@ export const newsletterIssues: NewsletterIssue[] = [
       ],
     },
     localProRadar: {
-      kicker: "Vetted 239 Pro Spotlight",
+      kicker: "239 Pro Spotlight",
       title: "Lint Out Dryer Vent & Air Duct Cleaning",
       body: [
         "This week we are pointing to a listing in our Air Duct & Dryer Vent Cleaning category. Lint Out Dryer Vent & Air Duct Cleaning is listed on Naples List as a dryer vent and air duct cleaning specialist serving Naples, Fort Myers, and Cape Coral, with more than a decade of experience. The listing shows an office at 11000 Terminal Access Road, Fort Myers, FL 33913, and two Florida license numbers: CAC1822285 and SCC131152896. The company's own About page identifies CAC1822285 as its HVAC (Class A) Contractor license and SCC131152896 as its Specialty Structure Contractor license.",
