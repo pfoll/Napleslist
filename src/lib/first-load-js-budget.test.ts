@@ -27,10 +27,12 @@ describe("first-load JS budget helpers", () => {
   });
 
   it("treats CI=true and CI=1 as CI environments", () => {
-    assert.equal(isCiEnvironment({ CI: "true" }), true);
-    assert.equal(isCiEnvironment({ CI: "1" }), true);
-    assert.equal(isCiEnvironment({ CI: "false" }), false);
-    assert.equal(isCiEnvironment({}), false);
+    assert.equal(isCiEnvironment({ ...process.env, CI: "true" }), true);
+    assert.equal(isCiEnvironment({ ...process.env, CI: "1" }), true);
+    assert.equal(isCiEnvironment({ ...process.env, CI: "false" }), false);
+    const withoutCi = { ...process.env };
+    delete withoutCi.CI;
+    assert.equal(isCiEnvironment(withoutCi), false);
   });
 
   it("returns a positive App Router measurement when .next manifests exist", () => {
