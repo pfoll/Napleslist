@@ -25,22 +25,23 @@ import {
   categoryPageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import { HOME_WATCH_CATEGORY, type Vendor } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+export const dynamicParams = false;
 
-export async function generateStaticParams() {
-  const vendors = await getCachedPublicVendors();
+export function generateStaticParams() {
+  const vendors = publishedSeedPublicVendors() as Vendor[];
   const slugs = new Set([
-    ...activeServiceCategories(vendors as Vendor[]).map((category) => categoryToSlug(category)),
+    ...activeServiceCategories(vendors).map((category) => categoryToSlug(category)),
     ...listCategoryGuides().map((guide) => guide.slug),
   ]);
   return [...slugs].map((categorySlug) => ({ categorySlug }));
 }
 
-async function resolveCategory(categorySlug: string) {
-  const vendors = (await getCachedPublicVendors()) as Vendor[];
+function resolveCategory(categorySlug: string) {
+  const vendors = publishedSeedPublicVendors() as Vendor[];
   const category =
     slugToCategory(categorySlug, activeServiceCategories(vendors)) ??
     getCategoryGuide(categoryToSlug(categorySlug))?.category;
@@ -57,7 +58,7 @@ export async function generateMetadata({
   params: Promise<{ categorySlug: string }>;
 }): Promise<Metadata> {
   const { categorySlug } = await params;
-  const resolved = await resolveCategory(categorySlug);
+  const resolved = resolveCategory(categorySlug);
   if (!resolved) {
     return { title: { absolute: "Home services in Naples, FL | Naples List" } };
   }
@@ -79,7 +80,7 @@ export default async function ServiceCategoryPage({
   params: Promise<{ categorySlug: string }>;
 }) {
   const { categorySlug } = await params;
-  const resolved = await resolveCategory(categorySlug);
+  const resolved = resolveCategory(categorySlug);
   if (!resolved) notFound();
 
   const { category, vendors } = resolved;
