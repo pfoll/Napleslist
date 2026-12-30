@@ -22,6 +22,7 @@ import {
 import { processStripeEvent } from "@/lib/stripe-sync";
 import { assertSafeTestCredentials } from "@/lib/test-env-guard";
 import { assertNoRealUpstashInTests } from "@/lib/ops-backend";
+import { findForbiddenPrivacyHash } from "@/lib/privacy-hash";
 import { resetNaplesListStoreMemoryForTests } from "@/lib/store";
 import { POST as stripeWebhookPost } from "@/app/api/stripe-webhook/route";
 import Stripe from "stripe";
@@ -219,9 +220,9 @@ describe("deterministic public-output lint", () => {
         }
       }
       assert.equal(
-        /pfollen@gmail\.com/i.test(source),
-        false,
-        `${rel} contains personal Gmail`,
+        findForbiddenPrivacyHash(source),
+        null,
+        `${rel} matches a forbidden privacy content hash`,
       );
       assert.equal(
         /href=["']\/dining/i.test(source),
