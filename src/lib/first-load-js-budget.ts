@@ -73,7 +73,7 @@ export function firstLoadJsBudgetCap(route: FirstLoadRoute): number {
 }
 
 export function isCiEnvironment(
-  env: NodeJS.ProcessEnv = process.env,
+  env: Pick<NodeJS.ProcessEnv, "CI"> = process.env,
 ): boolean {
   return env.CI === "true" || env.CI === "1";
 }
