@@ -1,7 +1,8 @@
 import { Redis } from "@upstash/redis";
 import { recordOpsCommand } from "@/lib/ops-usage";
 
-const EVENT_TTL_SECONDS = 40 * 24 * 60 * 60; // ≥ 35 days
+/** Processed billing events stay deduped for 40 days. */
+export const PROCESSED_EVENT_TTL_SECONDS = 40 * 24 * 60 * 60; // ≥ 35 days
 /** Pending claims expire quickly so a crash cannot block Stripe retries. */
 export const PENDING_EVENT_TTL_SECONDS = 5 * 60;
 const EVENT_PREFIX = "ops:v1:billing:event:";
@@ -121,17 +122,31 @@ export type BillingDedupeStore = {
   /** Drop a pending claim after processing fails so Stripe can retry. */
   releaseEvent(eventId: string, claimToken: string): Promise<boolean>;
   getEvent(eventId: string): Promise<BillingEventRecord | null>;
+  /** Remaining TTL in seconds, or null when the key is missing. */
+  getEventTtlSeconds(eventId: string): Promise<number | null>;
 };
 
 type BillingGlobals = typeof globalThis & {
   __naplesBillingDedupe?: BillingDedupeStore;
   __naplesBillingMemory?: Map<string, BillingEventRecord>;
+  __naplesBillingMemoryTtl?: Map<string, number>;
 };
 
 function memoryMap(): Map<string, BillingEventRecord> {
   const g = globalThis as BillingGlobals;
   if (!g.__naplesBillingMemory) g.__naplesBillingMemory = new Map();
   return g.__naplesBillingMemory;
+}
+
+function memoryTtlMap(): Map<string, number> {
+  const g = globalThis as BillingGlobals;
+  if (!g.__naplesBillingMemoryTtl) g.__naplesBillingMemoryTtl = new Map();
+  return g.__naplesBillingMemoryTtl;
+}
+
+function clearMemoryBillingState(): void {
+  memoryMap().clear();
+  memoryTtlMap().clear();
 }
 
 function pendingIsStale(record: BillingEventRecord, now = Date.now()): boolean {
@@ -151,7 +166,7 @@ function withClaimToken(record: BillingEventRecord): BillingEventRecord {
 export function createMemoryBillingDedupeStore(): BillingDedupeStore {
   // Each memory store starts empty. The map is process-global, so a new store
   // must not inherit processed reconcile/webhook ids from a previous test run.
-  memoryMap().clear();
+  clearMemoryBillingState();
   return {
     async claimEvent(eventId, record) {
       const map = memoryMap();
@@ -163,6 +178,9 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
       // Single-threaded Map set is atomic for this process; no dead observe/re-get CAS.
       const owned = withClaimToken(record);
       map.set(eventId, owned);
+      // Match Upstash claimEvent: the SETNX write uses the pending TTL even when
+      // the caller passed state "processed". markProcessed is what extends it.
+      memoryTtlMap().set(eventId, PENDING_EVENT_TTL_SECONDS);
       return { status: "claimed", claimToken: owned.claimToken! };
     },
     async markProcessed(eventId, claimToken) {
@@ -171,6 +189,7 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
       if (!existing || existing.state !== "pending") return false;
       if ((existing.claimToken ?? "") !== claimToken) return false;
       map.set(eventId, { ...existing, state: "processed" });
+      memoryTtlMap().set(eventId, PROCESSED_EVENT_TTL_SECONDS);
       return true;
     },
     async releaseEvent(eventId, claimToken) {
@@ -179,10 +198,15 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
       if (!existing || existing.state !== "pending") return false;
       if ((existing.claimToken ?? "") !== claimToken) return false;
       map.delete(eventId);
+      memoryTtlMap().delete(eventId);
       return true;
     },
     async getEvent(eventId) {
       return memoryMap().get(eventId) ?? null;
+    },
+    async getEventTtlSeconds(eventId) {
+      if (!memoryMap().has(eventId)) return null;
+      return memoryTtlMap().get(eventId) ?? null;
     },
   };
 }
@@ -268,7 +292,7 @@ export function createUpstashBillingDedupeStore(
         const swapped = await redis.eval(
           MARK_PROCESSED_CAS_SCRIPT,
           [key],
-          [claimToken, String(EVENT_TTL_SECONDS)],
+          [claimToken, String(PROCESSED_EVENT_TTL_SECONDS)],
         );
         return Number(swapped) === 1;
       } catch {
@@ -293,6 +317,12 @@ export function createUpstashBillingDedupeStore(
       recordOpsCommand("get");
       return parseRecord(await redis.get<string>(`${EVENT_PREFIX}${eventId}`));
     },
+    async getEventTtlSeconds(eventId) {
+      // Upstash REST TTL is not on BillingRedisLike. Callers that need a live
+      // TTL use the memory store or a real Redis client in tests.
+      void eventId;
+      return null;
+    },
   };
 }
 
@@ -309,7 +339,7 @@ export function setBillingDedupeStoreForTests(store: BillingDedupeStore | null):
   const g = globalThis as BillingGlobals;
   // Always drop leftover claims. Passing a new store used to leave the global
   // map intact, so later runs skipped already-processed reconcile event ids.
-  memoryMap().clear();
+  clearMemoryBillingState();
   if (!store) {
     delete g.__naplesBillingDedupe;
     return;

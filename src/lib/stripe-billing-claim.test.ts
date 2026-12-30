@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import net from "node:net";
 import { after, afterEach, describe, it } from "node:test";
 import * as fc from "fast-check";
 import {
@@ -327,65 +328,148 @@ describe("billing claim ownership after stall", () => {
   });
 });
 
-describe("billing Lua scripts against local redis-server", () => {
-  let redisProc: ChildProcess | null = null;
-  let redisPort: number | null = null;
-  let redisAvailable = false;
+type RespValue = string | number | null;
 
-  function redisCli(...args: string[]): string {
-    const result = spawnSync(
-      "redis-cli",
-      ["-p", String(redisPort), "--raw", ...args],
-      { encoding: "utf8" },
-    );
-    if (result.status !== 0) {
-      throw new Error(
-        `redis-cli failed: ${result.stderr || result.stdout || result.status}`,
-      );
-    }
-    return (result.stdout || "").replace(/\n$/, "");
+/** Minimal RESP client. Talks Redis over TCP; does not shell out to redis-cli. */
+class RedisTcpClient {
+  private socket: net.Socket;
+  private buffer = Buffer.alloc(0);
+  private pending: Array<{
+    resolve: (value: RespValue) => void;
+    reject: (error: Error) => void;
+  }> = [];
+
+  private constructor(socket: net.Socket) {
+    this.socket = socket;
+    socket.on("data", (chunk) => {
+      this.buffer = Buffer.concat([this.buffer, chunk]);
+      this.drain();
+    });
+    socket.on("error", (error) => {
+      const pending = this.pending.splice(0);
+      for (const waiter of pending) waiter.reject(error);
+    });
   }
 
-  function tryStartRedis(): boolean {
-    const whichServer = spawnSync("which", ["redis-server"], { encoding: "utf8" });
-    const whichCli = spawnSync("which", ["redis-cli"], { encoding: "utf8" });
-    if (whichServer.status !== 0 || whichCli.status !== 0) return false;
-
-    const envUrl = process.env.BILLING_LUA_REDIS_URL?.trim();
-    if (envUrl) {
-      try {
-        const u = new URL(envUrl);
-        redisPort = Number(u.port || 6379);
-      } catch {
-        redisPort = 6379;
-      }
-      const ping = spawnSync(
-        "redis-cli",
-        ["-p", String(redisPort), "PING"],
-        { encoding: "utf8" },
-      );
-      if (ping.status === 0 && ping.stdout.includes("PONG")) {
-        redisAvailable = true;
-        return true;
-      }
-    }
-
-    // Prefer CI service on 6379 when already up.
-    const existing = spawnSync("redis-cli", ["-p", "6379", "PING"], {
-      encoding: "utf8",
+  static connect(host: string, port: number, timeoutMs = 1500): Promise<RedisTcpClient> {
+    return new Promise((resolve, reject) => {
+      const socket = net.connect({ host, port });
+      const timer = setTimeout(() => {
+        socket.destroy();
+        reject(new Error(`Redis TCP connect timed out for ${host}:${port}`));
+      }, timeoutMs);
+      socket.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      socket.once("connect", () => {
+        clearTimeout(timer);
+        resolve(new RedisTcpClient(socket));
+      });
     });
-    if (existing.status === 0 && existing.stdout.includes("PONG")) {
-      redisPort = 6379;
-      redisAvailable = true;
-      return true;
+  }
+
+  command(...args: string[]): Promise<RespValue> {
+    const parts = [`*${args.length}\r\n`];
+    for (const arg of args) {
+      const bytes = Buffer.byteLength(arg);
+      parts.push(`$${bytes}\r\n${arg}\r\n`);
+    }
+    return new Promise((resolve, reject) => {
+      this.pending.push({ resolve, reject });
+      this.socket.write(parts.join(""));
+    });
+  }
+
+  async close(): Promise<void> {
+    this.socket.end();
+  }
+
+  private drain(): void {
+    while (this.pending.length > 0) {
+      const parsed = parseResp(this.buffer);
+      if (!parsed) return;
+      this.buffer = this.buffer.subarray(parsed.offset);
+      const waiter = this.pending.shift()!;
+      if (parsed.error) waiter.reject(new Error(parsed.error));
+      else waiter.resolve(parsed.value);
+    }
+  }
+}
+
+function parseResp(
+  buffer: Buffer,
+): { value: RespValue; offset: number; error?: string } | null {
+  if (buffer.length === 0) return null;
+  const type = String.fromCharCode(buffer[0]!);
+  const lineEnd = buffer.indexOf("\r\n");
+  if (lineEnd < 0) return null;
+  const line = buffer.subarray(1, lineEnd).toString("utf8");
+  if (type === "+") return { value: line, offset: lineEnd + 2 };
+  if (type === "-") return { value: null, offset: lineEnd + 2, error: line };
+  if (type === ":") return { value: Number(line), offset: lineEnd + 2 };
+  if (type === "$") {
+    const len = Number(line);
+    if (len < 0) return { value: null, offset: lineEnd + 2 };
+    const start = lineEnd + 2;
+    const end = start + len;
+    if (buffer.length < end + 2) return null;
+    return { value: buffer.subarray(start, end).toString("utf8"), offset: end + 2 };
+  }
+  throw new Error(`Unsupported RESP type ${type}`);
+}
+
+function redisEndpointFromEnv(): { host: string; port: number } | null {
+  const raw = process.env.BILLING_LUA_REDIS_URL?.trim();
+  if (!raw) return null;
+  const url = new URL(raw);
+  return { host: url.hostname || "127.0.0.1", port: Number(url.port || 6379) };
+}
+
+describe("billing Lua scripts against local redis-server", () => {
+  let redisProc: ChildProcess | null = null;
+  let client: RedisTcpClient | null = null;
+  const ciExpectsRedis = Boolean(process.env.BILLING_LUA_REDIS_URL?.trim());
+
+  async function ping(target: RedisTcpClient): Promise<boolean> {
+    try {
+      const reply = await target.command("PING");
+      return reply === "PONG";
+    } catch {
+      return false;
+    }
+  }
+
+  async function connectRequired(): Promise<RedisTcpClient> {
+    const endpoint = redisEndpointFromEnv();
+    if (!endpoint) {
+      throw new Error("BILLING_LUA_REDIS_URL is set but could not be parsed");
+    }
+    const connected = await RedisTcpClient.connect(endpoint.host, endpoint.port);
+    if (!(await ping(connected))) {
+      await connected.close();
+      throw new Error(
+        `BILLING_LUA_REDIS_URL is set but Redis at ${endpoint.host}:${endpoint.port} did not answer PING`,
+      );
+    }
+    return connected;
+  }
+
+  async function connectOptionalLocal(): Promise<RedisTcpClient | null> {
+    try {
+      const existing = await RedisTcpClient.connect("127.0.0.1", 6379, 400);
+      if (await ping(existing)) return existing;
+      await existing.close();
+    } catch {
+      // No listener on the default port.
     }
 
-    redisPort = 6400 + Math.floor(Math.random() * 200);
+    const port = 6400 + Math.floor(Math.random() * 200);
     redisProc = spawn(
       "redis-server",
       [
         "--port",
-        String(redisPort),
+        String(port),
         "--save",
         "",
         "--appendonly",
@@ -393,40 +477,64 @@ describe("billing Lua scripts against local redis-server", () => {
         "--dir",
         "/tmp",
         "--dbfilename",
-        `naples-billing-${redisPort}.rdb`,
+        `naples-billing-${port}.rdb`,
       ],
       { stdio: "ignore" },
     );
+    redisProc.on("error", () => {
+      redisProc = null;
+    });
     for (let i = 0; i < 40; i += 1) {
-      const ping = spawnSync(
-        "redis-cli",
-        ["-p", String(redisPort), "PING"],
-        { encoding: "utf8" },
-      );
-      if (ping.status === 0 && ping.stdout.includes("PONG")) {
-        redisAvailable = true;
-        return true;
+      try {
+        const candidate = await RedisTcpClient.connect("127.0.0.1", port, 200);
+        if (await ping(candidate)) return candidate;
+        await candidate.close();
+      } catch {
+        // redis-server may still be starting, or may be absent.
       }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    return false;
+    if (redisProc) {
+      redisProc.kill("SIGTERM");
+      redisProc = null;
+    }
+    return null;
   }
 
-  const started = tryStartRedis();
-
-  after(() => {
-    if (redisProc && redisPort) {
-      spawnSync("redis-cli", ["-p", String(redisPort), "SHUTDOWN", "NOSAVE"]);
+  after(async () => {
+    if (client) {
+      if (redisProc) {
+        try {
+          await client.command("SHUTDOWN", "NOSAVE");
+        } catch {
+          // Server may already be gone.
+        }
+      }
+      await client.close();
+      client = null;
+    }
+    if (redisProc) {
       redisProc.kill("SIGTERM");
       redisProc = null;
     }
   });
 
   it("loads real Lua script text and CAS-protects mark/release on redis-server", async (t) => {
-    if (!started || !redisAvailable || redisPort == null) {
-      t.skip("redis-server/redis-cli not available");
-      return;
+    if (ciExpectsRedis) {
+      client = await connectRequired();
+    } else {
+      client = await connectOptionalLocal();
+      if (!client) {
+        t.skip("local redis-server not available");
+        return;
+      }
     }
+
+    const redis = client;
+    const call = async (...args: string[]): Promise<string> => {
+      const value = await redis.command(...args);
+      return value == null ? "" : String(value);
+    };
 
     const eventId = `evt_lua_${Date.now()}`;
     const key = billingEventKey(eventId);
@@ -439,10 +547,10 @@ describe("billing Lua scripts against local redis-server", () => {
       receivedAt: new Date().toISOString(),
       claimToken: "lua-owner",
     };
-    redisCli("SET", key, JSON.stringify(owner));
+    await call("SET", key, JSON.stringify(owner));
 
     // Stale worker mark is a no-op.
-    const staleMark = redisCli(
+    const staleMark = await call(
       "EVAL",
       MARK_PROCESSED_CAS_SCRIPT,
       "1",
@@ -451,11 +559,11 @@ describe("billing Lua scripts against local redis-server", () => {
       "3600",
     );
     assert.equal(staleMark, "0");
-    assert.equal(JSON.parse(redisCli("GET", key)).claimToken, "lua-owner");
-    assert.equal(JSON.parse(redisCli("GET", key)).state, "pending");
+    assert.equal(JSON.parse(await call("GET", key)).claimToken, "lua-owner");
+    assert.equal(JSON.parse(await call("GET", key)).state, "pending");
 
     // Stale worker release is a no-op.
-    const staleRelease = redisCli(
+    const staleRelease = await call(
       "EVAL",
       RELEASE_EVENT_CAS_SCRIPT,
       "1",
@@ -463,10 +571,10 @@ describe("billing Lua scripts against local redis-server", () => {
       "stale-token",
     );
     assert.equal(staleRelease, "0");
-    assert.equal(redisCli("EXISTS", key), "1");
+    assert.equal(await call("EXISTS", key), "1");
 
     // Owner mark succeeds.
-    const ownedMark = redisCli(
+    const ownedMark = await call(
       "EVAL",
       MARK_PROCESSED_CAS_SCRIPT,
       "1",
@@ -475,17 +583,17 @@ describe("billing Lua scripts against local redis-server", () => {
       "3600",
     );
     assert.equal(ownedMark, "1");
-    assert.equal(JSON.parse(redisCli("GET", key)).state, "processed");
+    assert.equal(JSON.parse(await call("GET", key)).state, "processed");
 
     // Fresh pending for release path.
     const eventId2 = `${eventId}_rel`;
     const key2 = billingEventKey(eventId2);
-    redisCli(
+    await call(
       "SET",
       key2,
       JSON.stringify({ ...owner, id: eventId2, claimToken: "lua-owner-2" }),
     );
-    const ownedRelease = redisCli(
+    const ownedRelease = await call(
       "EVAL",
       RELEASE_EVENT_CAS_SCRIPT,
       "1",
@@ -493,21 +601,21 @@ describe("billing Lua scripts against local redis-server", () => {
       "lua-owner-2",
     );
     assert.equal(ownedRelease, "1");
-    assert.equal(redisCli("EXISTS", key2), "0");
+    assert.equal(await call("EXISTS", key2), "0");
 
     // Reclaim CAS script still works against real Redis.
-    redisCli("SET", key2, JSON.stringify(stalePending(eventId2)));
-    const reclaim = redisCli(
+    await call("SET", key2, JSON.stringify(stalePending(eventId2)));
+    const reclaim = await call(
       "EVAL",
       STALE_CLAIM_CAS_SCRIPT,
       "1",
       key2,
       "stale-owner",
-      JSON.parse(redisCli("GET", key2)).receivedAt,
+      JSON.parse(await call("GET", key2)).receivedAt,
       JSON.stringify(freshClaim(eventId2, "reclaimer")),
       String(PENDING_EVENT_TTL_SECONDS),
     );
     assert.equal(reclaim, "1");
-    assert.equal(JSON.parse(redisCli("GET", key2)).claimToken, "reclaimer");
+    assert.equal(JSON.parse(await call("GET", key2)).claimToken, "reclaimer");
   });
 });
