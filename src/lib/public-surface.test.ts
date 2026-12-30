@@ -7,6 +7,8 @@ import { GET } from "../app/api/vendors/route";
 import { resetBlobAccessForTests } from "./blob-access";
 import { setOpsStoreForTests } from "./ops-backend";
 import { createMemoryOpsStore } from "./ops-backend-memory";
+import { founderContactEmail } from "./founder-contact";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from "./public-contact";
 import { listPublicVendors, resetNaplesListStoreMemoryForTests } from "./store";
 
@@ -124,7 +126,10 @@ const PUBLIC_MAILTO_SURFACES = [
 ] as const;
 
 const BANNED_PUBLIC_EMAILS = [
-  [/pfollen@hey\.com/i, "pfollen@hey.com"],
+  [
+    new RegExp(founderContactEmail().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
+    "founder contact email",
+  ],
   [/@gmail\.com/i, "@gmail.com"],
   [/@hey\.com/i, "@hey.com"],
   [/@example\.(com|org|net)/i, "example email"],
@@ -204,6 +209,11 @@ describe("public contact email", () => {
     for (const file of files) {
       const source = readFileSync(file, "utf8");
       const label = relative(join(dirname(fileURLToPath(import.meta.url)), ".."), file);
+      assert.equal(
+        findForbiddenPrivacyHash(source),
+        null,
+        `${label} matches a forbidden privacy content hash`,
+      );
       for (const [pattern, name] of BANNED_PUBLIC_EMAILS) {
         assert.equal(pattern.test(source), false, `${label} contains ${name}`);
       }
