@@ -15,6 +15,19 @@ export type StripeRefundGate = {
   chargeHasRealRefund(chargeId: string): Promise<boolean>;
 };
 
+/** Minimal Redis surface used by the refund gate (Upstash REST or TCP). */
+export type RefundGateRedis = {
+  setNxEx(key: string, value: string, exSeconds: number): Promise<boolean>;
+  get(key: string): Promise<string | null>;
+};
+
+export type StripeRefundGateMutation = {
+  /** When false, claimRealRefund becomes a no-op. */
+  claimRealRefund?: boolean;
+  /** When false, chargeHasRealRefund always returns false. */
+  chargeHasRealRefund?: boolean;
+};
+
 type GateGlobals = typeof globalThis & {
   __naplesRefundGate?: StripeRefundGate;
   __naplesRefundGateMemory?: {
@@ -44,6 +57,34 @@ export function createMemoryStripeRefundGate(): StripeRefundGate {
   };
 }
 
+export function createRedisStripeRefundGate(
+  redis: RefundGateRedis,
+): StripeRefundGate {
+  return {
+    async claimRealRefund(refundId, chargeId) {
+      recordOpsCommand("setnx");
+      await redis.setNxEx(
+        `${REFUND_ID_PREFIX}${refundId}`,
+        "1",
+        REFUND_TTL_SECONDS,
+      );
+      if (chargeId) {
+        recordOpsCommand("setnx");
+        await redis.setNxEx(
+          `${REFUND_CHARGE_PREFIX}${chargeId}`,
+          refundId,
+          REFUND_TTL_SECONDS,
+        );
+      }
+    },
+    async chargeHasRealRefund(chargeId) {
+      recordOpsCommand("get");
+      const value = await redis.get(`${REFUND_CHARGE_PREFIX}${chargeId}`);
+      return value != null;
+    },
+  };
+}
+
 function upstashConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.KV_REST_API_URL?.trim() && env.KV_REST_API_TOKEN?.trim());
 }
@@ -55,25 +96,34 @@ export function createUpstashStripeRefundGate(
     url: env.KV_REST_API_URL!.trim(),
     token: env.KV_REST_API_TOKEN!.trim(),
   });
+  return createRedisStripeRefundGate({
+    async setNxEx(key, value, exSeconds) {
+      const result = await redis.set(key, value, { nx: true, ex: exSeconds });
+      return result === "OK";
+    },
+    async get(key) {
+      const value = await redis.get<string>(key);
+      return value == null ? null : String(value);
+    },
+  });
+}
+
+/**
+ * Mutation wrapper: dropping claimRealRefund or chargeHasRealRefund must let
+ * charge.refunded insert a synthesized companion while a real claim is in flight.
+ */
+export function wrapStripeRefundGateForMutation(
+  inner: StripeRefundGate,
+  mutation: StripeRefundGateMutation,
+): StripeRefundGate {
   return {
     async claimRealRefund(refundId, chargeId) {
-      recordOpsCommand("setnx");
-      await redis.set(`${REFUND_ID_PREFIX}${refundId}`, "1", {
-        nx: true,
-        ex: REFUND_TTL_SECONDS,
-      });
-      if (chargeId) {
-        recordOpsCommand("setnx");
-        await redis.set(`${REFUND_CHARGE_PREFIX}${chargeId}`, refundId, {
-          nx: true,
-          ex: REFUND_TTL_SECONDS,
-        });
-      }
+      if (mutation.claimRealRefund === false) return;
+      await inner.claimRealRefund(refundId, chargeId);
     },
     async chargeHasRealRefund(chargeId) {
-      recordOpsCommand("get");
-      const value = await redis.get(`${REFUND_CHARGE_PREFIX}${chargeId}`);
-      return value != null;
+      if (mutation.chargeHasRealRefund === false) return false;
+      return inner.chargeHasRealRefund(chargeId);
     },
   };
 }

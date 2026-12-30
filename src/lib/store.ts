@@ -160,10 +160,21 @@ export function runWithStoreInstanceForTests<T>(
 }
 
 let stripeCommitCasRetryEnabled = true;
+let afterClaimRealRefundHook: (() => Promise<void>) | null = null;
 
 /** Mutation seam: disabling retry must make the two-instance refund test fail. */
 export function setStripeCommitCasRetryForTests(enabled: boolean): void {
   stripeCommitCasRetryEnabled = enabled;
+}
+
+/**
+ * Mutation seam: run after claimRealRefund and before the ledger persist so a
+ * concurrent charge.refunded can observe the SETNX charge key mid-flight.
+ */
+export function setAfterClaimRealRefundHookForTests(
+  hook: (() => Promise<void>) | null,
+): void {
+  afterClaimRealRefundHook = hook;
 }
 
 function blobEnabled(): boolean {
@@ -1421,6 +1432,7 @@ async function commitStripeProcessingUnlocked(input: {
       }
     } else {
       await getStripeRefundGate().claimRealRefund(incoming.id, incoming.chargeId);
+      if (afterClaimRealRefundHook) await afterClaimRealRefundHook();
       const dropSynth = new Set(
         synthesizedRefundIdsForCharge(state.stripeRefunds, incoming.chargeId),
       );
