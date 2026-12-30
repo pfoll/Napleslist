@@ -67,7 +67,7 @@ export default function OpenGraphImage() {
                 color: "#F7F4EE",
               }}
             >
-              Vetted home services and the Wednesday homeowner letter
+              Home services and the Wednesday homeowner letter
             </div>
           </div>
         </div>

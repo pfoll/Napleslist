@@ -279,6 +279,9 @@ describe("homepage, newsletter, title, and categories redirect", () => {
     assert.equal(homepage.includes("HOME_PAGE_TITLE"), true);
     assert.equal(homepage.includes("organizationJsonLd"), true);
     assert.equal(homepage.includes("websiteJsonLd"), true);
+    assert.equal(homepage.includes('src="/images/naples-hero-editorial.jpg"'), true);
+    assert.equal(homepage.includes("priority"), true);
+    assert.equal(homepage.includes('fetchPriority="high"'), true);
     assert.equal(homepage.includes("—"), false);
     assert.equal(layout.includes("—"), false);
   });
