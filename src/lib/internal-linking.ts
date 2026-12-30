@@ -1,4 +1,7 @@
-import { listNeighborhoods, type Neighborhood } from "@/data/neighborhoods";
+import {
+  listCrossLinkNeighborhoods,
+  type Neighborhood,
+} from "@/data/neighborhoods";
 import { categoryToSlug, vendorBelongsToCategory } from "@/lib/category-slug";
 import {
   vendorAreaHaystack,
@@ -49,7 +52,7 @@ export function vendorMentionsNeighborhoodHub(
  * Prefer explicit area mentions; fall back to hubs that prioritize the trade.
  */
 export function neighborhoodsForVendor(vendor: Vendor): Neighborhood[] {
-  const hubs = listNeighborhoods();
+  const hubs = listCrossLinkNeighborhoods();
   const mentioned = hubs.filter((hub) =>
     vendorMentionsNeighborhoodHub(vendor, hub),
   );
@@ -103,7 +106,7 @@ export function listingInternalLinks(vendor: Vendor): {
  */
 export function neighborhoodsForCategory(category: string): Neighborhood[] {
   const slug = categoryToSlug(category);
-  return listNeighborhoods().filter((hub) =>
+  return listCrossLinkNeighborhoods().filter((hub) =>
     hub.priorityCategories.some(
       (item) => categoryToSlug(item) === slug,
     ),
