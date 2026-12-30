@@ -17,6 +17,7 @@ import {
   StorageUnavailableError,
 } from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
+import { redactForbiddenPrivacyText } from "@/lib/privacy-hash";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
   normalizeOutreachDeliverable,
@@ -990,22 +991,31 @@ export async function saveDeliverableEdits(input: {
   return { exception: result.exception, decision: result.decision };
 }
 
+export function redactInteractionNotes(interaction: Interaction): Interaction {
+  return {
+    ...interaction,
+    summary: redactForbiddenPrivacyText(interaction.summary),
+    lessonLearned: redactForbiddenPrivacyText(interaction.lessonLearned),
+  };
+}
+
 export async function listInteractions(): Promise<Interaction[]> {
-  return (await ready()).interactions;
+  return (await ready()).interactions.map(redactInteractionNotes);
 }
 
 export async function addInteraction(
   interaction: Interaction,
   submissionId?: string,
 ): Promise<Interaction> {
+  const stored = redactInteractionNotes(interaction);
   return mutateNaplesListState((state) => {
     if (submissionId) {
       const seen = state.processedFollowUpSubmissions ?? [];
-      if (seen.includes(submissionId)) return interaction;
+      if (seen.includes(submissionId)) return stored;
       state.processedFollowUpSubmissions = [submissionId, ...seen].slice(0, 500);
     }
-    state.interactions.unshift(interaction);
-    return interaction;
+    state.interactions.unshift(stored);
+    return stored;
   });
 }
 

@@ -9,6 +9,7 @@ import {
   findForbiddenPrivacyHash,
   normalizePrivacyText,
   privacySha256Hex,
+  redactForbiddenPrivacyText,
 } from "./privacy-hash";
 
 describe("privacy hash matcher", () => {
@@ -28,6 +29,19 @@ describe("privacy hash matcher", () => {
     const text = readFileSync(planted, "utf8");
     assert.equal(findForbiddenPrivacyHash(text, [digest]), digest);
     assert.equal(findForbiddenPrivacyHash("clean napleslist copy", [digest]), null);
+  });
+
+  it("redacts a planted case and spacing variant and leaves the rest of the note", () => {
+    const digest = privacySha256Hex("221B Example Lane");
+    const redacted = redactForbiddenPrivacyText(
+      "Meet at 221b   EXAMPLE, lane after lunch",
+      [digest],
+    );
+    assert.equal(redacted, "Meet at [redacted] after lunch");
+    assert.equal(
+      redactForbiddenPrivacyText("clean napleslist copy", [digest]),
+      "clean napleslist copy",
+    );
   });
 
   it("keeps the committed forbidden digest list non-empty at the expected count", () => {
