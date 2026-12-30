@@ -20,7 +20,7 @@ import {
   listHomeownerGuides,
   type GuideSection,
 } from "@/lib/guides";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
@@ -29,6 +29,9 @@ import {
   guidePageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
+
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 function GuideSectionBody({ section }: { section: GuideSection }) {
   if (section.blocks?.length) {
@@ -130,8 +133,9 @@ export default async function HomeownerGuidePage({
   ]);
   const listedPros = guide.listedProsCategory
     ? vendorsInCategory(
-        await getCachedPublicVendors(),
-        slugToCategory(guide.listedProsCategory, seedServiceCategories()) ?? guide.listedProsCategory,
+        publishedSeedPublicVendors(),
+        slugToCategory(guide.listedProsCategory, seedServiceCategories()) ??
+          guide.listedProsCategory,
       )
     : [];
   const related = (guide.relatedGuideSlugs?.length
