@@ -1,11 +1,15 @@
-import { Suspense } from "react";
 import { VendorStudio } from "@/components/admin/VendorStudio";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { loadDemandRadar } from "@/lib/demand-radar";
 import { resolveCategoryCpcRows } from "@/lib/roi-receipt";
 import { reportingMonthLabel } from "@/lib/studio-dates";
-import { withRelationshipOwners } from "@/lib/outreach-channel";
-import { listRelationships } from "@/lib/relationships";
-import { listMetrics, listSmsQueue, listVendorEvents, listVendors } from "@/lib/store";
+import { loadStudioTodayBatch } from "@/lib/studio-ops-batch";
+import {
+  listExceptions,
+  listMetrics,
+  listVendorEvents,
+  ready,
+} from "@/lib/store";
 import {
   parsePaidParam,
   parseSingleParam,
@@ -20,24 +24,45 @@ export default async function AdminVendorsPage({
     paid?: string | string[];
     category?: string | string[];
     vendor?: string | string[];
+    tab?: string | string[];
+    action?: string | string[];
   }>;
 }) {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
+
   const params = await searchParams;
+  await loadStudioTodayBatch();
   const radar = await loadDemandRadar();
+  const [state, metrics, events, exceptions] = await Promise.all([
+    ready(),
+    listMetrics(),
+    listVendorEvents(),
+    listExceptions(),
+  ]);
+
   return (
-    <Suspense fallback={<p className="studio-muted text-sm">Loading vendors.</p>}>
-      <VendorStudio
-        vendors={withRelationshipOwners(await listVendors(), await listRelationships().catch(() => []))}
-        queuedSms={await listSmsQueue()}
-        metrics={await listMetrics()}
-        events={await listVendorEvents()}
-        categoryCpc={resolveCategoryCpcRows(radar)}
-        reportingMonth={reportingMonthLabel()}
-        initialStage={parseVendorStageParam(params.stage)}
-        initialPaid={parsePaidParam(params.paid)}
-        initialCategory={parseSingleParam(params.category)}
-        initialVendor={parseSingleParam(params.vendor)}
-      />
-    </Suspense>
+    <VendorStudio
+      vendors={state.vendors}
+      metrics={metrics}
+      events={events}
+      exceptions={exceptions}
+      interactions={state.interactions}
+      decisions={state.decisions}
+      applications={state.applications}
+      stripePayments={state.stripePayments}
+      stripeSubscriptions={state.stripeSubscriptions}
+      quoA2pSmsApproved={state.studioSettings?.quoA2pSmsApproved === true}
+      vendorDrafts={state.vendorDrafts ?? {}}
+      categoryCpc={resolveCategoryCpcRows(radar)}
+      reportingMonth={reportingMonthLabel()}
+      initialStage={parseVendorStageParam(params.stage)}
+      initialPaid={parsePaidParam(params.paid)}
+      initialCategory={parseSingleParam(params.category)}
+      initialVendor={parseSingleParam(params.vendor)}
+      initialTab={parseSingleParam(params.tab) as "overview" | "drafts" | "embed" | "timeline" | null}
+      initialAction={parseSingleParam(params.action)}
+    />
   );
 }

@@ -4,7 +4,10 @@ export type NeighborhoodSlug =
   | "old-naples"
   | "north-naples"
   | "briarwood"
-  | "port-royal";
+  | "port-royal"
+  | "golden-gate-estates"
+  | "east-naples"
+  | "marco-island";
 
 export type NeighborhoodFocus = "coastal" | "hoa";
 
@@ -23,6 +26,11 @@ export type Neighborhood = {
   context: string[];
   maintenanceNotes: string[];
   priorityCategories: string[];
+  relatedGuideSlugs: string[];
+  /** Defaults to `${name}, Naples, FL` in schema and vendor copy. */
+  areaServed?: string;
+  /** Defaults to Trusted Home Services in {name}, Naples FL */
+  pageHeadline?: string;
   faqs: NeighborhoodFaq[];
 };
 
@@ -33,6 +41,9 @@ export const NEIGHBORHOOD_SLUGS = [
   "north-naples",
   "briarwood",
   "port-royal",
+  "golden-gate-estates",
+  "east-naples",
+  "marco-island",
 ] as const satisfies readonly NeighborhoodSlug[];
 
 export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
@@ -53,15 +64,20 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "HOA and ARC vendor certificates: keep the association packet current before anyone rolls a cart through the lobby or stages equipment on a coach-home pad.",
       "Nonstop summer AC ducts: closed towers run cooling almost year-round. Dust in returns and supply boots shows up as weak airflow in bedrooms that never get a cross-breeze.",
       "Dryer vent stacks: vertical laundry chases in mid-rise buildings pack lint. Slow dry times are a fire and moisture warning, not a machine problem.",
-      "Indoor air quality: musty closets, sweating registers, and a stale tram-level lobby usually mean humidity is winning. Ask for a written duct and drain-line scope.",
+      "Indoor air quality: musty closets, sweating registers, and a stale lobby usually mean humidity is winning. Ask for a written duct and drain-line scope.",
     ],
     priorityCategories: [
       "HVAC",
+      "Air Duct & Dryer Vent Cleaning",
+      "Mold Inspection & Remediation",
       "Cleaning",
-      "Electrical",
       "Handyman",
-      "Painting",
-      "Outdoor Lighting",
+      "Impact Windows & Doors",
+    ],
+    relatedGuideSlugs: [
+      "air-duct-dryer-vent-cleaning-cost",
+      "ac-repair-hvac-service-cost",
+      "mold-inspection-remediation-cost",
     ],
     faqs: [
       {
@@ -98,15 +114,20 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "Venetian Bay salt spray: rinse rails, sliders, and garage hardware on the bay side, not only the Gulf elevation. Pitting starts where the film sits overnight.",
       "Impact windows and doors: Gulf-front openings take wind, salt, and UV. Ask for product-approval numbers and a written install scope before anyone pulls a frame.",
       "Shutter track servicing: sand packs the lower track. A short clean-and-cycle visit is cheaper than a stuck panel when a June squall is already on radar.",
-      "Luxury mobile auto detailing: open parking and salt air dull clear coat. A mobile detailer who works Park Shore buildings can treat the car where it sits.",
+      "Condo and tower access: ask the building manager about vendor insurance certificates, elevator reservations, and work hours before scheduling.",
     ],
     priorityCategories: [
+      "Impact Windows & Doors",
+      "Hurricane Shutters",
       "Painting",
-      "Outdoor Lighting",
+      "Mobile Detailing & Ceramic Coating",
       "Pool",
-      "HVAC",
-      "Cleaning",
-      "Pavers",
+      "Outdoor Lighting",
+    ],
+    relatedGuideSlugs: [
+      "impact-windows-doors-cost",
+      "hurricane-shutters-cost",
+      "mobile-detailing-ceramic-coating-cost",
     ],
     faqs: [
       {
@@ -143,15 +164,20 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "Coastal exterior stucco painting: salt and shade chalk the original cottage walls. Ask for a wash, crack repair, and coating system named in writing, not a one-coat refresh.",
       "Mold prevention in older ductwork: cramped attic runs and long closed seasons hold moisture. Inspect returns and the air handler before anyone talks about a remodel.",
       "Storm-shutter retrofits: cottages with mixed original and updated openings need a shutter plan that fits the remaining frames. Confirm track clearance on tight side yards.",
-      "Fifth Avenue and Third Street South access: schedule deliveries around the beach-town grid. Crews that know the parking rules keep the visit quiet.",
+      "Flood zone check: look up the parcel on the 2024 FEMA flood maps before planning a rebuild, addition, or equipment relocation.",
     ],
     priorityCategories: [
       "Painting",
+      "Hurricane Shutters",
+      "Mold Inspection & Remediation",
+      "Air Duct & Dryer Vent Cleaning",
       "Handyman",
-      "Cleaning",
-      "HVAC",
-      "Electrical",
-      "Remodeling",
+      "Impact Windows & Doors",
+    ],
+    relatedGuideSlugs: [
+      "painting-cost",
+      "hurricane-shutters-cost",
+      "mold-inspection-remediation-cost",
     ],
     faqs: [
       {
@@ -177,7 +203,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     focus: "hoa",
     title: "Home Services in North Naples, Naples FL | Naples List",
     description:
-      "North Naples family-home services off Immokalee Road and Vanderbilt Beach Road. Multi-zone HVAC, duct cleaning, painting, trees, landscape, and remodeling.",
+      "North Naples family community home services off Immokalee Road and Vanderbilt Beach Road. Multi-zone HVAC, duct cleaning, exterior painting, and trees.",
     intro:
       "North Naples is a run of growing family communities off Immokalee Road and Vanderbilt Beach Road. The houses are larger, the AC is often multi-zone, and the yearly list is cooling, paint, trees, and remodel work.",
     context: [
@@ -188,15 +214,21 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "Multi-zone HVAC: map every thermostat and air handler before a service visit. A warm upstairs zone is often a damper, drain, or duct issue, not a reason to replace the whole system.",
       "Air duct cleaning: long cooling seasons in family houses pack returns with dust. Pair duct work with a filter and drain-line check on each zone.",
       "Exterior house painting: west walls and garage elevations fade first. Ask for a written prep plan that includes mildew wash and caulk at the sliders.",
-      "Tree, landscape, and remodeling: canopy work, irrigation coverage, and interior remodel dust should be sequenced so a paint crew is not washing pollen off a fresh coat.",
+      "HOA calendars: many communities set work hours and vendor gate rules. Confirm them before booking a multi-day job.",
     ],
     priorityCategories: [
       "HVAC",
+      "Air Duct & Dryer Vent Cleaning",
       "Painting",
       "Tree Services",
       "Remodeling",
-      "Pavers",
-      "Electrical",
+      "Lawn & Landscaping",
+    ],
+    relatedGuideSlugs: [
+      "ac-repair-hvac-service-cost",
+      "5000-ac-rule-naples-florida",
+      "painting-cost",
+      "exterior-painting-north-naples",
     ],
     faqs: [
       {
@@ -243,6 +275,11 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "Handyman",
       "Cleaning",
     ],
+    relatedGuideSlugs: [
+      "pool-service-repair-cost",
+      "lawn-landscaping-cost",
+      "painting-cost",
+    ],
     faqs: [
       {
         question: "What should a Briarwood owner inspect on a screened lanai and pool cage?",
@@ -267,7 +304,7 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
     focus: "coastal",
     title: "Home Services in Port Royal, Naples FL | Naples List",
     description:
-      "Port Royal waterfront estate services in Naples, FL. Bayfront salt-air corrosion, hurricane shutters, impact glass, marine-grade finishes, and humidity control.",
+      "Port Royal waterfront estate home services in Naples, FL. Bayfront salt-air corrosion, hurricane shutters, impact glass, and whole-home humidity control.",
     intro:
       "Port Royal is Naples waterfront estate country: deep-water lots, bayfront exposure, and houses whose metal, glass, and millwork live in salt air.",
     context: [
@@ -281,12 +318,17 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       "Whole-home humidity control: log indoor humidity in closed wings, not only the main rooms. Pair dehumidification with duct and drain-line checks on every air handler.",
     ],
     priorityCategories: [
+      "Hurricane Shutters",
+      "Impact Windows & Doors",
       "Outdoor Lighting",
       "Pool",
       "Painting",
-      "Stone & Countertops",
       "HVAC",
-      "Cleaning",
+    ],
+    relatedGuideSlugs: [
+      "hurricane-shutters-cost",
+      "impact-windows-doors-cost",
+      "naples-hurricane-season-prep-checklist",
     ],
     faqs: [
       {
@@ -306,7 +348,177 @@ export const NEIGHBORHOODS: Record<NeighborhoodSlug, Neighborhood> = {
       },
     ],
   },
+  "golden-gate-estates": {
+    slug: "golden-gate-estates",
+    name: "Golden Gate Estates",
+    focus: "hoa",
+    title: "Home Services in Golden Gate Estates, Naples | Naples List",
+    description:
+      "Golden Gate Estates home services in Naples, FL. Well and septic care, large-lot tree and lawn work, storm prep, and Collier County permit notes.",
+    intro:
+      "Golden Gate Estates is acreage country east of the Tamiami Trail, with lots that commonly run from just over an acre to five acres or more. Many homes here draw water from a private well and treat wastewater with a septic system, which changes the plumbing, water treatment, and landscape list.",
+    context: [
+      "Most Golden Gate Estates parcels draw their water from a private well, and iron and sulfur are common in some local wells. Those minerals can stain pools, fixtures, and driveways if the treatment system is not maintained. A home on a well usually treats its own wastewater with a septic tank and drain field.",
+      "There is generally no homeowners association to approve a plan, but Collier County permits and inspects homes, pools, barns, and guest houses. Large lots bring more tree canopy, longer driveways, and more irrigation lines than a typical subdivision lot.",
+    ],
+    maintenanceNotes: [
+      "Well water treatment: ask for the age of the pump, pressure tank, and treatment system, and test a private well regularly. Florida health officials encourage owners to test a private well every year.",
+      "Septic awareness: know where the tank and drain field sit before adding a pool, barn, or guest house. Keep heavy equipment off the drain field.",
+      "Tree and storm prep: large lots often carry mature trees near roofs, pool cages, and driveways. Book trimming before hurricane season, not after a storm is named.",
+      "Permits: homes here are in unincorporated Collier County, so permits go through the county. Ask the contractor who pulls the permit.",
+    ],
+    priorityCategories: [
+      "Plumbing",
+      "Tree Services",
+      "Lawn & Landscaping",
+      "Pool",
+      "Electrical",
+      "Pest Control",
+    ],
+    relatedGuideSlugs: [
+      "plumbing-water-heater-cost",
+      "naples-hurricane-season-prep-checklist",
+      "lawn-landscaping-cost",
+      "pool-service-repair-cost",
+      "ac-repair-golden-gate-estates",
+    ],
+    faqs: [
+      {
+        question: "Do Golden Gate Estates homes use well water?",
+        answer:
+          "Most Golden Gate Estates parcels, and many homes in nearby estate neighborhoods, draw their water from a private well. Some parcels on the western edge can connect to county water or sewer. Confirm the setup for the specific property.",
+      },
+      {
+        question: "Why does well water stain fixtures and pool surfaces?",
+        answer:
+          "Iron and sulfur are common in some local wells, and they can stain pools, fixtures, and driveways if the treatment system is not maintained.",
+      },
+      {
+        question: "Who issues building permits in Golden Gate Estates?",
+        answer:
+          "Golden Gate Estates is in unincorporated Collier County, so Collier County permits and inspects homes, pools, barns, and guest houses. Ask the contractor who pulls the permit.",
+      },
+    ],
+  },
+  "east-naples": {
+    slug: "east-naples",
+    name: "East Naples",
+    focus: "coastal",
+    title: "Home Services in East Naples, Naples FL | Naples List",
+    description:
+      "East Naples home services for canal, golf, and inland communities. Flood zone checks, storm water cleanup, AC humidity, lawn and pool care.",
+    intro:
+      "East Naples covers a wide mix of communities south and east of downtown Naples, including canal neighborhoods, golf communities, and inland subdivisions. Home service needs vary by flood zone, home age, and whether the property sits on a canal, so start with the parcel, not the neighborhood name.",
+    context: [
+      "Flood risk differs from street to street. The 2024 FEMA flood maps, now in effect for construction and insurance in Collier County and the City of Naples, replaced the 2012 maps. Look up the property on the current map before planning repairs after a storm or moving mechanical equipment.",
+      "After heavy rain or a storm surge, water that enters a house is a drying job first. Extraction and drying should start promptly, because Naples humidity can turn a dry-out into mold work.",
+    ],
+    maintenanceNotes: [
+      "Flood zone check: confirm the current FEMA zone for the address on the 2024 maps, and keep elevation and insurance documents with the house records.",
+      "Storm water cleanup: photograph damage before cleanup, and call a restoration crew for extraction and drying if water entered.",
+      "AC and humidity: long cooling seasons load ducts and drain lines. Keep the condensate drain clear, especially in homes that sit empty in summer.",
+      "Lawn, irrigation, and pool: keep written service schedules through the summer, and check irrigation coverage after heavy rain.",
+    ],
+    priorityCategories: [
+      "Water Damage Restoration",
+      "HVAC",
+      "Roofing",
+      "Lawn & Landscaping",
+      "Pool",
+      "Plumbing",
+    ],
+    relatedGuideSlugs: [
+      "water-damage-restoration-cost",
+      "mold-inspection-remediation-cost",
+      "roof-repair-hurricane-inspection-cost",
+      "naples-hurricane-season-prep-checklist",
+      "emergency-water-damage-naples-florida",
+    ],
+    faqs: [
+      {
+        question: "How do I find the flood zone for an East Naples home?",
+        answer:
+          "Use the current 2024 FEMA flood maps adopted for Collier County and the City of Naples, which replaced the 2012 maps. Check the specific parcel, because flood zones can change from street to street.",
+      },
+      {
+        question: "What should I do first if water entered my East Naples home?",
+        answer:
+          "If it is safe, stop the source, photograph the damage, and call a water damage restoration crew for extraction and drying. Waiting in Naples humidity turns a dry-out into mold work.",
+      },
+      {
+        question: "Which permits apply in East Naples?",
+        answer:
+          "It depends on the address. Homes inside the City of Naples go through the city, and homes in unincorporated Collier County go through the county. Ask the contractor which office issues the permit.",
+      },
+    ],
+  },
+  "marco-island": {
+    slug: "marco-island",
+    name: "Marco Island",
+    focus: "coastal",
+    title: "Home Services on Marco Island, FL | Naples List",
+    description:
+      "Marco Island home services for canal, beach, and condo properties. Salt air, storm exposure, City of Marco Island permits, and flood zone checks.",
+    areaServed: "Marco Island, FL",
+    pageHeadline: "Trusted Home Services on Marco Island, FL",
+    intro:
+      "Marco Island is a separate city south of Naples, with canal homes, beachfront condos, and Gulf exposure on most sides. Salt air, storm surge risk, and a city building department of its own shape the home service list here.",
+    context: [
+      "Because Marco Island is surrounded by water, salt air reaches hardware, shutters, railings, and outdoor AC equipment across much of the island. Rinse schedules and marine-grade finishes matter for metal and fasteners.",
+      "Marco Island has its own Building Services department for permits, separate from Collier County and the City of Naples. Ask any contractor who pulls the permit and confirm it is issued by the City of Marco Island.",
+    ],
+    maintenanceNotes: [
+      "Salt-air corrosion: rinse and inspect shutter tracks, railings, sliders, and AC condenser coils on a set calendar.",
+      "Permits: Marco Island permits go through City of Marco Island Building Services. Keep the closed permit for insurance and resale.",
+      "Flood zone check: look up the parcel on the current FEMA flood map before planning repairs, equipment relocation, or a rebuild.",
+      "Storm prep: name who will deploy shutters or confirm impact openings if the owner is away, and plan for water extraction if water enters.",
+    ],
+    priorityCategories: [
+      "Hurricane Shutters",
+      "Impact Windows & Doors",
+      "HVAC",
+      "Pool",
+      "Water Damage Restoration",
+      "Painting",
+    ],
+    relatedGuideSlugs: [
+      "hurricane-shutters-cost",
+      "impact-windows-doors-cost",
+      "naples-hurricane-season-prep-checklist",
+      "water-damage-restoration-cost",
+      "mold-remediation-marco-island",
+      "hurricane-shutters-marco-island",
+    ],
+    faqs: [
+      {
+        question: "Who issues building permits on Marco Island?",
+        answer:
+          "The City of Marco Island has its own Building Services department. Permits on Marco Island go through the city, not Collier County or the City of Naples.",
+      },
+      {
+        question: "Why does salt air matter for Marco Island homes?",
+        answer:
+          "Salt air corrodes metal hardware, shutter tracks, railings, and outdoor AC coils. Regular rinsing and marine-grade finishes slow that damage.",
+      },
+      {
+        question: "How do I check flood risk for a Marco Island property?",
+        answer:
+          "Look up the parcel on the current FEMA flood map. Coastal high hazard zones (VE) and other special flood hazard areas carry mandatory flood insurance purchase rules for federally backed mortgages.",
+      },
+    ],
+  },
 };
+
+export function neighborhoodAreaServed(neighborhood: Neighborhood): string {
+  return neighborhood.areaServed ?? `${neighborhood.name}, Naples, FL`;
+}
+
+export function neighborhoodPageHeadline(neighborhood: Neighborhood): string {
+  return (
+    neighborhood.pageHeadline ??
+    `Trusted Home Services in ${neighborhood.name}, Naples FL`
+  );
+}
 
 export function isNeighborhoodSlug(value: string): value is NeighborhoodSlug {
   return (NEIGHBORHOOD_SLUGS as readonly string[]).includes(value);

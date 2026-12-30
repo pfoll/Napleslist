@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { EmbedSealStudio } from "@/components/site/EmbedSealStudio";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
@@ -6,7 +7,7 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { StripeCheckoutButton } from "@/components/site/StripeCheckoutButton";
 import { VendorApplicationForm } from "@/components/site/VendorApplicationForm";
 import { pricing } from "@/config/pricing";
-import { scarcityGrid } from "@/lib/scarcity";
+import { FOUNDING_SEATS_PER_TRADE, scarcityGrid } from "@/lib/scarcity";
 import {
   FOR_VENDORS_DESCRIPTION,
   FOR_VENDORS_FAQS,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
 import { stripeLinkById } from "@/lib/stripe-links";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
 export const metadata: Metadata = pageSocialMetadata({
@@ -54,18 +55,25 @@ const CPC_ROWS = [
 export default async function ForVendorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ claim?: string; enrolled?: string }>;
+  searchParams: Promise<{ claim?: string; enrolled?: string; payment?: string }>;
 }) {
-  const { claim, enrolled } = await searchParams;
-  const seats = scarcityGrid((await listPublicVendors()) as Vendor[]);
+  const { claim, enrolled, payment } = await searchParams;
+  const paymentPending = enrolled === "pending" || payment === "pending";
+  const publicVendors = await getCachedPublicVendors();
+  const claimBusinessName = claim
+    ? publicVendors.find((vendor) => vendor.slug === claim)?.displayName ??
+      decodeURIComponent(claim).replace(/-/g, " ")
+    : undefined;
+  const seats = scarcityGrid(publicVendors as Vendor[]);
   const foundingMonthly = stripeLinkById("founding-monthly");
   const foundingAnnual = stripeLinkById("founding-annual");
   const preferredMonthly = stripeLinkById("preferred-monthly");
   const anchorMonthly = stripeLinkById("anchor-monthly");
   const anchorStandard = stripeLinkById("anchor-standard-monthly");
   const sponsorMonthly = stripeLinkById("sponsor-monthly");
-  const embed = `<a href="https://napleslist.com/services/your-company" target="_blank" rel="noopener noreferrer">
-  <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="Naples List Preferred Vendor 2027" width="180" height="180" />
+  // Sample embed points at a real published listing (never a 404 placeholder).
+  const embed = `<a href="[YOUR_LISTING_URL]" target="_blank" rel="sponsored noopener">
+  <img src="https://napleslist.com/badges/naples-list-founding-partner-2027-seal.png" alt="Naples List Vetted Founding Partner 2027" width="180" height="180" />
 </a>`;
   const serviceLd = forVendorsServiceJsonLd();
   const faqLd = categoryFaqJsonLd([...FOR_VENDORS_FAQS]);
@@ -80,7 +88,19 @@ export default async function ForVendorsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
-      {enrolled === "true" ? (
+      {paymentPending ? (
+        <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
+          <div className="container-nl">
+            <p className="eyebrow text-[#1f7a4d]">Payment pending</p>
+            <h2 className="mt-2 font-serif text-3xl text-[#1f2a2e]">
+              Payment received, bank transfers take 3-5 business days to clear.
+            </h2>
+            <p className="mt-2 max-w-3xl text-[var(--muted)]">
+              Your seat stays inactive until the bank transfer clears. Patrick will follow up after the payment is confirmed.
+            </p>
+          </div>
+        </section>
+      ) : enrolled === "true" ? (
         <section className="border-y border-[#c5a059] bg-[linear-gradient(90deg,#e7f6ee_0%,#f7f1e0_100%)] py-6">
           <div className="container-nl">
             <p className="eyebrow text-[#1f7a4d]">Enrollment confirmed</p>
@@ -180,7 +200,7 @@ export default async function ForVendorsPage({
             <article className="card p-6">
               <h3 className="font-serif text-2xl">2027 digital seals</h3>
               <p className="mt-3 text-[var(--muted)]">
-                Claimed members receive transparent Naples List Founding Vendor 2027 and Preferred Vendor 2027 seals for their website, email signatures, proposals, and social profiles.
+                After the Founding Partner seal check, claimed members can use the gold medallion for their website, email signatures, proposals, and social profiles.
               </p>
             </article>
           </div>
@@ -197,9 +217,12 @@ export default async function ForVendorsPage({
           </div>
           <div>
             <p className="eyebrow eyebrow-light">2027 award seals</p>
-            <h2 className="mt-3 font-serif text-4xl">Transparent Founding Vendor and Preferred Vendor seals.</h2>
+            <h2 className="mt-3 font-serif text-4xl">The Founding Partner gold medallion.</h2>
             <p className="mt-4 text-[#f7f1e6]/80">
-              Light and dark 2027 seals for web, email, proposals, and the vendor&apos;s own site. Compact pills mark Preferred Vendor and Category Anchor only after a business claims the listing and enrolls in that paid membership. Free vetted directory listings stay labeled as listed pros.
+              One gold medallion for Preferred Vendor and Exclusive Category Anchor members, shown only after the license, insurance, and review check. Founding Partners pay a membership fee and must pass our license, insurance, and review check before receiving the seal. Free listings stay Listed Directory Pro, or Licensed and Listed when a Florida license number is shown.
+            </p>
+            <p className="mt-3 text-sm text-[#f7f1e6]/80">
+              Please keep the seal as provided, including the rel=&quot;sponsored noopener&quot; link attribute, and keep this sentence next to it: Founding Partners pay a membership fee and must pass our license, insurance, and review check before receiving the seal.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <PreferredVendorBadge variant="pill" />
@@ -216,14 +239,20 @@ export default async function ForVendorsPage({
       <section className="band-linen py-16">
         <div className="container-nl">
           <p className="eyebrow">Founding seat scarcity</p>
-          <h2 className="mt-2 font-serif text-4xl">2 Founding Seats Open in every trade.</h2>
+          <h2 className="mt-2 font-serif text-4xl">
+            {FOUNDING_SEATS_PER_TRADE.total} Founding Seats Open in every trade.
+          </h2>
           <p className="mt-3 max-w-3xl text-[var(--muted)]">
-            Each category has 1 Exclusive Category Anchor and 1 Founding Preferred Vendor. That is 2 founding seats total per trade.
+            Each category has {FOUNDING_SEATS_PER_TRADE.anchor} Exclusive Category Anchor and{" "}
+            {FOUNDING_SEATS_PER_TRADE.preferred} Founding Preferred Vendor. That is{" "}
+            {FOUNDING_SEATS_PER_TRADE.total} founding seats total per trade, including Roofing.
+            Seat openness is calculated from live listings. Checkout uses the same Founding Preferred
+            and Anchor Stripe Payment Links for every trade.
           </p>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {seats.map((row) => {
-              const filled = 2 - row.foundingSeatsOpen;
-              const filledPct = (filled / 2) * 100;
+              const filled = FOUNDING_SEATS_PER_TRADE.total - row.foundingSeatsOpen;
+              const filledPct = (filled / FOUNDING_SEATS_PER_TRADE.total) * 100;
               return (
                 <div key={row.category} className="card p-5">
                   <div className="flex items-center justify-between gap-3">
@@ -260,6 +289,15 @@ export default async function ForVendorsPage({
               </p>
             ) : null}
             <p className="mt-3 text-[var(--muted)]">{tier.summary}</p>
+            {tier.id !== "basic" ? (
+              <p className="mt-3 text-sm text-[var(--muted)]">
+                Paid seats follow the{" "}
+                <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+                  Vendor Membership Agreement
+                </Link>
+                .
+              </p>
+            ) : null}
             <ul className="mt-4 space-y-2">
               {tier.includes.map((item) => (
                 <li key={item}>· {item}</li>
@@ -287,7 +325,7 @@ export default async function ForVendorsPage({
               {tier.id === "anchor" ? (
                 <>
                   <StripeCheckoutButton link={anchorMonthly} tone="gold">
-                    Founding Anchor · $349/mo
+                    $349/mo Founding Rate, locked 12 months
                   </StripeCheckoutButton>
                   <StripeCheckoutButton link={anchorStandard} tone="teal">
                     Standard Anchor · $399/mo
@@ -300,8 +338,25 @@ export default async function ForVendorsPage({
                 </StripeCheckoutButton>
               ) : null}
             </div>
+            {tier.id !== "basic" ? (
+              <p className="mt-3 text-sm">
+                <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+                  Read the vendor terms
+                </Link>{" "}
+                before you pay.
+              </p>
+            ) : null}
           </article>
         ))}
+      </section>
+      <section className="container-nl pb-4">
+        <p className="text-sm text-[var(--muted)]">
+          Pricing and payment are covered by the{" "}
+          <Link href="/vendor-terms" className="text-[var(--teal)] underline">
+            Vendor Membership Agreement
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="container-nl py-16">
@@ -318,7 +373,7 @@ export default async function ForVendorsPage({
       </section>
 
       <section id="apply" className="container-nl pb-20">
-        <VendorApplicationForm claimSlug={claim} />
+        <VendorApplicationForm claimSlug={claim} claimBusinessName={claimBusinessName} />
       </section>
     </PublicShell>
   );

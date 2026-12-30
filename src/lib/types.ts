@@ -10,6 +10,7 @@ export const TRADE_CATEGORIES = [
   "Remodeling",
   "Tree Services",
   "Electrical",
+  "Roofing",
 ] as const;
 
 export type TradeCategory = (typeof TRADE_CATEGORIES)[number];
@@ -81,6 +82,42 @@ export type Vendor = {
   verifiedLicense: boolean;
   /** Studio-only override when Patrick marks a license checked without a parseable FL number. */
   studioLicenseChecked?: boolean;
+  /** ISO date (YYYY-MM-DD) when Studio last verified the FL license. */
+  licenseVerifiedAt?: string | null;
+  /** FDACS or DBPR expiry date (YYYY-MM-DD). Studio flags upcoming expirations. */
+  licenseExpiresAt?: string | null;
+  /** Studio notes for the license check. */
+  licenseCheckNotes?: string | null;
+  /** Certificate of insurance carrier name. */
+  coiCarrier?: string | null;
+  /** COI expiry date (YYYY-MM-DD). */
+  coiExpiresAt?: string | null;
+  /** ISO date (YYYY-MM-DD) when Studio recorded the COI. */
+  coiVerifiedAt?: string | null;
+  /** Studio notes for the COI check. */
+  coiNotes?: string | null;
+  /** True after Studio completes the public review scan. */
+  reviewScanDone?: boolean;
+  /** ISO date (YYYY-MM-DD) when the review scan was completed. */
+  reviewScanAt?: string | null;
+  /** Studio notes for the review scan. */
+  reviewScanNotes?: string | null;
+  /**
+   * Founding Partner medallion. Default false. Paid status never sets this.
+   * Studio issues it only after the documented license, insurance, and review check.
+   */
+  sealIssued?: boolean;
+  /** ISO date (YYYY-MM-DD) when Studio issued the seal. */
+  sealIssuedAt?: string | null;
+  /** ISO date (YYYY-MM-DD) when Studio revoked the seal. */
+  sealRevokedAt?: string | null;
+  /** ISO date (YYYY-MM-DD) of the first paid activation. Renewal reminders use this date. */
+  activatedAt?: string | null;
+  /**
+   * Hard Do-Not-Call / SMS / email suppression. When true, Studio must not
+   * open call, SMS, or email channel actions or drafts for this vendor.
+   */
+  doNotContact?: boolean;
   /**
    * Recorded decision-maker fields only (Florida DBPR qualifier, owner, GM).
    * Never fabricate these in Studio UI.
@@ -89,14 +126,54 @@ export type Vendor = {
   decisionMakerTitle?: string | null;
   decisionMakerEmail?: string | null;
   decisionMakerPhone?: string | null;
-  decisionMakerSource?: string | null;
   demandCategory?: string | null;
   billingStatus?: BillingStatus;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+  /** Manual review flags from refunds/disputes; never auto-unclaim. */
+  billingReviewFlags?: string[];
   rating?: number | null;
   reviewCount?: number | null;
   updatedAt?: string;
+};
+
+export type StripePaymentRecord = {
+  id: string;
+  kind: "checkout" | "invoice";
+  checkoutSessionId: string | null;
+  invoiceId: string | null;
+  paymentIntentId: string | null;
+  chargeId: string | null;
+  customerId: string | null;
+  customerEmail: string | null;
+  businessName: string | null;
+  amountCents: number;
+  amountRefundedCents: number;
+  currency: string;
+  status: "paid" | "refunded" | "partially_refunded" | "open_dispute" | "lost_dispute";
+  vendorId: string | null;
+  updatedAt: string;
+};
+
+export type StripeRefundRecord = {
+  id: string;
+  paymentId: string | null;
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  amountCents: number;
+  status: string;
+  updatedAt: string;
+};
+
+export type StripeDisputeRecord = {
+  id: string;
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  amountCents: number;
+  status: string;
+  reason: string | null;
+  evidenceDueBy: string | null;
+  updatedAt: string;
 };
 
 export type DirectoryCategory =
@@ -176,6 +253,12 @@ export type Application = {
   category?: string;
   message: string;
   createdAt: string;
+  /** Optional SMS consent. Unchecked forms store false. */
+  smsConsent?: boolean;
+  smsConsentForm?: string | null;
+  smsConsentAt?: string | null;
+  /** HOA / community partner attribution code from ?ref=. */
+  partnerRef?: string | null;
 };
 
 export type Subscriber = {
@@ -209,7 +292,9 @@ export type ExceptionType =
   | "founding-pitch"
   | "reputation"
   | "editorial"
-  | "renewal";
+  | "renewal"
+  | "billing"
+  | "lead-alert";
 
 export type ExceptionStatus = "open" | "approved" | "modified" | "deferred" | "rejected";
 
@@ -281,9 +366,9 @@ export type AgentDeliverable = {
   checkoutLinks?: DeliverableCheckoutLink[];
   heyDraftUrl?: string | null;
   heyDraftId?: string | null;
+  /** Set when Patrick explicitly saves (Save Edits, Approve SMS, HEY Drafts). */
+  operatorSaved?: boolean;
   updatedAt?: string;
-  /** True once Patrick saved this channel from Studio, so it reopens on that channel. */
-  channelLocked?: boolean;
 };
 
 export type ExceptionItem = {
@@ -356,20 +441,6 @@ export type DecisionRecord = {
   agentDispatchedAt?: string;
   agentSummary?: string;
   deliverable?: AgentDeliverable;
-  /** Present when this record is a logged Quo call outcome. */
-  callOutcome?: { outcome: InteractionOutcome; vendorName: string; interactionId: string };
-};
-
-/** An approved Quo SMS draft held in Studio until outreach opens. Never sent automatically. */
-export type QueuedSmsDraft = {
-  id: string;
-  vendorId: string;
-  vendorName: string;
-  exceptionId: string | null;
-  to: string;
-  body: string;
-  status: "queued";
-  queuedAt: string;
 };
 
 export type StandingRule = {
@@ -427,6 +498,19 @@ export type Interaction = {
   lessonLearned: string;
   nextStepDate: string | null;
   createdAt: string;
+  /** Snooze hides the follow-up until this calendar date (YYYY-MM-DD). */
+  followUpSnoozedUntil?: string | null;
+  followUpCompletedAt?: string | null;
+};
+
+/** Studio-wide ops flags stored in napleslist-state (not public). */
+export type StudioOpsSettings = {
+  /** When true, default phone-only channel may be Quo SMS. Until then, use call. */
+  quoA2pSmsApproved?: boolean;
+  outreachPark?: {
+    detailingUntil?: string | null;
+    detailingSlugs?: string[];
+  };
 };
 
 export type IdeaStatus = "captured" | "exploring" | "active" | "parked";
@@ -462,6 +546,8 @@ export type GrokEventType =
   | "interaction_logged"
   | "stripe_payment_received"
   | "stripe_payment_failed"
+  | "stripe_refund_updated"
+  | "stripe_dispute_updated"
   | "save_hey_draft"
   | "ping"
   | "lead_submitted"

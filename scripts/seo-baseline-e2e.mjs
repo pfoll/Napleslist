@@ -188,16 +188,25 @@ console.log("PASS: LocalBusiness PostalAddress", vendors.length);
 
 for (const path of ["/neighborhoods", "/neighborhoods/"]) {
   const result = await get(path);
-  assert(result.status === 308, `${path} status ${result.status}`);
+  assert(result.status === 200, `${path} status ${result.status}`);
+  const canonical = result.text.match(/<link rel="canonical" href="([^"]*)"/)?.[1] ?? "";
+  assert(canonical === `${site}/neighborhoods`, `${path} canonical ${canonical}`);
 }
-const neighborhoodsFollow = await follow("/neighborhoods/");
-assert(neighborhoodsFollow.status === 200, "neighborhoods follow status");
-assert(neighborhoodsFollow.url.endsWith("/services"), neighborhoodsFollow.url);
-for (const slug of ["pelican-bay", "park-shore", "old-naples", "north-naples", "briarwood", "port-royal"]) {
+for (const slug of [
+  "pelican-bay",
+  "park-shore",
+  "old-naples",
+  "north-naples",
+  "briarwood",
+  "port-royal",
+  "golden-gate-estates",
+  "east-naples",
+  "marco-island",
+]) {
   const hub = await get(`/neighborhoods/${slug}`);
   assert(hub.status === 200, `/neighborhoods/${slug} ${hub.status}`);
 }
-console.log("PASS: neighborhoods redirect and hubs");
+console.log("PASS: neighborhoods index and hubs");
 
 for (const slug of ["events", "live", "play", "shop", "stay"]) {
   const page = await get(`/directory/${slug}`);

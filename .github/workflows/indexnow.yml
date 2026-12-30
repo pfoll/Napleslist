@@ -1,0 +1,99 @@
+name: IndexNow sitemap notify
+
+on:
+  deployment_status:
+  schedule:
+    # Daily fallback at 14:00 UTC (9:00 AM ET in winter).
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: napleslist-indexnow
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (
+        github.event.deployment_status.state == 'success' &&
+        github.event.deployment.environment == 'Production' &&
+        github.repository == 'pfoll/Napleslist'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - name: Submit sitemap URLs to IndexNow
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          set +e
+          if [ "${{ github.event_name }}" = "deployment_status" ]; then
+            echo "Waiting 60s for production sitemap revalidation..."
+            sleep 60
+          fi
+
+          SITEMAP_URL="https://napleslist.com/sitemap.xml"
+          KEY="de71c3c6c069eb10c5cbab2e241cb4cc"
+          KEY_LOCATION="https://napleslist.com/${KEY}.txt"
+          HOST="napleslist.com"
+          ENDPOINT="https://api.indexnow.org/indexnow"
+
+          key_code=$(curl -sS --max-time 15 -o /tmp/indexnow-key.txt -w '%{http_code}' "$KEY_LOCATION" || echo "000")
+          key_body=$(tr -d '\r\n' </tmp/indexnow-key.txt 2>/dev/null || true)
+          echo "Key file HTTP $key_code"
+          if [ "$key_code" != "200" ] || [ "$key_body" != "$KEY" ]; then
+            echo "::warning::IndexNow key file check failed; skipping submit."
+            exit 0
+          fi
+
+          map_code=$(curl -sS --max-time 30 -o /tmp/sitemap.xml -w '%{http_code}' "$SITEMAP_URL" || echo "000")
+          echo "Sitemap HTTP $map_code"
+          if [ "$map_code" != "200" ]; then
+            echo "::warning::Sitemap fetch failed; skipping IndexNow."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import json, re, pathlib
+          text = pathlib.Path("/tmp/sitemap.xml").read_text(encoding="utf-8", errors="ignore")
+          locs = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", text)
+          urls = []
+          seen = set()
+          for loc in locs:
+              loc = loc.strip()
+              if not loc.startswith("https://napleslist.com"):
+                  continue
+              if any(part in loc for part in ("?", "#", "/admin", "/api/", "/vendor-terms")):
+                  continue
+              if loc in seen:
+                  continue
+              seen.add(loc)
+              urls.append(loc)
+          pathlib.Path("/tmp/indexnow-urls.json").write_text(json.dumps({
+              "host": "napleslist.com",
+              "key": "de71c3c6c069eb10c5cbab2e241cb4cc",
+              "keyLocation": "https://napleslist.com/de71c3c6c069eb10c5cbab2e241cb4cc.txt",
+              "urlList": urls,
+          }), encoding="utf-8")
+          print(f"Prepared {len(urls)} sitemap URLs")
+          PY
+
+          if [ ! -s /tmp/indexnow-urls.json ]; then
+            echo "::warning::No IndexNow payload prepared."
+            exit 0
+          fi
+
+          code=$(curl -sS --max-time 20 -o /tmp/indexnow-response.txt -w '%{http_code}' \
+            -X POST "$ENDPOINT" \
+            -H "content-type: application/json; charset=utf-8" \
+            --data-binary @/tmp/indexnow-urls.json || echo "000")
+          echo "IndexNow HTTP $code"
+          cat /tmp/indexnow-response.txt 2>/dev/null || true
+          echo
+          # Never fail the deploy/job: IndexNow acceptance is best-effort.
+          exit 0

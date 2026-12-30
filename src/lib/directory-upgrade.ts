@@ -22,6 +22,10 @@ export const FLAGGED_PHONE_UPDATES: Record<
     phone: "239-643-2445",
     phoneHref: "tel:+12396432445",
   },
+  "outdoor-lighting-perspectives-olp-naples": {
+    phone: "(239) 970-9554",
+    phoneHref: "tel:+12399709554",
+  },
   "mr-handyman-naples-neighborly-franchise": {
     phone: "(239) 467-4331",
     phoneHref: "tel:+12394674331",
@@ -62,7 +66,7 @@ export const ENRICHED_VENDOR_BLURBS: Record<string, string> = {
   "south-point-pool":
     "A family owned Naples pool company on Progress Ave, established in 2003, serving Naples and Marco Island. It offers weekly maintenance, renovations, and repairs covering leak detection, pumps, filters, and salt systems.",
   "maritime-shine-detailing":
-    "A husband-and-wife mobile marine detailing company based in Naples, working dockside across Southwest Florida. Services include marine ceramic coating, oxidation removal, teak restoration, and auto detailing.",
+    "A husband-and-wife mobile marine detailing company based in Naples, working dockside across Southwest Florida. Services include marine ceramic coating, oxidation removal, wet and dry sanding, teak restoration, surface correction, and auto and interior detailing.",
   "naples-windows":
     "Replacement impact windows and patio doors for homes in Naples and Marco Island, with brands such as PGT and JELD-WEN. A licensed Florida certified building contractor, it handles the permit and final inspection.",
   "nbs-painting-services":

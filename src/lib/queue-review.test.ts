@@ -14,7 +14,7 @@ function item(overrides: Partial<ExceptionItem> = {}): ExceptionItem {
     entityId: "v-1798326253597",
     entityLabel: "Absolute Air Duct Cleaning",
     title: "Absolute Air Duct Cleaning is ready for a founding pitch",
-    why: "Basic listing in the founding-pitch pipeline.",
+    why: "Basic listing in the Founding Pitch pipeline.",
     confidence: 0.86,
     evidence: [],
     impact: "Founding outreach · Cleaning",

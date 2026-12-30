@@ -62,10 +62,9 @@ describe("admin crash and studio sender", () => {
 
     const composer = readRepo("src/components/admin/OutreachComposer.tsx");
     assert.equal(composer.includes("STUDIO_FOUNDER_FROM"), true);
-    assert.equal(composer.includes("From: {STUDIO_FOUNDER_FROM}"), true);
-    const ctaCopy = readRepo("src/lib/outreach-channel.ts");
-    assert.equal(ctaCopy.includes("Save to HEY Drafts"), true);
-    assert.equal(ctaCopy.includes("Approve Quo SMS Draft"), true);
+    assert.equal(composer.includes("From: {fromLabel}"), true);
+    assert.equal(composer.includes("Save to HEY Drafts"), true);
+    assert.equal(composer.includes("Approve Quo SMS Draft"), true);
     assert.equal(composer.includes("Open in Quo"), true);
 
     const deliverables = readRepo("src/app/api/deliverables/route.ts");

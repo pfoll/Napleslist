@@ -14,7 +14,7 @@ import type { ProvenanceTag } from "@/lib/studio-provenance";
 import type { ListingTier, Vendor, VendorEventCounters } from "@/lib/types";
 
 export const PREFERRED_BADGE_URL =
-  "https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png";
+  "https://napleslist.com/badges/naples-list-founding-partner-2027-seal.png";
 
 export const HEY_DRAFT_ACCOUNT = "920196";
 

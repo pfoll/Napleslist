@@ -5,13 +5,18 @@ import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
 import { QuoteModal } from "@/components/site/QuoteModal";
 import { trackVendorEvent } from "@/components/site/VendorEventTracker";
 import { categoryToSlug } from "@/lib/category-slug";
+import { formatLicenseVerifiedLabel } from "@/lib/license-verified";
 import type { PublicVendor } from "@/lib/vendor-sanitize";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import {
+  isPaidFeaturedVendor,
   publicPlacementLabel,
   showsCategoryAnchorBadge,
+  showsFoundingPartnerSeal,
   showsPreferredVendorBadge,
 } from "@/lib/vendor-placement";
+import { withReferralUtm } from "@/lib/referral-tracking";
+import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 
 export function VendorCard({
@@ -24,6 +29,7 @@ export function VendorCard({
   const featured =
     showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
   const dark = tone === "dark";
+  const phoneLabel = formatPublicPhone(vendor.phone) || vendor.phone;
 
   return (
     <article
@@ -49,10 +55,12 @@ export function VendorCard({
             </Link>
           </h3>
         </div>
-        {showsCategoryAnchorBadge(vendor) ? (
-          <PreferredVendorBadge variant="pill" label="Exclusive Category Anchor" />
-        ) : showsPreferredVendorBadge(vendor) ? (
-          <PreferredVendorBadge variant="pill" />
+        {showsFoundingPartnerSeal(vendor) ? (
+          <PreferredVendorBadge variant="light" className="h-40 w-40" />
+        ) : featured ? (
+          <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
+            {publicPlacementLabel(vendor)}
+          </span>
         ) : (
           <span
             className={`rounded-full border px-3 py-1 text-sm ${
@@ -70,6 +78,9 @@ export function VendorCard({
         {hasRealFlLicense(vendor) && vendor.license?.trim() ? (
           <span className="rounded-full border border-[var(--border)] bg-[#f3ede2] px-3 py-1 text-sm text-[var(--ink)]">
             FL License {vendor.license.trim()}
+            {formatLicenseVerifiedLabel(vendor.licenseVerifiedAt)
+              ? ` · ${formatLicenseVerifiedLabel(vendor.licenseVerifiedAt)}`
+              : ""}
           </span>
         ) : null}
         {vendor.founded ? (
@@ -97,15 +108,17 @@ export function VendorCard({
               })
             }
           >
-            Call {vendor.phone}
+            Call {phoneLabel}
           </a>
         ) : null}
         {vendor.website ? (
           <a
-            className="btn btn-ghost"
-            href={vendor.website}
+            className={
+              dark && !featured ? "btn btn-ghost-on-dark" : "btn btn-ghost"
+            }
+            href={withReferralUtm(vendor.website, vendor.slug)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel={isPaidFeaturedVendor(vendor) ? "sponsored noopener" : "noopener noreferrer"}
             onClick={() =>
               trackVendorEvent({
                 vendorId: vendor.id,
@@ -120,6 +133,7 @@ export function VendorCard({
         ) : null}
         <QuoteModal
           vendorSlug={vendor.slug}
+          vendorId={vendor.id}
           vendorName={vendor.displayName}
           category={vendor.category}
           buttonLabel="Request Quote"

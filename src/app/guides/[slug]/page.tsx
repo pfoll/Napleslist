@@ -1,22 +1,85 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GuideRichText } from "@/components/site/GuideRichText";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
+import { VendorCard } from "@/components/site/VendorCard";
 import { getNeighborhood } from "@/data/neighborhoods";
-import { seedServiceCategories, slugToCategory } from "@/lib/category-slug";
+import {
+  seedServiceCategories,
+  slugToCategory,
+  vendorsInCategory,
+} from "@/lib/category-slug";
 import {
   getHomeownerGuide,
   homeownerGuideSlugs,
   listHomeownerGuides,
+  type GuideSection,
 } from "@/lib/guides";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
   guideArticleJsonLd,
+  guideHowToJsonLd,
   guidePageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
+
+function GuideSectionBody({ section }: { section: GuideSection }) {
+  if (section.blocks?.length) {
+    return (
+      <div className="mt-4 space-y-4 text-[var(--muted)]">
+        {section.blocks.map((block, index) => {
+          if (block.type === "p") {
+            return (
+              <p key={`${section.heading}-p-${index}`}>
+                <GuideRichText text={block.text} />
+              </p>
+            );
+          }
+          const List = block.type === "ol" ? "ol" : "ul";
+          return (
+            <List
+              key={`${section.heading}-${block.type}-${index}`}
+              className="mt-2 space-y-3"
+            >
+              {block.items.map((item) => (
+                <li
+                  key={item}
+                  className="rounded-2xl border border-[var(--border)] bg-[#f3ede2] px-4 py-3 text-[var(--ink)]"
+                >
+                  <GuideRichText text={item} />
+                </li>
+              ))}
+            </List>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="mt-4 space-y-4 text-[var(--muted)]">
+        {section.paragraphs.map((paragraph) => (
+          <p key={paragraph}>
+            <GuideRichText text={paragraph} />
+          </p>
+        ))}
+      </div>
+      {section.bullets?.length ? (
+        <ul className="mt-5 space-y-3">
+          {section.bullets.map((bullet) => (
+            <li key={bullet} className="rounded-2xl border border-[var(--border)] bg-[#f3ede2] px-4 py-3">
+              <GuideRichText text={bullet} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
 
 export function generateStaticParams() {
   return homeownerGuideSlugs().map((slug) => ({ slug }));
@@ -52,11 +115,22 @@ export default async function HomeownerGuidePage({
 
   const articleLd = guideArticleJsonLd(guide);
   const faqLd = categoryFaqJsonLd(guide.faqs);
+  const howToLd = guide.howToSteps?.length ? guideHowToJsonLd({
+    slug: guide.slug,
+    title: guide.title,
+    howToSteps: guide.howToSteps,
+  }) : null;
   const breadcrumbLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
     { name: "Guides", path: "/guides" },
     { name: guide.title, path: `/guides/${guide.slug}` },
   ]);
+  const listedPros = guide.listedProsCategory
+    ? vendorsInCategory(
+        await getCachedPublicVendors(),
+        slugToCategory(guide.listedProsCategory, seedServiceCategories()) ?? guide.listedProsCategory,
+      )
+    : [];
   const related = (guide.relatedGuideSlugs?.length
     ? guide.relatedGuideSlugs
         .map((relatedSlug) => getHomeownerGuide(relatedSlug))
@@ -64,6 +138,9 @@ export default async function HomeownerGuidePage({
     : listHomeownerGuides()
         .filter((item) => item.slug !== guide.slug)
         .slice(0, 4));
+  const existingNeighborhoods = guide.neighborhoodSlugs
+    .map((neighborhoodSlug) => getNeighborhood(neighborhoodSlug))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
     <PublicShell>
@@ -75,6 +152,12 @@ export default async function HomeownerGuidePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
+      {howToLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(howToLd) }}
+        />
+      ) : null}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
@@ -98,14 +181,18 @@ export default async function HomeownerGuidePage({
               <li aria-current="page">{guide.title}</li>
             </ol>
           </nav>
-          <p className="eyebrow mt-6">{guide.tags.join(" · ")}</p>
+          <p className="eyebrow mt-6">{guide.eyebrow ?? guide.tags.join(" · ")}</p>
           <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">{guide.title}</h1>
-          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">{guide.intro}</p>
+          <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
+            <GuideRichText text={guide.intro} />
+          </p>
           <p className="mt-4 text-sm text-[var(--muted)]">{guide.readMinutes} min read</p>
           {guide.quickAnswer ? (
-            <aside className="card mt-8 max-w-3xl p-6">
+            <aside id="quick-answer" className="card mt-8 max-w-3xl p-6">
               <p className="eyebrow">Quick Answer</p>
-              <p className="mt-3 text-lg text-[var(--muted)]">{guide.quickAnswer}</p>
+              <p className="mt-3 text-lg text-[var(--muted)]">
+                <GuideRichText text={guide.quickAnswer} />
+              </p>
             </aside>
           ) : null}
         </div>
@@ -164,22 +251,21 @@ export default async function HomeownerGuidePage({
         {guide.sections.map((section) => (
           <article key={section.heading} className="card p-8">
             <h2 className="font-serif text-3xl">{section.heading}</h2>
-            <div className="mt-4 space-y-4 text-[var(--muted)]">
-              {section.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-            </div>
-            {section.bullets?.length ? (
-              <ul className="mt-5 space-y-3">
-                {section.bullets.map((bullet) => (
-                  <li key={bullet} className="rounded-2xl border border-[var(--border)] bg-[#f3ede2] px-4 py-3">
-                    {bullet}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <GuideSectionBody section={section} />
           </article>
         ))}
+
+        {listedPros.length ? (
+          <section>
+            <p className="eyebrow">Listed pros</p>
+            <h2 className="mt-2 font-serif text-3xl">Listed pros for this work</h2>
+            <div className="mt-4 grid gap-5">
+              {listedPros.map((vendor) => (
+                <VendorCard key={vendor.id} vendor={vendor} />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <article className="card p-8">
           <p className="eyebrow">Matching local trades</p>
@@ -197,14 +283,12 @@ export default async function HomeownerGuidePage({
           </div>
         </article>
 
+        {existingNeighborhoods.length ? (
         <article className="card p-8">
           <p className="eyebrow">Neighborhood hubs</p>
           <h2 className="mt-2 font-serif text-3xl">Related Naples neighborhoods</h2>
           <div className="mt-4 flex flex-wrap gap-2">
-            {guide.neighborhoodSlugs.map((neighborhoodSlug) => {
-              const neighborhood = getNeighborhood(neighborhoodSlug);
-              if (!neighborhood) return null;
-              return (
+            {existingNeighborhoods.map((neighborhood) => (
                 <Link
                   key={neighborhood.slug}
                   href={`/neighborhoods/${neighborhood.slug}`}
@@ -212,10 +296,10 @@ export default async function HomeownerGuidePage({
                 >
                   {neighborhood.name}
                 </Link>
-              );
-            })}
+            ))}
           </div>
         </article>
+        ) : null}
 
         <section>
           <p className="eyebrow">Homeowner FAQs</p>
@@ -224,7 +308,9 @@ export default async function HomeownerGuidePage({
             {guide.faqs.map((faq) => (
               <article key={faq.question} className="card p-6">
                 <h3 className="font-serif text-2xl">{faq.question}</h3>
-                <p className="mt-3 text-[var(--muted)]">{faq.answer}</p>
+                <p className="mt-3 text-[var(--muted)]">
+                  <GuideRichText text={faq.answer} />
+                </p>
               </article>
             ))}
           </div>
@@ -238,7 +324,7 @@ export default async function HomeownerGuidePage({
               <Link
                 key={item.slug}
                 href={`/guides/${item.slug}`}
-                className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
+                className="max-w-full rounded-full border border-[var(--border)] bg-[var(--ivory)] px-4 py-2 text-sm font-medium no-underline"
               >
                 {item.title}
               </Link>

@@ -1,41 +1,58 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CopyStripeCheckoutLinks } from "@/components/admin/CopyStripeCheckoutLinks";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import { OutreachComposer } from "@/components/admin/OutreachComposer";
 import { ProvenancePill } from "@/components/admin/ProvenancePill";
 import { RoiReceiptModal } from "@/components/admin/RoiReceiptModal";
-import { useSmsQueue } from "@/components/admin/useOutreachState";
 import { embedHtml } from "@/lib/outreach";
-import { decisionMakerFromVendor, splitLicenseNumbers } from "@/lib/outreach-channel";
+import { resolveVendorDrawerOutreach } from "@/lib/drawer-outreach";
+import { splitLicenseNumbers } from "@/lib/outreach-channel";
 import {
   formatMonthlyRoiReceipt,
   type CategoryCpcInput,
 } from "@/lib/roi-receipt";
 import { localBusinessJsonLd } from "@/lib/seo";
 import { STUDIO_PROVENANCE } from "@/lib/studio-provenance";
-import type { QueuedSmsDraft, PipelineStage, Vendor, VendorEventCounters, VendorMetrics } from "@/lib/types";
+import {
+  buildVendorTimeline,
+  formatTimelineStamp,
+  lastTwoTouches,
+  type VendorTimelineEntry,
+} from "@/lib/vendor-timeline";
+import type {
+  Application,
+  DecisionRecord,
+  ExceptionItem,
+  Interaction,
+  InteractionOutcome,
+  PipelineStage,
+  StripePaymentRecord,
+  StripeSubscriptionRecord,
+  Vendor,
+  VendorEventCounters,
+  VendorMetrics,
+} from "@/lib/types";
 import { emptyVendorEventCounters } from "@/lib/vendor-events";
+import { todayIso } from "@/lib/studio-dates";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
+import { canIssueSeal, sealIssueBlockReason } from "@/lib/vendor-vetting";
 import {
   PIPELINE_STAGES,
   buildVendorFilterHref,
   filterVendorsByQuery,
   isPaidVendor,
-  parsePaidParam,
-  parseSingleParam,
-  parseVendorStageParam,
   vendorStageLabel,
   type VendorFilterQuery,
 } from "@/lib/vendor-stage-filter";
 
 const STAGES = PIPELINE_STAGES;
 const VENDOR_PAGE_SIZE = 15;
-const EMPTY_QUEUE: QueuedSmsDraft[] = [];
 
-type DrawerTab = "overview" | "drafts" | "embed";
+type DrawerTab = "overview" | "drafts" | "embed" | "timeline";
 
 type ConfirmKind = "preferred" | "anchor" | "license";
 
@@ -48,6 +65,7 @@ type UndoToast = {
   vendorId: string;
   message: string;
   revert: Partial<Vendor>;
+  interactionId?: string;
 };
 
 const QUICK_ADD_JSON = `{
@@ -127,6 +145,9 @@ function patchForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
   return {
     studioLicenseChecked: nextChecked,
     verifiedLicense: nextChecked || hasRealFlLicense(vendor),
+    licenseVerifiedAt: nextChecked
+      ? new Date().toISOString().slice(0, 10)
+      : null,
   };
 }
 
@@ -147,6 +168,7 @@ function revertForConfirm(kind: ConfirmKind, vendor: Vendor): Partial<Vendor> {
   return {
     studioLicenseChecked: Boolean(vendor.studioLicenseChecked),
     verifiedLicense: vendor.verifiedLicense,
+    licenseVerifiedAt: vendor.licenseVerifiedAt ?? null,
   };
 }
 
@@ -167,36 +189,50 @@ function toastMessage(kind: ConfirmKind, vendor: Vendor, patch: Partial<Vendor>)
 export function VendorStudio({
   vendors,
   events,
+  exceptions = [],
+  interactions = [],
+  decisions = [],
+  applications = [],
+  stripePayments = [],
+  stripeSubscriptions = [],
+  quoA2pSmsApproved = false,
+  vendorDrafts = {},
   categoryCpc,
   reportingMonth,
   initialStage = null,
   initialPaid = false,
   initialCategory = null,
   initialVendor = null,
-  queuedSms = EMPTY_QUEUE,
+  initialTab = null,
+  initialAction = null,
 }: {
   vendors: Vendor[];
   metrics?: VendorMetrics[];
   events: VendorEventCounters[];
+  exceptions?: ExceptionItem[];
+  interactions?: Interaction[];
+  decisions?: DecisionRecord[];
+  applications?: Application[];
+  stripePayments?: StripePaymentRecord[];
+  stripeSubscriptions?: StripeSubscriptionRecord[];
+  quoA2pSmsApproved?: boolean;
+  vendorDrafts?: Record<string, { channel: string; to: string; subject: string; body: string; updatedAt: string }>;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
   initialStage?: PipelineStage | null;
   initialPaid?: boolean;
   initialCategory?: string | null;
   initialVendor?: string | null;
-  queuedSms?: QueuedSmsDraft[];
+  initialTab?: DrawerTab | null;
+  initialAction?: string | null;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const urlStage = parseVendorStageParam(searchParams.get("stage"));
-  const urlPaid = parsePaidParam(searchParams.get("paid"));
-  const urlCategory = parseSingleParam(searchParams.get("category"));
-  const urlVendor = parseSingleParam(searchParams.get("vendor"));
-
-  const stageFilter = searchParams.has("stage") ? urlStage : initialStage;
-  const paidFilter = searchParams.has("paid") ? urlPaid : initialPaid;
-  const categoryFilter = searchParams.has("category") ? urlCategory : initialCategory;
-  const vendorParam = searchParams.has("vendor") ? urlVendor : initialVendor;
+  // Filters come from the server page's searchParams props. Avoid useSearchParams
+  // so this tree never sits behind a Suspense fallback that mismatches hydration.
+  const [stageFilter, setStageFilter] = useState(initialStage);
+  const [paidFilter, setPaidFilter] = useState(initialPaid);
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
+  const [vendorParam, setVendorParam] = useState(initialVendor);
 
   const [localVendors, setLocalVendors] = useState(vendors);
   const [query, setQuery] = useState("");
@@ -209,11 +245,19 @@ export function VendorStudio({
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [toast, setToast] = useState<UndoToast | null>(null);
   const [busy, setBusy] = useState(false);
-  const { smsQueue, onQueued } = useSmsQueue(queuedSms);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [a2pApproved, setA2pApproved] = useState(quoA2pSmsApproved);
 
   useEffect(() => {
     setLocalVendors(vendors);
   }, [vendors]);
+
+  useEffect(() => {
+    setStageFilter(initialStage);
+    setPaidFilter(initialPaid);
+    setCategoryFilter(initialCategory);
+    setVendorParam(initialVendor);
+  }, [initialStage, initialPaid, initialCategory, initialVendor]);
 
   const filterQuery: VendorFilterQuery = useMemo(
     () => ({
@@ -264,10 +308,9 @@ export function VendorStudio({
     if (!match) return;
     setSelectedId(match.id);
     setDrawerOpen(true);
-    setDrawerTab("overview");
-    // Reopen only when the link changes, so saving a contact keeps the current tab.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vendorParam]);
+    setDrawerTab(initialTab ?? "overview");
+    if (initialAction === "log-touch") setDrawerTab("drafts");
+  }, [vendorParam, localVendors, initialTab, initialAction]);
 
   useEffect(() => {
     if (selectedId && filtered.some((vendor) => vendor.id === selectedId)) return;
@@ -305,6 +348,135 @@ export function VendorStudio({
     return () => window.removeEventListener("studio:close-drawers", onCloseDrawers);
   }, []);
 
+  const timelineByVendor = useMemo(() => {
+    const map = new Map<string, VendorTimelineEntry[]>();
+    for (const vendor of localVendors) {
+      map.set(
+        vendor.id,
+        buildVendorTimeline({
+          vendor,
+          interactions,
+          decisions,
+          exceptions,
+          applications,
+          stripePayments,
+          stripeSubscriptions,
+        }),
+      );
+    }
+    return map;
+  }, [
+    localVendors,
+    interactions,
+    decisions,
+    exceptions,
+    applications,
+    stripePayments,
+    stripeSubscriptions,
+  ]);
+
+  async function logKeyboardOutcome(
+    vendor: Vendor,
+    outcome: InteractionOutcome,
+    voicemail: boolean,
+  ) {
+    const response = await fetch("/api/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vendorId: vendor.id,
+        vendorName: vendor.displayName,
+        category: vendor.category,
+        channel: voicemail ? "voicemail" : "phone_call",
+        direction: "outbound",
+        outcome,
+        summary: voicemail
+          ? "Voicemail logged from the Pipeline shortcut."
+          : `Outcome logged from the Pipeline shortcut: ${outcome}.`,
+        nextStepDate: null,
+      }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { interaction?: { id?: string } };
+    setToast({
+      vendorId: vendor.id,
+      message: `${vendor.displayName}: ${voicemail ? "voicemail" : outcome.replaceAll("_", " ")}`,
+      revert: {},
+      interactionId: data.interaction?.id,
+    });
+    router.refresh();
+  }
+
+  useEffect(() => {
+    function typingTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (typingTarget(event.target)) return;
+      if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
+        event.preventDefault();
+        setHelpOpen((open) => !open);
+        return;
+      }
+      if (event.key === "Escape") {
+        setHelpOpen(false);
+        return;
+      }
+      if (!filtered.length) return;
+      const index = filtered.findIndex((vendor) => vendor.id === selectedId);
+      if (event.key === "j" || event.key === "J") {
+        event.preventDefault();
+        const next = filtered[Math.min(index + 1, filtered.length - 1)] ?? filtered[0];
+        if (next) openDrawer(next.id);
+        return;
+      }
+      if (event.key === "k" || event.key === "K") {
+        event.preventDefault();
+        const prev = filtered[Math.max(index - 1, 0)] ?? filtered[0];
+        if (prev) openDrawer(prev.id);
+        return;
+      }
+      if (event.key === "Enter" && selected) {
+        event.preventDefault();
+        openDrawer(selected.id);
+        return;
+      }
+      if (selected) {
+        const channelKey = event.key.toLowerCase();
+        if (channelKey === "e" || channelKey === "s" || channelKey === "c") {
+          event.preventDefault();
+          openDrawer(selected.id);
+          setDrawerTab("drafts");
+          const channel = channelKey === "e" ? "email" : channelKey === "s" ? "sms" : "call";
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("nl-outreach-channel", { detail: channel }));
+            document
+              .querySelector<HTMLElement>('[data-testid="vendor-drawer-tab-drafts"]')
+              ?.focus();
+          }, 0);
+          return;
+        }
+        const outcomes = [
+          "interested",
+          "booked_followup",
+          "no_answer",
+          "no_answer",
+          "price_objection",
+          "not_interested",
+        ] as const;
+        const outcomeIndex = Number(event.key) - 1;
+        if (outcomeIndex >= 0 && outcomeIndex < outcomes.length) {
+          event.preventDefault();
+          void logKeyboardOutcome(selected, outcomes[outcomeIndex], event.key === "4");
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtered, selected, selectedId, logKeyboardOutcome]);
+
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 8000);
@@ -312,6 +484,10 @@ export function VendorStudio({
   }, [toast]);
 
   function replaceQuery(next: VendorFilterQuery) {
+    setStageFilter(next.stage ?? null);
+    setPaidFilter(Boolean(next.paid));
+    setCategoryFilter(next.category ?? null);
+    setVendorParam(next.vendor ?? null);
     router.replace(buildVendorFilterHref(next), { scroll: false });
   }
 
@@ -344,15 +520,19 @@ export function VendorStudio({
     setDrawerOpen(true);
   }
 
-  async function persistPatch(id: string, patch: Partial<Vendor>) {
+  async function persistPatch(id: string, patch: Partial<Vendor>): Promise<Vendor> {
     const response = await fetch("/api/vendors", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, patch }),
     });
-    if (!response.ok) {
-      throw new Error("Could not save vendor");
+    const body = (await response.json().catch(() => null)) as
+      | { error?: string; vendor?: Vendor }
+      | null;
+    if (!response.ok || !body?.vendor) {
+      throw new Error(body?.error || "Could not save vendor");
     }
+    return body.vendor;
   }
 
   function applyLocalPatch(id: string, patch: Partial<Vendor>) {
@@ -364,7 +544,8 @@ export function VendorStudio({
   async function patchVendor(id: string, patch: Partial<Vendor>) {
     applyLocalPatch(id, patch);
     try {
-      await persistPatch(id, patch);
+      const saved = await persistPatch(id, patch);
+      applyLocalPatch(id, saved);
     } catch {
       setLocalVendors(vendors);
     }
@@ -398,8 +579,17 @@ export function VendorStudio({
 
   async function undoLastAction() {
     if (!toast) return;
-    const { vendorId, revert } = toast;
+    const { vendorId, revert, interactionId } = toast;
     setToast(null);
+    if (interactionId) {
+      await fetch("/api/admin/interactions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interactionId }),
+      });
+      router.refresh();
+      return;
+    }
     applyLocalPatch(vendorId, revert);
     try {
       await persistPatch(vendorId, revert);
@@ -449,7 +639,32 @@ export function VendorStudio({
         })}
       </section>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-[var(--studio-muted)]">
+          <input
+            type="checkbox"
+            data-testid="vendor-a2p-toggle"
+            checked={a2pApproved}
+            onChange={(event) => {
+              const next = event.target.checked;
+              setA2pApproved(next);
+              void fetch("/api/admin/studio-settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ quoA2pSmsApproved: next }),
+              });
+            }}
+          />
+          Quo A2P SMS approved
+        </label>
+        <button
+          type="button"
+          className="text-sm text-[var(--studio-teal)] underline"
+          data-testid="vendor-shortcut-help"
+          onClick={() => setHelpOpen((open) => !open)}
+        >
+          Shortcuts
+        </button>
         {stageFilter ? (
           <div
             className="flex flex-wrap items-center gap-2"
@@ -546,12 +761,60 @@ export function VendorStudio({
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile (<640px): stacked cards so Stage, Tier, and Action stay visible. */}
+            <div className="space-y-2 p-3 sm:hidden" data-testid="vendor-card-list">
+              {pagedVendors.map((vendor) => {
+                const active = selected?.id === vendor.id;
+                return (
+                  <article
+                    key={vendor.id}
+                    className={`rounded-[12px] border border-[var(--nl-border)] p-3.5 transition ${
+                      active
+                        ? "bg-[rgba(14,86,100,0.05)]"
+                        : "bg-white"
+                    }`}
+                    data-testid="vendor-list-item"
+                    data-stage={vendor.pipelineStage}
+                    data-paid={isPaidVendor(vendor) ? "true" : "false"}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-[var(--nl-ink)]">
+                          {vendor.displayName}
+                        </p>
+                        <p className="mt-0.5 text-[12px] text-[var(--nl-ink-2)]">
+                          {vendor.category}
+                        </p>
+                      </div>
+                      <button
+                        className="shrink-0 text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                        type="button"
+                        data-testid="vendor-open-drawer"
+                        onClick={() => openDrawer(vendor.id)}
+                      >
+                        Inspect →
+                      </button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <span className="inline-flex rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                        {vendorStageLabel(vendor.pipelineStage)}
+                      </span>
+                      <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] text-[var(--nl-ink)]">
+                        {tierLabel(vendor)}
+                        {vendor.pipelineStage === "founding-pitch" ? " · Founding" : ""}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto sm:block">
               <table className="min-w-full border-collapse text-left" data-testid="vendor-table">
                 <thead className="bg-[var(--nl-surface-subtle)]">
                   <tr className="border-b border-[var(--nl-border)] text-[11px] uppercase tracking-[0.08em] text-[var(--nl-ink-3)]">
                     <th className="min-w-[260px] px-4 py-2.5 font-semibold">Vendor</th>
-                    <th className="hidden px-2 py-2.5 font-semibold sm:table-cell">Trade</th>
+                    <th className="px-2 py-2.5 font-semibold">Trade</th>
                     <th className="px-2 py-2.5 font-semibold">Stage</th>
                     <th className="hidden px-2 py-2.5 font-semibold md:table-cell">Tier</th>
                     <th className="hidden px-2 py-2.5 font-semibold lg:table-cell">License</th>
@@ -577,11 +840,8 @@ export function VendorStudio({
                           <div className="truncate text-[13.5px] font-medium text-[var(--nl-ink)]">
                             {vendor.displayName}
                           </div>
-                          <div className="mt-0.5 truncate text-[11px] text-[var(--nl-ink-3)] sm:hidden">
-                            {vendor.category}
-                          </div>
                         </td>
-                        <td className="hidden px-2 py-2 sm:table-cell">
+                        <td className="px-2 py-2">
                           <span className="inline-flex max-w-[120px] truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
                             {vendor.category}
                           </span>
@@ -599,7 +859,10 @@ export function VendorStudio({
                         </td>
                         <td className="hidden min-w-[160px] max-w-[220px] px-2 py-2 lg:table-cell">
                           {showLicense ? (
-                            <div className="flex max-w-[220px] flex-wrap gap-1" data-testid="vendor-license-pills">
+                            <div
+                              className="flex flex-wrap gap-1"
+                              data-testid="vendor-license-pills"
+                            >
                               {(vendor.license
                                 ? splitLicenseNumbers(vendor.license)
                                 : ["FL checked"]
@@ -717,6 +980,7 @@ export function VendorStudio({
               {(
                 [
                   ["overview", "Overview", "vendor-drawer-tab-overview"],
+                  ["timeline", "Timeline", "vendor-drawer-tab-timeline"],
                   ["drafts", "Drafts & Scripts", "vendor-drawer-tab-drafts"],
                   ["embed", "Embed & Billing", "vendor-drawer-tab-embed"],
                 ] as const
@@ -738,27 +1002,30 @@ export function VendorStudio({
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4">
+            <div className="flex-1 overflow-y-auto px-5 py-5">
               {drawerTab === "overview" ? (
                 <OverviewTab
                   vendor={selected}
+                  exceptions={exceptions}
                   counters={roiFor(selected.id, events)}
+                  recentTouches={lastTwoTouches(timelineByVendor.get(selected.id) ?? [])}
                   onPatch={(patch) => void patchVendor(selected.id, patch)}
-                  onContactSaved={(patch) => applyLocalPatch(selected.id, patch)}
                   onConfirm={(kind) => requestConfirm(selected.id, kind)}
                   onOpenReceipt={() => setReceiptVendorId(selected.id)}
                 />
               ) : null}
+              {drawerTab === "timeline" ? (
+                <TimelineTab entries={timelineByVendor.get(selected.id) ?? []} />
+              ) : null}
               {drawerTab === "drafts" ? (
                 <DraftsTab
-                  key={selected.id}
                   vendor={selected}
-                  queued={smsQueue.get(selected.id) ?? null}
-                  onQueued={onQueued}
-                  onContactSaved={(patch) => applyLocalPatch(selected.id, patch)}
+                  exceptions={exceptions}
                   counters={roiFor(selected.id, events)}
                   categoryCpc={categoryCpc}
                   reportingMonth={reportingMonth}
+                  quoA2pSmsApproved={a2pApproved}
+                  vendorDraft={vendorDrafts[selected.id] ?? null}
                 />
               ) : null}
               {drawerTab === "embed" ? <EmbedTab vendor={selected} /> : null}
@@ -804,6 +1071,18 @@ export function VendorStudio({
         </div>
       ) : null}
 
+      {helpOpen ? (
+        <div className="studio-panel p-4" data-testid="vendor-shortcut-help-panel">
+          <p className="font-semibold">Pipeline shortcuts</p>
+          <ul className="mt-2 space-y-1 text-sm text-[var(--studio-muted)]">
+            <li>J and K move through vendors. Enter opens the drawer.</li>
+            <li>E, S, and C switch Email, SMS, and Call on the draft.</li>
+            <li>1 interested, 2 booked follow-up, 3 no answer, 4 voicemail, 5 price objection, 6 not interested.</li>
+            <li>Cmd-K opens the command palette. Question mark toggles this help.</li>
+          </ul>
+        </div>
+      ) : null}
+
       {toast ? (
         <div className="studio-toast" data-testid="vendor-undo-toast" role="status">
           <span>{toast.message}</span>
@@ -830,30 +1109,71 @@ export function VendorStudio({
   );
 }
 
+function TimelineTab({ entries }: { entries: VendorTimelineEntry[] }) {
+  if (!entries.length) {
+    return (
+      <p className="text-sm text-[var(--studio-muted)]">No timeline events yet.</p>
+    );
+  }
+  return (
+    <ol className="space-y-4" data-testid="vendor-timeline-list">
+      {entries.map((entry) => (
+        <li
+          key={entry.id}
+          className="rounded-[12px] border border-[var(--studio-line)] bg-white px-4 py-3"
+        >
+          <p className="text-xs text-[var(--studio-muted)]">
+            {formatTimelineStamp(entry.at)}
+          </p>
+          <p className="mt-1 font-semibold text-[var(--studio-ink)]">{entry.label}</p>
+          <p className="mt-1 text-sm text-[var(--studio-muted)]">{entry.detail}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function OverviewTab({
   vendor,
+  exceptions,
   counters,
+  recentTouches,
   onPatch,
-  onContactSaved,
   onConfirm,
   onOpenReceipt,
 }: {
   vendor: Vendor;
+  exceptions: ExceptionItem[];
   counters: VendorEventCounters;
+  recentTouches: VendorTimelineEntry[];
   onPatch: (patch: Partial<Vendor>) => void;
-  onContactSaved: (patch: Partial<Vendor>) => void;
   onConfirm: (kind: ConfirmKind) => void;
   onOpenReceipt: () => void;
 }) {
+  const { forVendor } = useDecisionMakers();
+  const enrichment = forVendor(vendor);
+  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions);
   return (
     <div className="space-y-5">
       <DecisionMakerCard
-        key={vendor.id}
-        model={decisionMakerFromVendor(vendor)}
-        vendor={vendor}
-        onSaved={onContactSaved}
+        model={outreach.card}
         testId="vendor-decision-maker-card"
       />
+      {recentTouches.length ? (
+        <div
+          className="rounded-[12px] border border-[var(--studio-line)] bg-[var(--nl-surface-subtle)] px-4 py-3"
+          data-testid="vendor-last-touches"
+        >
+          <p className="studio-kicker">Last touches</p>
+          <ul className="mt-2 space-y-1 text-sm text-[var(--studio-muted)]">
+            {recentTouches.map((touch) => (
+              <li key={touch.id}>
+                {formatTimelineStamp(touch.at)} · {touch.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="text-sm leading-6 text-[var(--studio-muted)]">{vendor.blurb}</p>
       {vendor.billingStatus ? (
         <p className="studio-mono text-xs text-[var(--studio-gold)]">
@@ -895,7 +1215,30 @@ function OverviewTab({
         >
           {licenseChecked(vendor) ? "License checked" : "Mark license checked"}
         </button>
+        <button
+          className={`btn min-h-10 px-4 py-2 text-sm ${
+            vendor.doNotContact ? "btn-gold" : "btn-ghost"
+          }`}
+          type="button"
+          data-testid="vendor-toggle-dnc"
+          onClick={() =>
+            onPatch({ doNotContact: !vendor.doNotContact })
+          }
+        >
+          {vendor.doNotContact ? "Do-Not-Contact ON" : "Mark Do-Not-Contact"}
+        </button>
       </div>
+      {vendor.doNotContact ? (
+        <p
+          className="rounded-lg border border-[var(--studio-line)] bg-[#fff6e8] px-3 py-2 text-sm text-[var(--studio-ink)]"
+          data-testid="vendor-dnc-banner"
+        >
+          Do-Not-Call / SMS / email suppression is on. Studio channel drafts
+          and send actions are blocked for this vendor.
+        </p>
+      ) : null}
+
+      <VettingChecklist vendor={vendor} onPatch={onPatch} />
 
       <label className="block text-sm text-[var(--studio-ink)]">
         Pipeline
@@ -908,7 +1251,7 @@ function OverviewTab({
         >
           {STAGES.map((stage) => (
             <option key={stage} value={stage}>
-              {stage}
+              {vendorStageLabel(stage)}
             </option>
           ))}
         </select>
@@ -935,39 +1278,227 @@ function OverviewTab({
   );
 }
 
+function VettingChecklist({
+  vendor,
+  onPatch,
+}: {
+  vendor: Vendor;
+  onPatch: (patch: Partial<Vendor>) => void;
+}) {
+  const today = todayIso();
+  const issueAllowed = canIssueSeal(vendor, today);
+  const blockReason = sealIssueBlockReason(vendor, today);
+  return (
+    <div
+      className="space-y-4 rounded-[12px] border border-[var(--studio-line)] bg-[var(--nl-surface-subtle)] px-4 py-3"
+      data-testid="vendor-vetting-checklist"
+    >
+      <p className="studio-kicker">Vetting checklist</p>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        License number (DBPR or FDACS)
+        <input
+          defaultValue={vendor.license ?? ""}
+          key={`${vendor.id}-license-${vendor.license ?? ""}`}
+          onBlur={(event) => onPatch({ license: event.target.value.trim() || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-license"
+        />
+      </label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm text-[var(--studio-ink)]">
+          License verified date
+          <input
+            type="date"
+            defaultValue={vendor.licenseVerifiedAt ?? ""}
+            key={`${vendor.id}-license-verified-${vendor.licenseVerifiedAt ?? ""}`}
+            onBlur={(event) =>
+              onPatch({ licenseVerifiedAt: event.target.value || null })
+            }
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-license-verified"
+          />
+        </label>
+        <label className="block text-sm text-[var(--studio-ink)]">
+          License expiry
+          <input
+            type="date"
+            defaultValue={vendor.licenseExpiresAt ?? ""}
+            key={`${vendor.id}-license-expires-${vendor.licenseExpiresAt ?? ""}`}
+            onBlur={(event) =>
+              onPatch({ licenseExpiresAt: event.target.value || null })
+            }
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-license-expires"
+          />
+        </label>
+      </div>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        License notes
+        <textarea
+          defaultValue={vendor.licenseCheckNotes ?? ""}
+          key={`${vendor.id}-license-notes-${vendor.licenseCheckNotes ?? ""}`}
+          onBlur={(event) =>
+            onPatch({ licenseCheckNotes: event.target.value.trim() || null })
+          }
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-license-notes"
+        />
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        COI carrier
+        <input
+          defaultValue={vendor.coiCarrier ?? ""}
+          key={`${vendor.id}-coi-${vendor.coiCarrier ?? ""}`}
+          onBlur={(event) => onPatch({ coiCarrier: event.target.value.trim() || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-coi-carrier"
+        />
+      </label>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm text-[var(--studio-ink)]">
+          COI verified date
+          <input
+            type="date"
+            defaultValue={vendor.coiVerifiedAt ?? ""}
+            key={`${vendor.id}-coi-verified-${vendor.coiVerifiedAt ?? ""}`}
+            onBlur={(event) => onPatch({ coiVerifiedAt: event.target.value || null })}
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-coi-verified"
+          />
+        </label>
+        <label className="block text-sm text-[var(--studio-ink)]">
+          COI expiry
+          <input
+            type="date"
+            defaultValue={vendor.coiExpiresAt ?? ""}
+            key={`${vendor.id}-coi-expires-${vendor.coiExpiresAt ?? ""}`}
+            onBlur={(event) => onPatch({ coiExpiresAt: event.target.value || null })}
+            className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+            data-testid="vetting-coi-expires"
+          />
+        </label>
+      </div>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        COI notes
+        <textarea
+          defaultValue={vendor.coiNotes ?? ""}
+          key={`${vendor.id}-coi-notes-${vendor.coiNotes ?? ""}`}
+          onBlur={(event) => onPatch({ coiNotes: event.target.value.trim() || null })}
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-coi-notes"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-[var(--studio-ink)]">
+        <input
+          type="checkbox"
+          checked={vendor.reviewScanDone === true}
+          onChange={(event) =>
+            onPatch({
+              reviewScanDone: event.target.checked,
+              reviewScanAt: event.target.checked
+                ? vendor.reviewScanAt ?? today
+                : vendor.reviewScanAt ?? null,
+            })
+          }
+          data-testid="vetting-review-scan"
+        />
+        Review scan done
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        Review scan date
+        <input
+          type="date"
+          defaultValue={vendor.reviewScanAt ?? ""}
+          key={`${vendor.id}-review-at-${vendor.reviewScanAt ?? ""}`}
+          onBlur={(event) => onPatch({ reviewScanAt: event.target.value || null })}
+          className="mt-2 min-h-11 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3"
+          data-testid="vetting-review-date"
+        />
+      </label>
+      <label className="block text-sm text-[var(--studio-ink)]">
+        Review scan notes
+        <textarea
+          defaultValue={vendor.reviewScanNotes ?? ""}
+          key={`${vendor.id}-review-notes-${vendor.reviewScanNotes ?? ""}`}
+          onBlur={(event) =>
+            onPatch({ reviewScanNotes: event.target.value.trim() || null })
+          }
+          className="mt-2 min-h-20 w-full rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2"
+          data-testid="vetting-review-notes"
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn btn-gold min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-issue-seal"
+          disabled={!issueAllowed || vendor.sealIssued === true}
+          onClick={() => onPatch({ sealIssued: true })}
+        >
+          Issue seal
+        </button>
+        <button
+          className="btn btn-ghost min-h-10 px-4 py-2 text-sm"
+          type="button"
+          data-testid="vendor-revoke-seal"
+          disabled={vendor.sealIssued !== true}
+          onClick={() => onPatch({ sealIssued: false })}
+        >
+          Revoke seal
+        </button>
+      </div>
+      <p className="text-sm text-[var(--studio-muted)]" data-testid="vendor-seal-status">
+        {vendor.sealIssued
+          ? `Seal issued${vendor.sealIssuedAt ? ` ${vendor.sealIssuedAt}` : ""}. Paid status does not grant the seal.`
+          : blockReason ?? "All three vetting checks are current. The seal can be issued."}
+      </p>
+    </div>
+  );
+}
+
 function DraftsTab({
   vendor,
+  exceptions,
   counters,
   categoryCpc,
   reportingMonth,
-  queued,
-  onQueued,
-  onContactSaved,
+  quoA2pSmsApproved,
+  vendorDraft,
 }: {
   vendor: Vendor;
-  queued: QueuedSmsDraft | null;
-  onQueued: (draft: QueuedSmsDraft) => void;
-  onContactSaved: (patch: Partial<Vendor>) => void;
+  exceptions: ExceptionItem[];
   counters: VendorEventCounters;
   categoryCpc: CategoryCpcInput;
   reportingMonth: string;
+  quoA2pSmsApproved: boolean;
+  vendorDraft: { channel: string; to: string; subject: string; body: string; updatedAt: string } | null;
 }) {
+  const { forVendor } = useDecisionMakers();
+  const enrichment = forVendor(vendor);
+  const outreach = resolveVendorDrawerOutreach(vendor, enrichment, exceptions, {
+    smsApproved: quoA2pSmsApproved,
+    vendorDraft: vendorDraft
+      ? { ...vendorDraft, operatorSaved: true }
+      : null,
+  });
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <DecisionMakerCard
-        model={decisionMakerFromVendor(vendor)}
-        vendor={vendor}
-        onSaved={onContactSaved}
+        model={outreach.card}
         testId="vendor-drafts-decision-maker-card"
       />
       <div>
         <p className="studio-kicker">Founding outreach</p>
-        <div className="mt-2">
+        <p className="mt-1 text-sm text-[var(--studio-muted)]">
+          Channel-aware drafts for Email, Quo SMS, and Quo Call.
+        </p>
+        <div className="mt-4">
           <OutreachComposer
             vendor={vendor}
-            queued={queued}
-            onQueued={onQueued}
-            onVendorPatched={onContactSaved}
+            resolved={outreach}
+            heyDraftUrl={outreach.heyDraftUrl}
+            showProgressActions={false}
+            vendorDraftSave
             testIdPrefix="vendor-outreach"
           />
         </div>

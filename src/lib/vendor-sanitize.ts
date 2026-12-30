@@ -1,4 +1,5 @@
 import { ENRICHED_VENDOR_BLURBS } from "@/lib/directory-upgrade";
+import { formatPublicPhone } from "@/lib/phone-format";
 import type { Vendor } from "@/lib/types";
 import { resolvePublicPlacement } from "@/lib/vendor-placement";
 
@@ -28,15 +29,17 @@ export type PublicVendor = Pick<
   | "preferred"
   | "claimed"
   | "verifiedLicense"
+  | "licenseVerifiedAt"
+  | "sealIssued"
   | "rating"
   | "reviewCount"
   | "updatedAt"
 >;
 
 const LICENSE_NUMBER =
-  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF)\s*#?\s*[A-Z]?\d{5,}\b/gi;
+  /\b(?:CAC|CFC|CMC|EC|ER|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/gi;
 const LICENSE_NUMBER_TEST =
-  /\b(?:CAC|CFC|CMC|EC|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF)\s*#?\s*[A-Z]?\d{5,}\b/i;
+  /\b(?:CAC|CFC|CMC|EC|ER|CGC|CBC|CRC|CPC|CCC|SCC|MRSA|MRSR|RG|RP|RB|RA|LCC|CUC|CF|JB)\s*#?\s*[A-Z]?\d{5,}\b/i;
 
 const LICENSE_DISQUALIFIER =
   /\b(?:no license|no number|not verified|not independently verified|could be)\b/i;
@@ -140,6 +143,8 @@ const SLUG_OVERRIDES: Record<
     license: null,
   },
   "hansen-painting-hansen-painting-inc": {
+    name: "Hansen Painting Inc.",
+    displayName: "Hansen Painting Inc.",
     license: null,
   },
   stoneexpress: {
@@ -210,6 +215,20 @@ function hasSourceMarker(value: string): boolean {
 
 export function stripEmDashes(value: string): string {
   return value.replace(/\s*—\s*/g, ", ").replace(/—/g, ", ");
+}
+
+/** Public copy must not publish star ratings or review counts. */
+export function stripPublicRatingCopy(value: string): string {
+  return collapseWhitespace(
+    value
+      .replace(
+        /,?\s*rated\s+\d(?:\.\d+)?\s+stars(?:\s+across\s+\d+\s+Google reviews|\s+on Google)?\.?/gi,
+        ".",
+      )
+      .replace(/\b\d(?:\.\d+)?\s+stars?\b/gi, "")
+      .replace(/\b\d+\s+Google reviews\b/gi, "")
+      .replace(/\.\s*\./g, "."),
+  );
 }
 
 function collapseWhitespace(value: string): string {
@@ -368,9 +387,9 @@ function cleanServices(vendor: Vendor): string[] {
 
 function cleanBlurb(vendor: Vendor): string {
   const enriched = ENRICHED_VENDOR_BLURBS[vendor.slug];
-  if (enriched) return stripEmDashes(enriched);
+  if (enriched) return stripPublicRatingCopy(stripEmDashes(enriched));
   const override = SLUG_OVERRIDES[vendor.slug]?.blurb;
-  if (override) return stripEmDashes(override);
+  if (override) return stripPublicRatingCopy(stripEmDashes(override));
   let blurb = vendor.blurb ?? "";
   blurb = blurb
     .replace(
@@ -390,7 +409,7 @@ function cleanBlurb(vendor: Vendor): string {
     return `${vendor.displayName} provides ${normalizeCategory(vendor.category)} in Naples, FL.`;
   }
   const cleaned = tidyField(blurb) ?? `${vendor.displayName} serves Naples, FL.`;
-  return stripEmDashes(cleaned);
+  return stripPublicRatingCopy(stripEmDashes(cleaned));
 }
 
 export function normalizeCategory(category: string): string {
@@ -423,10 +442,19 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
   );
   const verifiedLicense =
     vendor.studioLicenseChecked === true || hasRealFlLicense(license);
-  const displayName = stripEmDashes(vendor.displayName).trim() || vendor.displayName;
+  // SLUG_OVERRIDES win over Blob-stored name/displayName so seed corrections
+  // still apply when ops/napleslist-state.json holds a stale label.
+  const displayNameRaw = override.displayName ?? vendor.displayName;
+  const displayName =
+    stripEmDashes(displayNameRaw).trim() || displayNameRaw;
+  const nameRaw =
+    override.name !== undefined
+      ? override.name
+      : cleanName({ ...vendor, displayName });
+  const name = stripEmDashes(nameRaw).trim() || displayName;
   const next: Vendor = {
     ...vendor,
-    name: cleanName({ ...vendor, displayName }),
+    name,
     displayName,
     category,
     services:
@@ -450,6 +478,19 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     license,
     blurb: cleanBlurb({ ...vendor, displayName, category }),
     verifiedLicense,
+    licenseVerifiedAt:
+      vendor.licenseVerifiedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.licenseVerifiedAt)
+        ? vendor.licenseVerifiedAt.slice(0, 10)
+        : verifiedLicense && vendor.studioLicenseChecked
+          ? vendor.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.updatedAt)
+            ? vendor.updatedAt.slice(0, 10)
+            : null
+          : vendor.licenseVerifiedAt ?? null,
+    doNotContact: vendor.doNotContact === true,
+    decisionMakerName: vendor.decisionMakerName?.trim() || null,
+    decisionMakerTitle: vendor.decisionMakerTitle?.trim() || null,
+    decisionMakerEmail: vendor.decisionMakerEmail?.trim() || null,
+    decisionMakerPhone: vendor.decisionMakerPhone?.trim() || null,
     updatedAt:
       vendor.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(vendor.updatedAt)
         ? vendor.updatedAt.slice(0, 10)
@@ -460,6 +501,7 @@ export function normalizeVendorRecord(vendor: Vendor): Vendor {
     next.category = MOBILE_DETAILING_CATEGORY;
   }
   next.blurb = stripEmDashes(next.blurb);
+  next.name = stripEmDashes(next.name);
   next.displayName = stripEmDashes(next.displayName);
   return next;
 }
@@ -485,7 +527,7 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
         : service,
     ),
     website: normalized.website,
-    phone: normalized.phone,
+    phone: formatPublicPhone(normalized.phone) || normalized.phone,
     phoneHref: normalized.phoneHref,
     email: normalized.email,
     address: normalized.address,
@@ -493,13 +535,15 @@ export function sanitizePublicVendor(vendor: Vendor): PublicVendor {
     hours: normalized.hours,
     founded: normalized.founded,
     license: hasRealFlLicense(normalized) ? normalized.license : null,
-    blurb: normalized.blurb,
+    blurb: stripPublicRatingCopy(normalized.blurb),
     listingTier: placed.listingTier,
     preferred: placed.preferred,
     claimed: normalized.claimed,
     verifiedLicense: hasRealFlLicense(normalized),
-    rating: normalized.rating ?? null,
-    reviewCount: normalized.reviewCount ?? null,
+    licenseVerifiedAt: normalized.licenseVerifiedAt ?? null,
+    sealIssued: normalized.sealIssued === true,
+    rating: null,
+    reviewCount: null,
     updatedAt: normalized.updatedAt,
   };
 }

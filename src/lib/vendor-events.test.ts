@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { POST } from "../app/api/vendor-events/route";
+import { resetRateLimitForTests } from "./rate-limit";
 import {
   getVendorBySlug,
   getVendorEvents,
   incrementVendorEvent,
 } from "./store";
 import { applyVendorEvent, emptyVendorEventCounters } from "./vendor-events";
+
+afterEach(() => {
+  resetRateLimitForTests();
+});
 
 describe("vendor event counters", () => {
   it("increments each ROI counter and stamps lastEventAt", () => {
@@ -51,8 +56,7 @@ describe("vendor event counters", () => {
         }),
       }),
     );
-    assert.equal(ok.status, 200);
-    assert.deepEqual(await ok.json(), { ok: true });
+    assert.equal(ok.status, 204);
 
     const badType = await POST(
       new Request("http://napleslist.test/api/vendor-events", {
@@ -64,7 +68,7 @@ describe("vendor event counters", () => {
         }),
       }),
     );
-    assert.equal(badType.status, 400);
+    assert.equal(badType.status, 204);
 
     const missing = await POST(
       new Request("http://napleslist.test/api/vendor-events", {
@@ -76,6 +80,6 @@ describe("vendor event counters", () => {
         }),
       }),
     );
-    assert.equal(missing.status, 404);
+    assert.equal(missing.status, 204);
   });
 });

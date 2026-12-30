@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { AnalyticsOptOut } from "@/components/site/AnalyticsOptOut";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { listNeighborhoods } from "@/data/neighborhoods";
 
-export function SiteFooter() {
+export function SiteFooter({
+  hideNeighborhoodLinks = false,
+}: {
+  hideNeighborhoodLinks?: boolean;
+}) {
   const neighborhoods = listNeighborhoods();
 
   return (
@@ -25,24 +30,39 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
             <li><Link href="/services">Home services</Link></li>
             <li><Link href="/guides">Homeowner guides</Link></li>
+            <li><Link href="/neighborhoods">Neighborhood hubs</Link></li>
             <li><Link href="/directory/play">Play</Link></li>
             <li><Link href="/directory/stay">Stay</Link></li>
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>
           </ul>
         </div>
-        <div>
-          <h2 className="font-serif text-2xl">Neighborhoods</h2>
-          <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
-            {neighborhoods.map((neighborhood) => (
-              <li key={neighborhood.slug}>
-                <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>
+        {hideNeighborhoodLinks ? null : (
+          <div>
+            <h2 className="font-serif text-2xl">Neighborhoods</h2>
+            <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+              <li>
+                <Link href="/neighborhoods">All Naples neighborhoods</Link>
               </li>
-            ))}
-          </ul>
-        </div>
+              {neighborhoods.map((neighborhood) => (
+                <li key={neighborhood.slug}>
+                  <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <h2 className="font-serif text-2xl">Naples List</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+            <li><Link href="/about">About</Link></li>
+            <li><Link href="/contact">Contact</Link></li>
+            <li><Link href="/faq">FAQ</Link></li>
+            <li><Link href="/how-we-vet">How We Vet</Link></li>
+            <li><Link href="/privacy">Privacy</Link></li>
+            <li><Link href="/terms">Terms</Link></li>
+            <li><Link href="/cheat-sheet">Cheat sheet</Link></li>
+            <li><Link href="/price-index">Home Price Index</Link></li>
+            <li><AnalyticsOptOut /></li>
             <li><Link href="/for-vendors">For vendors</Link></li>
             <li><Link href="/llms.txt">llms.txt</Link></li>
             <li><PublicEmailLink /></li>
@@ -51,7 +71,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-nl flex flex-col gap-2 py-5 text-sm text-[#f7f1e6]/70 md:flex-row md:justify-between">
-          <span>© 2026 Naples List. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Naples List. All rights reserved.</span>
           <span>Made on the Gulf Coast.</span>
         </div>
       </div>

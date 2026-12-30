@@ -1,4 +1,5 @@
 import { sendGrokWebhook, type GrokDispatchResult } from "@/lib/grok-webhook";
+import { notifyLeadSubmission } from "@/lib/lead-alerts";
 import { syncNewsletterSignupToResend } from "@/lib/resend-newsletter";
 import {
   addApplication,
@@ -66,6 +67,16 @@ export async function submitApplication(
     actionTaken: application.kind,
     note: application.message,
   });
+
+  try {
+    await notifyLeadSubmission(application);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Lead alert failed";
+    console.error("[napleslist] Lead notification threw", {
+      applicationId: application.id,
+      reason,
+    });
+  }
 
   return { application, webhook };
 }

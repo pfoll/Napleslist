@@ -1,12 +1,24 @@
-import { get, put } from "@vercel/blob";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
+import {
+  allowSeedOnMissing,
+  assertStorageWritable,
+  blobTokenPresent,
+  getStorageAvailability,
+  compareAndSetPrivateBlobText,
+  invalidateBlobTextCache,
+  isStorageUnavailableError,
+  markStorageUnavailable,
+  readPrivateBlobText,
+  shouldRetryUnavailableBlobRead,
+  throwIfUnavailable,
+  writePrivateBlobText,
+  StorageUnavailableError,
+} from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
-  decisionMakerFromText,
-  normalizeOpsOutreach,
   normalizeOutreachDeliverable,
   sanitizeStaleDeadlineCopy,
 } from "@/lib/outreach-channel";
@@ -16,9 +28,9 @@ import {
   normalizeCategory,
   normalizeVendorRecord,
   sanitizePublicVendor,
-  vendorsChanged,
   type PublicVendor,
 } from "@/lib/vendor-sanitize";
+import { assertSealIssuanceAllowed } from "@/lib/vendor-vetting";
 import { clearInactiveQueueAgentWork } from "@/lib/queue-review";
 import { DEFAULT_WEIGHTS, normalizeWeights } from "@/lib/triage-scoring";
 import type {
@@ -32,11 +44,14 @@ import type {
   ExceptionType,
   Idea,
   Interaction,
-  QueuedSmsDraft,
   ScoringWeights,
   StandingRule,
   StorageStatus,
+  StripeDisputeRecord,
+  StripePaymentRecord,
+  StripeRefundRecord,
   StripeSubscriptionRecord,
+  StudioOpsSettings,
   Subscriber,
   TriageDecision,
   Vendor,
@@ -45,8 +60,10 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
+import { sumRefundCentsDedupeByCharge } from "@/lib/stripe-refund-dedupe";
 
-const BLOB_PATH = "ops/napleslist-state.json";
+export const BLOB_PATH = "ops/napleslist-state.json";
+export { StorageUnavailableError, isStorageUnavailableError };
 const POSITIVE_OUTCOMES = new Set(["interested", "booked_followup", "closed_won"]);
 
 type StoreShape = {
@@ -61,20 +78,25 @@ type StoreShape = {
   interactions: Interaction[];
   ideas: Idea[];
   stripeSubscriptions: StripeSubscriptionRecord[];
+  stripePayments: StripePaymentRecord[];
+  stripeRefunds: StripeRefundRecord[];
+  stripeDisputes: StripeDisputeRecord[];
   processedStripeEvents: string[];
   quoteRequests: Record<string, number>;
   vendorEvents: Record<string, VendorEventCounters>;
-  smsQueue?: QueuedSmsDraft[];
+  studioSettings?: StudioOpsSettings;
+  processedFollowUpSubmissions?: string[];
+  /** Operator drafts for vendors that have no open exception deliverable. */
+  vendorDrafts?: Record<string, VendorOutreachDraft>;
 };
 
-/** License cleanup keeps only numbers, so save any named qualifier first. */
-function keepLicenseQualifier(vendor: Vendor): Vendor {
-  if (vendor.decisionMakerName) return vendor;
-  const found = decisionMakerFromText(vendor.license);
-  return found
-    ? { ...vendor, decisionMakerName: found.name, decisionMakerTitle: found.title, decisionMakerSource: "License record" }
-    : vendor;
-}
+export type VendorOutreachDraft = {
+  channel: string;
+  to: string;
+  subject: string;
+  body: string;
+  updatedAt: string;
+};
 
 const globalStore = globalThis as typeof globalThis & {
   __naplesListStore?: StoreShape;
@@ -82,14 +104,22 @@ const globalStore = globalThis as typeof globalThis & {
 };
 
 function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return blobTokenPresent();
 }
 
 export function storageStatus(): StorageStatus {
+  const availability = getStorageAvailability();
   if (blobEnabled()) {
+    if (!availability.available) {
+      return {
+        mode: "persistent",
+        label: "Storage unavailable",
+        path: BLOB_PATH,
+      };
+    }
     return {
       mode: "persistent",
-      label: "Persistent (Vercel Blob)",
+      label: "Persistent (OpsStore)",
       path: BLOB_PATH,
     };
   }
@@ -100,14 +130,22 @@ export function storageStatus(): StorageStatus {
   };
 }
 
+export function storageAvailable(): boolean {
+  if (!blobEnabled()) return true;
+  return getStorageAvailability().available;
+}
+
 function createStore(): StoreShape {
+  const vendors = applyDirectoryCatalogUpgrade(structuredClone(seedVendors)).map(
+    normalizeVendorRecord,
+  );
   const seeded: StoreShape = {
-    vendors: applyDirectoryCatalogUpgrade(structuredClone(seedVendors)).map(
-      normalizeVendorRecord,
-    ),
+    vendors,
     applications: [],
     subscribers: [],
-    exceptions: structuredClone(seedExceptions).map(normalizeException),
+    exceptions: structuredClone(seedExceptions).map((item) =>
+      normalizeException(item, vendors),
+    ),
     decisions: [],
     rules: [],
     metrics: structuredClone(seedMetrics),
@@ -115,10 +153,15 @@ function createStore(): StoreShape {
     interactions: [],
     ideas: structuredClone(seedIdeas),
     stripeSubscriptions: [],
+    stripePayments: [],
+    stripeRefunds: [],
+    stripeDisputes: [],
     processedStripeEvents: [],
     quoteRequests: {},
     vendorEvents: {},
-    smsQueue: [],
+    studioSettings: {},
+    processedFollowUpSubmissions: [],
+    vendorDrafts: {},
   };
   ensureFoundingPitchExceptions(seeded);
   applyDetailingOutreachPark(seeded, todayIso());
@@ -144,7 +187,7 @@ function dedupeVendorsBySlug(vendors: Vendor[]): Vendor[] {
     const slug = vendor.slug.trim();
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
-    unique.push(normalizeVendorRecord(keepLicenseQualifier(vendor)));
+    unique.push(normalizeVendorRecord(vendor));
   }
   return unique;
 }
@@ -168,12 +211,46 @@ const DEFAULT_SCORING: ExceptionItem["scoring"] = {
   listingTier: "basic",
 };
 
-function normalizeException(exception: ExceptionItem): ExceptionItem {
-  return {
+function vendorLabelForEntityId(
+  entityId: string,
+  vendors: Vendor[],
+): string | null {
+  if (!entityId) return null;
+  const vendor = vendors.find((item) => item.id === entityId);
+  if (!vendor) return null;
+  const label = (vendor.displayName || vendor.name || "").trim();
+  return label || null;
+}
+
+const NON_VENDOR_ENTITY_LABELS: Record<string, string> = {
+  "receipts-month": "ROI receipts (this month)",
+  "issue-next": "Newsletter: next issue",
+};
+
+export function resolveExceptionEntityLabel(
+  exception: Pick<ExceptionItem, "entityId" | "entityLabel" | "title" | "type">,
+  vendors: Vendor[] = [],
+): string {
+  const vendorLabel = vendorLabelForEntityId(exception.entityId || "", vendors);
+  if (vendorLabel) return vendorLabel;
+  const typed = NON_VENDOR_ENTITY_LABELS[exception.entityId || ""];
+  if (typed) return typed;
+  const existingLabel = exception.entityLabel?.trim() ?? "";
+  if (existingLabel && existingLabel !== "Unknown") return existingLabel;
+  const title = exception.title?.trim() ?? "";
+  if (title) return title;
+  return "Unknown";
+}
+
+function normalizeException(
+  exception: ExceptionItem,
+  vendors: Vendor[] = [],
+): ExceptionItem {
+  const base: ExceptionItem = {
     ...exception,
     id: exception.id || "ex-unknown",
     entityId: exception.entityId || "",
-    entityLabel: exception.entityLabel || "Unknown",
+    entityLabel: resolveExceptionEntityLabel(exception, vendors),
     title: exception.title || "Untitled action",
     why: exception.why || "",
     reasonCode: exception.reasonCode || "DATA_POSSIBLE_DUPE",
@@ -181,46 +258,30 @@ function normalizeException(exception: ExceptionItem): ExceptionItem {
     agentStatus: exception.agentStatus ?? "idle",
     snoozedUntil: exception.snoozedUntil ?? null,
   };
-}
-
-function foundingPitchExceptionsNeedPersist(
-  before: ExceptionItem[] | undefined,
-  after: ExceptionItem[],
-): boolean {
-  if (!Array.isArray(before)) return after.length > 0;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return (
-      !prior ||
-      prior.status !== item.status ||
-      prior.entityId !== item.entityId ||
-      prior.entityLabel !== item.entityLabel ||
-      (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle") ||
-      (prior.snoozedUntil ?? null) !== (item.snoozedUntil ?? null)
-    );
-  });
-}
-
-function queueDecisionsNeedPersist(
-  before: StoreShape["decisions"] | undefined,
-  after: StoreShape["decisions"],
-): boolean {
-  if (!Array.isArray(before)) return false;
-  if (before.length !== after.length) return true;
-  const previous = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const prior = previous.get(item.id);
-    return !prior || (prior.agentStatus ?? "idle") !== (item.agentStatus ?? "idle");
-  });
+  if (base.deliverable) {
+    base.deliverable = normalizeOutreachDeliverable(base.deliverable);
+  }
+  if (base.title) base.title = sanitizeStaleDeadlineCopy(base.title);
+  if (base.why) base.why = sanitizeStaleDeadlineCopy(base.why);
+  if (base.recommendation) {
+    base.recommendation = sanitizeStaleDeadlineCopy(base.recommendation);
+  }
+  if (base.agentSummary) {
+    base.agentSummary = sanitizeStaleDeadlineCopy(base.agentSummary);
+  }
+  return base;
 }
 
 export function mergeDeliverable(
   current: AgentDeliverable | undefined,
   incoming: Partial<AgentDeliverable>,
 ): AgentDeliverable {
-  return {
+  const operatorSaved =
+    incoming.operatorSaved === true ||
+    current?.operatorSaved === true ||
+    Boolean(incoming.heyDraftUrl ?? current?.heyDraftUrl) ||
+    Boolean(incoming.heyDraftId ?? current?.heyDraftId);
+  const merged = {
     channel: incoming.channel ?? current?.channel ?? "email",
     to: incoming.to ?? current?.to ?? "",
     subject: incoming.subject ?? current?.subject ?? "",
@@ -234,8 +295,11 @@ export function mergeDeliverable(
       incoming.heyDraftId !== undefined
         ? incoming.heyDraftId
         : (current?.heyDraftId ?? null),
+    operatorSaved: operatorSaved || undefined,
     updatedAt: incoming.updatedAt ?? new Date().toISOString(),
   };
+  // Normalize channel (phone never typed as email) and purge stale Jan 2 copy.
+  return normalizeOutreachDeliverable(merged);
 }
 
 function applyAgentPatch(
@@ -252,7 +316,6 @@ function applyAgentPatch(
     deliverable?: Partial<AgentDeliverable>;
   },
   dispatchedAt: string,
-  context: { vendor?: Vendor; founding: boolean; editorial: boolean },
 ) {
   if (input.agentStatus) {
     target.agentStatus = input.agentStatus;
@@ -265,19 +328,10 @@ function applyAgentPatch(
     }
   }
   if (input.agentSummary !== undefined) {
-    target.agentSummary = context.founding
-      ? sanitizeStaleDeadlineCopy(input.agentSummary)
-      : input.agentSummary;
+    target.agentSummary = input.agentSummary;
   }
   if (input.deliverable) {
-    const merged = mergeDeliverable(target.deliverable, input.deliverable);
-    const locked = input.deliverable.channelLocked ?? target.deliverable?.channelLocked;
-    target.deliverable = normalizeOutreachDeliverable(
-      locked === undefined ? merged : { ...merged, channelLocked: locked },
-      context.vendor,
-      context.founding,
-      context.editorial,
-    );
+    target.deliverable = mergeDeliverable(target.deliverable, input.deliverable);
   }
 }
 
@@ -290,18 +344,19 @@ function mergeSeedRecords<T>(current: T[], seed: T[], key: (item: T) => string):
 function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
   const seeded = createStore();
   if (!raw || !Array.isArray(raw.vendors)) return seeded;
+  const vendors = applyDirectoryCatalogUpgrade(
+    dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
+  ).map(normalizeVendorRecord);
   const hydrated: StoreShape = {
-    vendors: applyDirectoryCatalogUpgrade(
-      dedupeVendorsBySlug(mergeSeedRecords(raw.vendors, seedVendors, (item) => item.id)),
-    ).map(normalizeVendorRecord),
+    vendors,
     applications: Array.isArray(raw.applications) ? raw.applications : [],
     subscribers: Array.isArray(raw.subscribers) ? raw.subscribers : [],
     exceptions: mergeSeedRecords(
-      (raw.exceptions ?? []).map(normalizeException),
-      seedExceptions.map(normalizeException),
+      (raw.exceptions ?? []).map((item) => normalizeException(item, vendors)),
+      seedExceptions.map((item) => normalizeException(item, vendors)),
       (item) => item.id,
     ),
-    decisions: Array.isArray(raw.decisions) ? raw.decisions.map((item) => ({ ...item })) : [],
+    decisions: Array.isArray(raw.decisions) ? raw.decisions : [],
     rules: Array.isArray(raw.rules) ? raw.rules : [],
     metrics: mergeSeedRecords(raw.metrics ?? [], seedMetrics, (item) => item.vendorId),
     weights: raw.weights ? normalizeWeights(raw.weights) : { ...DEFAULT_WEIGHTS },
@@ -310,6 +365,9 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
     stripeSubscriptions: Array.isArray(raw.stripeSubscriptions)
       ? raw.stripeSubscriptions
       : [],
+    stripePayments: Array.isArray(raw.stripePayments) ? raw.stripePayments : [],
+    stripeRefunds: Array.isArray(raw.stripeRefunds) ? raw.stripeRefunds : [],
+    stripeDisputes: Array.isArray(raw.stripeDisputes) ? raw.stripeDisputes : [],
     processedStripeEvents: Array.isArray(raw.processedStripeEvents)
       ? raw.processedStripeEvents
       : [],
@@ -317,53 +375,34 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
       raw.quoteRequests && typeof raw.quoteRequests === "object" ? raw.quoteRequests : {},
     vendorEvents:
       raw.vendorEvents && typeof raw.vendorEvents === "object" ? raw.vendorEvents : {},
-    smsQueue: Array.isArray(raw.smsQueue) ? raw.smsQueue : [],
+    studioSettings:
+      raw.studioSettings && typeof raw.studioSettings === "object" ? raw.studioSettings : {},
+    processedFollowUpSubmissions: Array.isArray(raw.processedFollowUpSubmissions)
+      ? raw.processedFollowUpSubmissions
+      : [],
+    vendorDrafts:
+      raw.vendorDrafts && typeof raw.vendorDrafts === "object" ? raw.vendorDrafts : {},
   };
   ensureFoundingPitchExceptions(hydrated);
-  normalizeOpsOutreach(hydrated);
   applyDetailingOutreachPark(hydrated, todayIso());
   clearInactiveQueueAgentWork(hydrated.exceptions, hydrated.decisions);
   return hydrated;
 }
 
 async function readBlobState(): Promise<StoreShape | null> {
-  const result = await get(BLOB_PATH, {
-    access: "private",
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    return null;
-  }
-  const text = await new Response(result.stream).text();
-  if (!text.trim()) return null;
-  const parsed = JSON.parse(text) as Partial<StoreShape>;
-  const hydrated = hydrateShape(parsed);
-  const vendorsNeedPersist =
-    Array.isArray(parsed.vendors) &&
-    (parsed.vendors.length !== hydrated.vendors.length ||
-      vendorsChanged(parsed.vendors, hydrated.vendors));
-  const exceptionsChanged = foundingPitchExceptionsNeedPersist(
-    parsed.exceptions,
-    hydrated.exceptions,
-  );
-  const decisionsChanged = queueDecisionsNeedPersist(
-    parsed.decisions,
-    hydrated.decisions,
-  );
-  if (vendorsNeedPersist || exceptionsChanged || decisionsChanged) {
-    await writeBlobState(hydrated);
-  }
-  return hydrated;
+  const outcome = await readPrivateBlobText(BLOB_PATH);
+  throwIfUnavailable(outcome);
+  if (outcome.kind === "missing") return null;
+  if (!outcome.text.trim()) return null;
+  const parsed = JSON.parse(outcome.text) as Partial<StoreShape>;
+  // Hydrate in memory only. Never write-on-read (catalog upgrades, park rules,
+  // founding-pitch sync). Those land on the next explicit mutation.
+  return hydrateShape(parsed);
 }
 
 async function writeBlobState(state: StoreShape): Promise<void> {
-  await put(BLOB_PATH, JSON.stringify(state), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-    cacheControlMaxAge: 60,
-  });
+  assertStorageWritable();
+  await writePrivateBlobText(BLOB_PATH, JSON.stringify(state));
 }
 
 function memoryStore(): StoreShape {
@@ -381,6 +420,15 @@ function memoryStore(): StoreShape {
   }
   if (!globalStore.__naplesListStore.stripeSubscriptions) {
     globalStore.__naplesListStore.stripeSubscriptions = [];
+  }
+  if (!globalStore.__naplesListStore.stripePayments) {
+    globalStore.__naplesListStore.stripePayments = [];
+  }
+  if (!globalStore.__naplesListStore.stripeRefunds) {
+    globalStore.__naplesListStore.stripeRefunds = [];
+  }
+  if (!globalStore.__naplesListStore.stripeDisputes) {
+    globalStore.__naplesListStore.stripeDisputes = [];
   }
   if (!globalStore.__naplesListStore.processedStripeEvents) {
     globalStore.__naplesListStore.processedStripeEvents = [];
@@ -403,49 +451,98 @@ function memoryStore(): StoreShape {
   return globalStore.__naplesListStore;
 }
 
-async function hydrateFromBlob(): Promise<StoreShape> {
-  try {
-    const remote = await readBlobState();
-    if (remote) {
-      globalStore.__naplesListStore = remote;
-      return remote;
-    }
-    const seeded = createStore();
-    globalStore.__naplesListStore = seeded;
-    await writeBlobState(seeded);
-    return seeded;
-  } catch {
-    return memoryStore();
+async function hydrateFromOpsStore(): Promise<StoreShape> {
+  const remote = await readBlobState();
+  if (remote) {
+    globalStore.__naplesListStore = remote;
+    return remote;
   }
+
+  // Clean not-found only. Seed write is gated and defaults off in production.
+  if (!allowSeedOnMissing()) {
+    globalStore.__naplesListStore = undefined;
+    markStorageUnavailable("missing-key");
+    throw new StorageUnavailableError("missing-key");
+  }
+
+  const seeded = createStore();
+  globalStore.__naplesListStore = seeded;
+  await writeBlobState(seeded);
+  return seeded;
 }
 
-async function ready(): Promise<StoreShape> {
+export async function ready(): Promise<StoreShape> {
+  if (
+    blobEnabled() &&
+    !getStorageAvailability().available &&
+    !shouldRetryUnavailableBlobRead()
+  ) {
+    globalStore.__naplesListStore = undefined;
+    const availability = getStorageAvailability();
+    throw new StorageUnavailableError(
+      availability.lastErrorClass ?? "unavailable",
+      availability.lastErrorMessage ?? undefined,
+    );
+  }
+
   const state = !blobEnabled()
     ? memoryStore()
     : await (() => {
         if (!globalStore.__naplesListHydrate) {
-          globalStore.__naplesListHydrate = hydrateFromBlob().finally(() => {
-            globalStore.__naplesListHydrate = undefined;
-          });
+          globalStore.__naplesListHydrate = hydrateFromOpsStore()
+            .catch((error) => {
+              globalStore.__naplesListStore = undefined;
+              throw error;
+            })
+            .finally(() => {
+              globalStore.__naplesListHydrate = undefined;
+            });
         }
         return globalStore.__naplesListHydrate;
       })();
-  const foundingPitchChanged = ensureFoundingPitchExceptions(state);
-  const parkChanged = applyDetailingOutreachPark(state, todayIso());
-  const inactiveQueueChanged = clearInactiveQueueAgentWork(
-    state.exceptions,
-    state.decisions,
-  );
-  if (foundingPitchChanged || parkChanged || inactiveQueueChanged) {
-    await persist(state);
-  }
+
+  // Apply derived queue rules in memory for this request. Do not persist on read.
+  ensureFoundingPitchExceptions(state);
+  applyDetailingOutreachPark(state, todayIso());
+  clearInactiveQueueAgentWork(state.exceptions, state.decisions);
   return state;
 }
 
+export class OpsStoreCompareAndSetConflictError extends Error {
+  readonly status = 409;
+  constructor() {
+    super("Ops storage revision conflict");
+    this.name = "OpsStoreCompareAndSetConflictError";
+  }
+}
+
 async function persist(state: StoreShape): Promise<void> {
+  if (blobEnabled()) {
+    assertStorageWritable();
+  }
   globalStore.__naplesListStore = state;
   if (!blobEnabled()) return;
-  await writeBlobState(state);
+  const fresh = await readPrivateBlobText(BLOB_PATH, { bypassCache: true });
+  throwIfUnavailable(fresh);
+  const expected = fresh.kind === "ok" ? fresh.revision : "";
+  const cas = await compareAndSetPrivateBlobText(BLOB_PATH, expected, JSON.stringify(state));
+  if (cas.kind === "conflict") throw new OpsStoreCompareAndSetConflictError();
+  invalidateBlobTextCache(BLOB_PATH);
+}
+
+export async function mutateNaplesListState<T>(
+  apply: (state: StoreShape) => T,
+): Promise<T> {
+  await ready();
+  const state = globalStore.__naplesListStore!;
+  const output = apply(state);
+  await persist(state);
+  return output;
+}
+
+export function resetNaplesListStoreMemoryForTests(): void {
+  globalStore.__naplesListStore = undefined;
+  globalStore.__naplesListHydrate = undefined;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -453,6 +550,8 @@ export async function listVendors(): Promise<Vendor[]> {
 }
 
 export async function listPublicVendors(): Promise<PublicVendor[]> {
+  // Strict: throws StorageUnavailableError. Public pages catch outside
+  // unstable_cache and fall back to the published seed catalog.
   return (await listVendors()).map(sanitizePublicVendor);
 }
 
@@ -476,7 +575,7 @@ export async function getVendorById(id: string): Promise<Vendor | undefined> {
 export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const state = await ready();
   vendor = normalizeVendorRecord({
-    ...keepLicenseQualifier(vendor),
+    ...vendor,
     category: normalizeVendorCategory(vendor.category),
   });
   state.vendors = dedupeVendorsBySlug(state.vendors);
@@ -484,6 +583,7 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
   const idIndex = state.vendors.findIndex((item) => item.id === vendor.id);
   if (slugIndex >= 0) {
     const existing = state.vendors[slugIndex];
+    assertSealIssuanceAllowed(vendor, existing);
     const contentChanged =
       existing.blurb !== vendor.blurb ||
       existing.phone !== vendor.phone ||
@@ -506,20 +606,26 @@ export async function upsertVendor(vendor: Vendor): Promise<Vendor> {
       state.vendors.splice(idIndex, 1);
     }
     await persist(state);
+    const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+    await revalidatePublicVendors();
     return next;
   }
   if (idIndex >= 0) {
+    assertSealIssuanceAllowed(vendor, state.vendors[idIndex]);
     state.vendors[idIndex] = {
       ...vendor,
       updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),
     };
   } else {
+    assertSealIssuanceAllowed(vendor, undefined);
     state.vendors.push({
       ...vendor,
       updatedAt: vendor.updatedAt ?? new Date().toISOString().slice(0, 10),
     });
   }
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 
@@ -542,6 +648,8 @@ export async function deleteVendor(id: string): Promise<Vendor | undefined> {
   if (!vendor) return undefined;
   state.vendors = state.vendors.filter((item) => item.id !== id);
   await persist(state);
+  const { revalidatePublicVendors } = await import("@/lib/public-vendors");
+  await revalidatePublicVendors();
   return vendor;
 }
 
@@ -823,21 +931,14 @@ export async function updateAgentStatus(input: {
   let exception: ExceptionItem | undefined;
   let decision: DecisionRecord | undefined;
 
-  const contextFor = (entityId: string, type: ExceptionType) => ({
-    vendor: state.vendors.find((vendor) => vendor.id === entityId),
-    founding: type === "founding-pitch",
-    editorial: type === "editorial",
-  });
-
   if (input.exceptionId) {
     exception = state.exceptions.find((item) => item.id === input.exceptionId);
     if (exception) {
-      applyAgentPatch(exception, input, dispatchedAt, contextFor(exception.entityId, exception.type));
+      applyAgentPatch(exception, input, dispatchedAt);
     }
     decision =
-      state.decisions.find(
-        (item) => item.exceptionId === input.exceptionId && !item.callOutcome,
-      ) ?? undefined;
+      state.decisions.find((item) => item.exceptionId === input.exceptionId) ??
+      undefined;
   }
 
   if (input.decisionId) {
@@ -845,11 +946,11 @@ export async function updateAgentStatus(input: {
   }
 
   if (decision) {
-    applyAgentPatch(decision, input, dispatchedAt, contextFor(decision.entityId, decision.exceptionType));
+    applyAgentPatch(decision, input, dispatchedAt);
     if (!exception) {
       exception = state.exceptions.find((item) => item.id === decision?.exceptionId);
       if (exception) {
-        applyAgentPatch(exception, input, dispatchedAt, contextFor(exception.entityId, exception.type));
+        applyAgentPatch(exception, input, dispatchedAt);
         exception.agentDispatchedAt =
           exception.agentDispatchedAt ?? decision.agentDispatchedAt;
       }
@@ -862,7 +963,7 @@ export async function updateAgentStatus(input: {
 
 export async function saveDeliverableEdits(input: {
   exceptionId: string;
-  deliverable: Pick<AgentDeliverable, "channel" | "to" | "subject" | "body" | "channelLocked">;
+  deliverable: Pick<AgentDeliverable, "channel" | "to" | "subject" | "body">;
   agentStatus?: AgentStatus;
   agentSummary?: string;
 }): Promise<{ exception: ExceptionItem; decision?: DecisionRecord }> {
@@ -879,6 +980,7 @@ export async function saveDeliverableEdits(input: {
       checkoutLinks: existing.deliverable?.checkoutLinks,
       heyDraftUrl: existing.deliverable?.heyDraftUrl ?? null,
       heyDraftId: existing.deliverable?.heyDraftId ?? null,
+      operatorSaved: true,
       updatedAt: new Date().toISOString(),
     },
   });
@@ -892,100 +994,94 @@ export async function listInteractions(): Promise<Interaction[]> {
   return (await ready()).interactions;
 }
 
-export async function addInteraction(interaction: Interaction): Promise<Interaction> {
-  const state = await ready();
-  state.interactions.unshift(interaction);
-  await persist(state);
-  return interaction;
+export async function addInteraction(
+  interaction: Interaction,
+  submissionId?: string,
+): Promise<Interaction> {
+  return mutateNaplesListState((state) => {
+    if (submissionId) {
+      const seen = state.processedFollowUpSubmissions ?? [];
+      if (seen.includes(submissionId)) return interaction;
+      state.processedFollowUpSubmissions = [submissionId, ...seen].slice(0, 500);
+    }
+    state.interactions.unshift(interaction);
+    return interaction;
+  });
 }
 
-export async function listSmsQueue(): Promise<QueuedSmsDraft[]> {
-  return (await ready()).smsQueue ?? [];
+export async function deleteInteraction(interactionId: string): Promise<boolean> {
+  return mutateNaplesListState((state) => {
+    const before = state.interactions.length;
+    state.interactions = state.interactions.filter((row) => row.id !== interactionId);
+    return state.interactions.length < before;
+  });
 }
 
-/** Holds one approved Quo SMS draft per vendor. Nothing is sent from here. */
-export async function queueSmsDraft(input: {
-  vendorId: string;
-  vendorName: string;
-  exceptionId?: string | null;
-  to: string;
-  body: string;
-}): Promise<{ draft: QueuedSmsDraft; exception?: ExceptionItem }> {
-  const state = await ready();
-  const queuedAt = new Date().toISOString();
-  const exception = input.exceptionId
-    ? state.exceptions.find((item) => item.id === input.exceptionId)
-    : undefined;
-  const draft: QueuedSmsDraft = {
-    id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    vendorId: input.vendorId,
-    vendorName: input.vendorName,
-    exceptionId: exception?.id ?? null,
-    to: input.to,
-    body: input.body,
-    status: "queued",
-    queuedAt,
-  };
-  state.smsQueue = [draft, ...(state.smsQueue ?? []).filter((item) => item.vendorId !== input.vendorId)];
-  if (exception) {
-    const patch = {
-      agentStatus: "completed" as const,
-      agentSummary: "Quo SMS draft approved and queued",
-      deliverable: { channel: "sms" as const, to: input.to, subject: "", body: input.body, channelLocked: true },
-    };
-    const context = { founding: exception.type === "founding-pitch", editorial: false };
-    applyAgentPatch(exception, patch, queuedAt, context);
-    const decision = state.decisions.find((item) => item.exceptionId === exception.id && !item.callOutcome);
-    if (decision) applyAgentPatch(decision, patch, queuedAt, context);
-  }
-  await persist(state);
-  return { draft, exception };
+export async function saveVendorOutreachDraft(
+  vendorId: string,
+  draft: VendorOutreachDraft,
+): Promise<VendorOutreachDraft> {
+  return mutateNaplesListState((state) => {
+    state.vendorDrafts = { ...(state.vendorDrafts ?? {}), [vendorId]: draft };
+    return draft;
+  });
 }
 
-/** Records a call in the interactions ledger and the decision log together. */
-export async function logCallOutcome(input: {
-  interaction: Interaction;
-  exceptionId?: string | null;
-  script: string;
-  to: string;
-}): Promise<{ interaction: Interaction; decision: DecisionRecord; exception?: ExceptionItem }> {
-  const state = await ready();
-  const { interaction } = input;
-  const exception = input.exceptionId
-    ? state.exceptions.find((item) => item.id === input.exceptionId)
-    : undefined;
-  const summary = `Call logged: ${interaction.outcome.replaceAll("_", " ")}`;
-  const decision: DecisionRecord = {
-    id: `dec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    timestamp: interaction.createdAt,
-    exceptionId: exception?.id ?? `call-${interaction.vendorId}`,
-    exceptionType: exception?.type ?? "founding-pitch",
-    entityId: interaction.vendorId,
-    aiRecommendation: exception?.recommendation ?? "Founding outreach call",
-    patrickDecision: "approve",
-    reason: interaction.summary,
-    promotedToRule: false,
-    agentStatus: "completed",
-    agentSummary: summary,
-    deliverable: { channel: "call", to: input.to, subject: "", body: input.script, updatedAt: interaction.createdAt },
-    callOutcome: { outcome: interaction.outcome, vendorName: interaction.vendorName, interactionId: interaction.id },
-  };
-  if (exception) {
-    applyAgentPatch(
-      exception,
-      {
-        agentStatus: interaction.outcome === "no_answer" ? undefined : "completed",
-        agentSummary: summary,
-        deliverable: { ...decision.deliverable!, channelLocked: true },
-      },
-      interaction.createdAt,
-      { founding: exception.type === "founding-pitch", editorial: false },
-    );
-  }
-  state.interactions.unshift(interaction);
-  state.decisions.unshift(decision);
-  await persist(state);
-  return { interaction, decision, exception };
+export async function updateStudioOpsSettings(
+  patch: StudioOpsSettings,
+): Promise<StudioOpsSettings> {
+  return mutateNaplesListState((state) => {
+    state.studioSettings = { ...(state.studioSettings ?? {}), ...patch };
+    return state.studioSettings;
+  });
+}
+
+export async function snoozeExceptionFollowUp(input: {
+  exceptionId: string;
+  snoozedUntil: string | null;
+  complete?: boolean;
+}): Promise<boolean> {
+  return mutateNaplesListState((state) => {
+    const exception = state.exceptions.find((row) => row.id === input.exceptionId);
+    if (!exception) return false;
+    if (input.complete) {
+      exception.status = "deferred";
+      exception.snoozedUntil = null;
+      return true;
+    }
+    exception.snoozedUntil = input.snoozedUntil;
+    return true;
+  });
+}
+
+export async function updateInteractionFollowUp(input: {
+  interactionId: string;
+  submissionId?: string;
+  nextStepDate?: string | null;
+  followUpSnoozedUntil?: string | null;
+  followUpCompletedAt?: string | null;
+}): Promise<Interaction | null> {
+  return mutateNaplesListState((state) => {
+    if (input.submissionId) {
+      const seen = state.processedFollowUpSubmissions ?? [];
+      if (seen.includes(input.submissionId)) return null;
+      state.processedFollowUpSubmissions = [input.submissionId, ...seen].slice(0, 500);
+    }
+    const interaction = state.interactions.find((row) => row.id === input.interactionId);
+    if (!interaction) return null;
+    if (input.nextStepDate !== undefined) interaction.nextStepDate = input.nextStepDate;
+    if (input.followUpSnoozedUntil !== undefined) {
+      interaction.followUpSnoozedUntil = input.followUpSnoozedUntil;
+    }
+    if (input.followUpCompletedAt !== undefined) {
+      interaction.followUpCompletedAt = input.followUpCompletedAt;
+    }
+    return interaction;
+  });
+}
+
+export function studioOpsSettings(state: StoreShape): StudioOpsSettings {
+  return state.studioSettings ?? {};
 }
 
 export async function listIdeas(): Promise<Idea[]> {
@@ -1049,7 +1145,7 @@ export async function conversionSignals(): Promise<ConversionSignals> {
 }
 
 function countConsistentDecisions(state: StoreShape, type: ExceptionType): number {
-  const decisions = state.decisions.filter((item) => item.exceptionType === type && !item.callOutcome);
+  const decisions = state.decisions.filter((item) => item.exceptionType === type);
   if (decisions.length === 0) return 0;
   const latest = decisions[0]?.patrickDecision;
   return decisions.filter((item) => item.patrickDecision === latest).length;
@@ -1073,8 +1169,8 @@ export async function autonomyFor(type: ExceptionType) {
   };
 }
 
-const LIVE_STRIPE_STATUSES = new Set(["active", "trialing"]);
-const PROCESSED_EVENT_LIMIT = 500;
+const LIVE_STRIPE_STATUSES = new Set(["active"]);
+const PROCESSED_EVENT_LIMIT = 5000;
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
@@ -1083,28 +1179,65 @@ function roundMoney(value: number): number {
 function liveStripeSubscriptions(
   subscriptions: StripeSubscriptionRecord[],
 ): StripeSubscriptionRecord[] {
+  // Headline MRR: active only (past_due is at-risk, reported separately).
   return subscriptions.filter((item) => LIVE_STRIPE_STATUSES.has(item.status));
+}
+
+function atRiskStripeSubscriptions(
+  subscriptions: StripeSubscriptionRecord[],
+): StripeSubscriptionRecord[] {
+  return subscriptions.filter((item) => item.status === "past_due");
 }
 
 export async function listStripeSubscriptions(): Promise<StripeSubscriptionRecord[]> {
   return (await ready()).stripeSubscriptions;
 }
 
+export async function listStripePayments(): Promise<StripePaymentRecord[]> {
+  return (await ready()).stripePayments;
+}
+
+export async function listStripeRefunds(): Promise<StripeRefundRecord[]> {
+  return (await ready()).stripeRefunds;
+}
+
+export async function listStripeDisputes(): Promise<StripeDisputeRecord[]> {
+  return (await ready()).stripeDisputes;
+}
+
 export async function addException(exception: ExceptionItem): Promise<ExceptionItem> {
   const state = await ready();
   const existing = state.exceptions.find((item) => item.id === exception.id);
   if (existing) return existing;
-  state.exceptions.unshift(normalizeException(exception));
+  const normalized = normalizeException(exception, state.vendors);
+  state.exceptions.unshift(normalized);
   await persist(state);
-  return exception;
+  return normalized;
+}
+
+export async function removeStripeRefundsByIds(ids: string[]): Promise<number> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return 0;
+  const state = await ready();
+  const before = state.stripeRefunds.length;
+  const drop = new Set(unique);
+  state.stripeRefunds = state.stripeRefunds.filter((item) => !drop.has(item.id));
+  const removed = before - state.stripeRefunds.length;
+  if (removed > 0) await persist(state);
+  return removed;
 }
 
 export async function commitStripeProcessing(input: {
   eventId: string;
-  subscription?: StripeSubscriptionRecord;
+  subscription?: StripeSubscriptionRecord | null;
+  payment?: StripePaymentRecord | null;
+  refund?: StripeRefundRecord | null;
+  removeRefundIds?: string[];
+  dispute?: StripeDisputeRecord | null;
   vendorId?: string;
   vendorPatch?: Partial<Vendor>;
   exception?: ExceptionItem;
+  skipVendorActivation?: boolean;
 }): Promise<{ duplicate: boolean }> {
   const state = await ready();
   if (state.processedStripeEvents.includes(input.eventId)) {
@@ -1113,13 +1246,7 @@ export async function commitStripeProcessing(input: {
 
   if (input.subscription) {
     const incoming = input.subscription;
-    let index = state.stripeSubscriptions.findIndex((item) => item.id === incoming.id);
-    if (index < 0 && incoming.customerId) {
-      index = state.stripeSubscriptions.findIndex(
-        (item) =>
-          item.customerId === incoming.customerId && item.id.startsWith("cs:"),
-      );
-    }
+    const index = state.stripeSubscriptions.findIndex((item) => item.id === incoming.id);
     if (index >= 0) {
       state.stripeSubscriptions[index] = {
         ...state.stripeSubscriptions[index],
@@ -1130,7 +1257,42 @@ export async function commitStripeProcessing(input: {
     }
   }
 
-  if (input.vendorId && input.vendorPatch) {
+  if (input.payment) {
+    const incoming = input.payment;
+    const index = state.stripePayments.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripePayments[index] = { ...state.stripePayments[index], ...incoming };
+    } else {
+      state.stripePayments.unshift(incoming);
+    }
+  }
+
+  if (input.removeRefundIds?.length) {
+    const drop = new Set(input.removeRefundIds.filter(Boolean));
+    state.stripeRefunds = state.stripeRefunds.filter((item) => !drop.has(item.id));
+  }
+
+  if (input.refund) {
+    const incoming = input.refund;
+    const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+    } else {
+      state.stripeRefunds.unshift(incoming);
+    }
+  }
+
+  if (input.dispute) {
+    const incoming = input.dispute;
+    const index = state.stripeDisputes.findIndex((item) => item.id === incoming.id);
+    if (index >= 0) {
+      state.stripeDisputes[index] = { ...state.stripeDisputes[index], ...incoming };
+    } else {
+      state.stripeDisputes.unshift(incoming);
+    }
+  }
+
+  if (input.vendorId && input.vendorPatch && !input.skipVendorActivation) {
     const vendor = state.vendors.find((item) => item.id === input.vendorId);
     if (vendor) {
       Object.assign(vendor, input.vendorPatch, {
@@ -1141,9 +1303,21 @@ export async function commitStripeProcessing(input: {
   }
 
   if (input.exception) {
-    const existing = state.exceptions.find((item) => item.id === input.exception?.id);
-    if (!existing) {
-      state.exceptions.unshift(normalizeException(input.exception));
+    const existingIndex = state.exceptions.findIndex(
+      (item) => item.id === input.exception?.id,
+    );
+    if (existingIndex >= 0) {
+      state.exceptions[existingIndex] = normalizeException(
+        {
+          ...state.exceptions[existingIndex],
+          ...input.exception,
+        },
+        state.vendors,
+      );
+    } else {
+      state.exceptions.unshift(
+        normalizeException(input.exception, state.vendors),
+      );
     }
   }
 
@@ -1163,20 +1337,37 @@ export async function revenueSummary() {
   const state = await ready();
   const vendors = state.vendors;
   const stripeLedger = state.stripeSubscriptions;
+  const payments = state.stripePayments;
   const live = liveStripeSubscriptions(stripeLedger);
-  const usingStripe = stripeLedger.length > 0;
-  const paying = vendors.filter((vendor) => vendor.mrr > 0);
-  const mrr = usingStripe
-    ? roundMoney(live.reduce((sum, item) => sum + item.monthlyAmount, 0))
-    : paying.reduce((sum, vendor) => sum + vendor.mrr, 0);
-  const payingAccounts = usingStripe
-    ? new Set(
-        live.map((item) => item.customerId || item.vendorId || item.id),
-      ).size
-    : paying.length;
+  const atRisk = atRiskStripeSubscriptions(stripeLedger);
+  // After cutover: Stripe subscription ledger is the MRR source. Empty means $0
+  // even when vendor.mrr fields still hold legacy values. One-time payments never
+  // contribute to MRR.
+  const mrr = roundMoney(live.reduce((sum, item) => sum + item.monthlyAmount, 0));
+  const atRiskMrr = roundMoney(
+    atRisk.reduce((sum, item) => sum + item.monthlyAmount, 0),
+  );
+  const payingAccounts = new Set(
+    live.map((item) => item.customerId || item.vendorId || item.id),
+  ).size;
+  const oneTimeGrossCents = payments.reduce((sum, item) => sum + item.amountCents, 0);
+  // Prefer per-payment refunded amounts (already cumulative). Fall back to a
+  // charge-deduped refund ledger so Studio never double-counts a synthesized
+  // charge-refunded row alongside a real re_ row for the same charge.
+  const paymentRefundedCents = payments.reduce(
+    (sum, item) => sum + item.amountRefundedCents,
+    0,
+  );
+  const ledgerRefundedCents = sumRefundCentsDedupeByCharge(state.stripeRefunds);
+  const oneTimeRefundedCents =
+    paymentRefundedCents > 0 ? paymentRefundedCents : ledgerRefundedCents;
   return {
     mrr,
+    atRiskMrr,
     payingAccounts,
+    oneTimeGross: roundMoney(oneTimeGrossCents / 100),
+    oneTimeRefunded: roundMoney(oneTimeRefundedCents / 100),
+    oneTimeNet: roundMoney((oneTimeGrossCents - oneTimeRefundedCents) / 100),
     vendorCount: vendors.length,
     preferredCount: vendors.filter((vendor) => vendor.listingTier === "preferred")
       .length,
@@ -1191,5 +1382,6 @@ export async function revenueSummary() {
     ideaCount: state.ideas.length,
     stripeSubscriptionCount: stripeLedger.length,
     liveStripeSubscriptions: live.length,
+    stripePaymentCount: payments.length,
   };
 }

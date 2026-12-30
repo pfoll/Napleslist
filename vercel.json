@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/stripe-reconcile",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/indexnow",
+      "schedule": "0 14 * * *"
+    }
+  ]
+}

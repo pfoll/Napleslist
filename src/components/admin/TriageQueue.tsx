@@ -6,21 +6,29 @@ import {
   isAgentWorkInFlight,
 } from "@/components/admin/AgentWorkDrawer";
 import { DecisionMakerCard } from "@/components/admin/DecisionMakerCard";
-import { useSmsQueue } from "@/components/admin/useOutreachState";
+import { useDecisionMakers } from "@/components/admin/DecisionMakersProvider";
 import {
   flattenGroupedQueue,
   groupPriorityQueue,
 } from "@/lib/queue-groups";
-import { decisionMakerFromVendor, isPhoneLike, isValidEmail, resolveDecisionMaker } from "@/lib/outreach-channel";
+import {
+  resolveVendorDrawerOutreach,
+  type OutreachDraftSource,
+} from "@/lib/drawer-outreach";
 import { isReadyForReviewItem } from "@/lib/queue-review";
-import { resolveReadyForReviewTrade } from "@/lib/ready-for-review-trade";
+import {
+  resolveFoundingWhyNow,
+  resolveReadyForReviewTrade,
+} from "@/lib/ready-for-review-trade";
 import { rankExceptions } from "@/lib/triage-scoring";
-import { vendorStageLabel } from "@/lib/vendor-stage-filter";
+import { humanizeExceptionTypeSlugsInCopy } from "@/lib/exception-type-label";
+import {
+  humanizeStageSlugsInCopy,
+  vendorStageLabel,
+} from "@/lib/vendor-stage-filter";
 import type { MarketSignalContext } from "@/lib/demand-radar";
 import type {
   AutonomyReadiness,
-  DecisionRecord,
-  QueuedSmsDraft,
   ExceptionItem,
   ExceptionType,
   PriorityBreakdown,
@@ -45,13 +53,17 @@ function sentenceParts(text: string | null | undefined) {
     .filter(Boolean);
 }
 
+function readableOperatorCopy(text: string | null | undefined) {
+  return humanizeExceptionTypeSlugsInCopy(humanizeStageSlugsInCopy(text));
+}
+
 function oneLine(text: string | null | undefined) {
-  const sentence = sentenceParts(text)[0] ?? String(text ?? "");
+  const sentence = sentenceParts(readableOperatorCopy(text))[0] ?? "";
   return sentence.length > 110 ? `${sentence.slice(0, 107).trim()}...` : sentence;
 }
 
 function twoSentences(text: string | null | undefined) {
-  return sentenceParts(text).slice(0, 2).join(" ");
+  return sentenceParts(readableOperatorCopy(text)).slice(0, 2).join(" ");
 }
 
 function decisionToast(decision: TriageDecision) {
@@ -61,8 +73,11 @@ function decisionToast(decision: TriageDecision) {
   return "Decision recorded";
 }
 
+const NO_DRAFT_SOURCES: OutreachDraftSource[] = [];
+
 export function TriageQueue({
   exceptions,
+  hiddenDraftSources = NO_DRAFT_SOURCES,
   telemetry,
   initialWeights,
   autonomyByType,
@@ -73,11 +88,10 @@ export function TriageQueue({
   openDraftId = null,
   onOpenDraftHandled,
   reviewCountHint = 0,
-  queuedSms = [],
-  onDecision,
-  onVendorPatched,
 }: {
   exceptions: ExceptionItem[];
+  /** Drafts on exceptions hidden from Focus, so both drawers pick the same one. */
+  hiddenDraftSources?: OutreachDraftSource[];
   telemetry: Telemetry;
   initialWeights: ScoringWeights;
   autonomyByType: Partial<Record<ExceptionType, AutonomyReadiness>>;
@@ -88,9 +102,6 @@ export function TriageQueue({
   openDraftId?: string | null;
   onOpenDraftHandled?: () => void;
   reviewCountHint?: number;
-  queuedSms?: QueuedSmsDraft[];
-  onDecision?: (decision: DecisionRecord) => void;
-  onVendorPatched?: (id: string, patch: Partial<Vendor>) => void;
 }) {
   const [internalView, setInternalView] = useState<QueueView>("priority");
   const view = queueView ?? internalView;
@@ -98,6 +109,7 @@ export function TriageQueue({
     onQueueViewChange?.(next);
     if (queueView === undefined) setInternalView(next);
   }
+  const { forVendor } = useDecisionMakers();
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [toast, setToast] = useState("");
@@ -106,7 +118,6 @@ export function TriageQueue({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [items, setItems] = useState(exceptions);
   const [selectedId, setSelectedId] = useState<string | undefined>();
-  const { smsQueue, onQueued } = useSmsQueue(queuedSms);
 
   const ruleReadyByType = useMemo(() => {
     return Object.fromEntries(
@@ -142,16 +153,14 @@ export function TriageQueue({
   const selectedVendor = selectedException
     ? vendors.find((item) => item.id === selectedException.entityId) ?? null
     : null;
-  const draftTo = selectedException?.type === "editorial" ? "" : selectedException?.deliverable?.to ?? "";
-  const draftContact = isValidEmail(draftTo) ? { email: draftTo } : isPhoneLike(draftTo) ? { phone: draftTo } : null;
-  const decisionMaker = selectedVendor
-    ? decisionMakerFromVendor(selectedVendor)
-    : draftContact
-      ? resolveDecisionMaker(draftContact)
-      : null;
-  const patchSelected = selectedVendor && onVendorPatched
-    ? (patch: Partial<Vendor>) => onVendorPatched(selectedVendor.id, patch)
-    : undefined;
+  const selectedOutreach = useMemo(() => {
+    if (!selectedVendor) return null;
+    const liveIds = new Set(items.map((item) => item.id));
+    return resolveVendorDrawerOutreach(selectedVendor, forVendor(selectedVendor), [
+      ...items,
+      ...hiddenDraftSources.filter((source) => !liveIds.has(source.id)),
+    ]);
+  }, [selectedVendor, items, hiddenDraftSources, forVendor]);
   const selectedPriorityScore = selectedException
     ? rankExceptions([selectedException], initialWeights, ruleReadyByType, market)[0]
         ?.priority
@@ -443,57 +452,31 @@ export function TriageQueue({
                           {priority.bucket} · {priority.score.toFixed(0)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">{oneLine(exception.why)}</p>
+                      <p className="mt-1 text-sm leading-6 text-[var(--nl-ink-2)]">{oneLine(
+                        resolveFoundingWhyNow(
+                          exception,
+                          vendors.find((vendor) => vendor.id === exception.entityId),
+                        ),
+                      )}</p>
                     </button>
                   ))}
                 </div>
               </section>
             ))
           : (
-              <div className="divide-y divide-[#EFECE4]">
-                <div className="grid grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
-                  <span className="studio-kicker">Vendor</span>
-                  <span className="studio-kicker hidden sm:block">Trade</span>
-                  <span className="studio-kicker">Stage</span>
-                  <span className="studio-kicker text-right">Draft</span>
-                </div>
-                {rankedReview.map((exception) => {
-                  const trade = resolveReadyForReviewTrade(exception, vendors);
-                  const vendor = vendors.find((item) => item.id === exception.entityId);
-                  const stageLabel = vendor
-                    ? vendorStageLabel(vendor.pipelineStage)
-                    : exception.type === "founding-pitch"
-                      ? vendorStageLabel("founding-pitch")
-                      : "In review";
-                  return (
-                  <button
-                    key={exception.id}
-                    type="button"
-                    data-testid="ready-for-review-item"
-                    data-trade={trade}
-                    onClick={() => openItem(exception.id)}
-                    className="grid w-full grid-cols-[minmax(260px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-[var(--nl-ink)]">
-                        {exception.entityLabel}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[12.5px] text-[var(--nl-ink-2)] sm:hidden">
-                        {trade}
-                      </span>
-                    </span>
-                    <span className="hidden min-w-0 sm:block">
-                      <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
-                        {trade}
-                      </span>
-                    </span>
-                    <span className="min-w-0">
-                      <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
-                        {stageLabel}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
-                      {exception.agentStatus === "ready_for_review"
+              <div data-testid="ready-for-review-list">
+                {/* Mobile (<640px): Vendors-style stacked cards with a visible Open action. */}
+                <div className="space-y-2 p-3 sm:hidden" data-testid="ready-for-review-card-list">
+                  {rankedReview.map((exception) => {
+                    const trade = resolveReadyForReviewTrade(exception, vendors);
+                    const vendor = vendors.find((item) => item.id === exception.entityId);
+                    const stageLabel = vendor
+                      ? vendorStageLabel(vendor.pipelineStage)
+                      : exception.type === "founding-pitch"
+                        ? vendorStageLabel("founding-pitch")
+                        : "In review";
+                    const draftLabel =
+                      exception.agentStatus === "ready_for_review"
                         ? "Draft ready"
                         : exception.agentStatus === "saving_draft"
                           ? "Saving"
@@ -501,11 +484,98 @@ export function TriageQueue({
                             ? "Saved"
                             : exception.agentStatus === "failed"
                               ? "Failed"
-                              : "Drafting"}
-                    </span>
-                  </button>
-                  );
-                })}
+                              : "Drafting";
+                    return (
+                      <article
+                        key={exception.id}
+                        className="rounded-[12px] border border-[var(--nl-border)] bg-white p-3.5"
+                        data-testid="ready-for-review-item"
+                        data-trade={trade}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold text-[var(--nl-ink)]">
+                              {exception.entityLabel}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-[var(--nl-ink-2)]">{trade}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="shrink-0 text-[12.5px] font-semibold text-[var(--nl-teal)]"
+                            data-testid="ready-for-review-open"
+                            onClick={() => openItem(exception.id)}
+                          >
+                            Open →
+                          </button>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <span className="inline-flex rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            {stageLabel}
+                          </span>
+                          <span className="inline-flex rounded-full border border-[var(--nl-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--nl-observed)]">
+                            {draftLabel}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop/tablet table. */}
+                <div className="hidden divide-y divide-[#EFECE4] sm:block" data-testid="ready-for-review-table">
+                  <div className="grid grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 border-b border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-4 py-2.5">
+                    <span className="studio-kicker">Vendor</span>
+                    <span className="studio-kicker">Trade</span>
+                    <span className="studio-kicker">Stage</span>
+                    <span className="studio-kicker text-right">Draft</span>
+                  </div>
+                  {rankedReview.map((exception) => {
+                    const trade = resolveReadyForReviewTrade(exception, vendors);
+                    const vendor = vendors.find((item) => item.id === exception.entityId);
+                    const stageLabel = vendor
+                      ? vendorStageLabel(vendor.pipelineStage)
+                      : exception.type === "founding-pitch"
+                        ? vendorStageLabel("founding-pitch")
+                        : "In review";
+                    const draftLabel =
+                      exception.agentStatus === "ready_for_review"
+                        ? "Draft ready"
+                        : exception.agentStatus === "saving_draft"
+                          ? "Saving"
+                          : exception.agentStatus === "completed"
+                            ? "Saved"
+                            : exception.agentStatus === "failed"
+                              ? "Failed"
+                              : "Drafting";
+                    return (
+                      <button
+                        key={exception.id}
+                        type="button"
+                        data-testid="ready-for-review-item"
+                        data-trade={trade}
+                        onClick={() => openItem(exception.id)}
+                        className="grid w-full grid-cols-[minmax(180px,2fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_auto] gap-3 px-4 py-3.5 text-left hover:bg-[var(--nl-surface-subtle)]"
+                      >
+                        <span className="min-w-0 truncate font-medium text-[var(--nl-ink)]">
+                          {exception.entityLabel}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="inline-flex max-w-full truncate rounded-full border border-[var(--nl-border)] bg-[var(--nl-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--nl-ink-2)]">
+                            {trade}
+                          </span>
+                        </span>
+                        <span className="min-w-0">
+                          <span className="inline-flex max-w-full truncate rounded-full border border-[rgba(14,86,100,0.2)] bg-[rgba(14,86,100,0.06)] px-2 py-0.5 text-[11px] text-[var(--nl-teal)]">
+                            {stageLabel}
+                          </span>
+                        </span>
+                        <span className="whitespace-nowrap text-right text-[12px] font-medium text-[var(--nl-observed)]">
+                          {draftLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
         {view === "priority" && ranked.length === 0 ? (
@@ -569,33 +639,30 @@ export function TriageQueue({
               Close
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 md:px-8">
+          <div className="flex-1 overflow-y-auto px-6 py-7 md:px-8">
             {selectedException ? (
               <>
                 <p className="text-sm text-[var(--nl-ink-2)]">{selectedException.entityLabel}</p>
-                <h2 id="focus-drawer-title" className={`mt-1.5 font-serif leading-tight ${showDraft ? "text-2xl" : "text-3xl"}`}>
+                <h2 id="focus-drawer-title" className="mt-2 font-serif text-3xl leading-tight">
                   {selectedException.title}
                 </h2>
 
-                {decisionMaker ? (
-                  <div className="mt-4">
+                {selectedOutreach ? (
+                  <div className="mt-5">
                     <DecisionMakerCard
-                      key={selectedException.id}
-                      model={decisionMaker}
-                      vendor={selectedVendor}
-                      onSaved={patchSelected}
+                      model={selectedOutreach.card}
                       testId="focus-decision-maker-card"
                     />
                   </div>
                 ) : null}
 
-                <p className="mt-4 text-[13px] font-medium text-[var(--nl-ink-3)]">Why now</p>
-                <p className={`mt-0.5 text-[var(--nl-ink-2)] ${showDraft ? "text-[13.5px] leading-6" : "text-[15px] leading-7"}`}>
-                  {twoSentences(selectedException.why)}
+                <p className="mt-5 text-sm text-[var(--nl-ink-2)]">Why now</p>
+                <p className="mt-1 text-[15px] leading-7 text-[var(--nl-ink-2)]">
+                  {twoSentences(resolveFoundingWhyNow(selectedException, selectedVendor))}
                 </p>
 
                 {selectedPriorityScore ? (
-                  <div className={showDraft ? "mt-2" : "mt-5"}>
+                  <div className="mt-5">
                     <button
                       type="button"
                       className="text-sm text-[var(--nl-ink-2)] hover:text-[var(--nl-ink)]"
@@ -612,11 +679,9 @@ export function TriageQueue({
                     key={selectedException.id}
                     exception={selectedException}
                     vendor={selectedVendor}
+                    resolved={selectedOutreach}
                     onExceptionUpdate={replaceException}
-                    queued={smsQueue.get(selectedException.entityId) ?? null}
-                    onQueued={onQueued}
-                    onDecision={onDecision}
-                    onVendorPatched={patchSelected}
+                    showDecisionMaker={false}
                   />
                 ) : (
                   <div className="mt-8">

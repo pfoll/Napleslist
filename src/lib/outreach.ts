@@ -1,18 +1,19 @@
 import {
-  foundingEmailParts,
+  buildFoundingEmailFields,
   buildQuoCallScript,
   buildQuoSmsDraft,
+  profileUrlFor,
 } from "@/lib/outreach-channel";
 import { formatMonthlyRoiReceipt } from "@/lib/roi-receipt";
 import { studioFounderFromLine } from "@/lib/studio-outreach";
 import type { Vendor, VendorEventCounters } from "@/lib/types";
 
 export function profileUrl(vendor: Vendor): string {
-  return `https://napleslist.com/services/${vendor.slug}`;
+  return profileUrlFor(vendor);
 }
 
 export function foundingEmail(vendor: Vendor): string {
-  const fields = foundingEmailParts(vendor);
+  const fields = buildFoundingEmailFields(vendor);
   return `${studioFounderFromLine()}
 Subject: ${fields.subject}
 
@@ -51,7 +52,7 @@ export function roiReceipt(
 }
 
 export function embedHtml(vendor: Vendor): string {
-  return `<a href="${profileUrl(vendor)}" target="_blank" rel="noopener noreferrer">
-  <img src="https://napleslist.com/badges/naples-list-preferred-vendor-2027-light.png" alt="${vendor.displayName} is a Naples List Preferred Vendor 2027" width="180" height="180" />
+  return `<a href="${profileUrl(vendor)}" target="_blank" rel="sponsored noopener">
+  <img src="https://napleslist.com/badges/naples-list-founding-partner-2027-seal.png" alt="${vendor.displayName} is a Naples List Vetted Founding Partner 2027" width="180" height="180" />
 </a>`;
 }

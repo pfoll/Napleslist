@@ -115,7 +115,7 @@ const DEMO_PARTNER: RealtorPartner = {
   monogram: "SN",
   serviceAreas: ["Naples", "Port Royal", "Aqualane Shores", "Pelican Bay"],
   welcomeNote:
-    "A quiet first-90-day short list for your new Naples home, prepared with Naples List vetted pros.",
+    "A quiet first-90-day short list for your new Naples home, prepared with Naples List listed pros.",
   isDemo: true,
   featuredCategorySlugs: [...DEFAULT_REALTOR_FEATURED_CATEGORY_SLUGS],
 };

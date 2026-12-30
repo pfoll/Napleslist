@@ -53,3 +53,6 @@ dataforseo-matrix.json
 ops/demand-radar.json
 ops/relationships.json
 naples-supply-demand/
+
+# Local private repro artifacts (never commit)
+.private-repro/

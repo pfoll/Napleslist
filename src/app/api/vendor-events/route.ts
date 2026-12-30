@@ -1,40 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { incrementVendorEvent } from "@/lib/store";
-import { VENDOR_EVENT_TYPES } from "@/lib/types";
 
-const schema = z
-  .object({
-    vendorId: z.string().min(1).optional(),
-    vendorSlug: z.string().min(1).optional(),
-    eventType: z.enum(VENDOR_EVENT_TYPES),
-  })
-  .refine((value) => Boolean(value.vendorId || value.vendorSlug), {
-    message: "vendorId or vendorSlug is required",
-  });
-
-async function parseBody(request: Request): Promise<unknown> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    return request.json().catch(() => null);
-  }
-  const text = await request.text().catch(() => "");
-  if (!text.trim()) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Public vendor counters used to write Upstash. Referral proof now lives in
+ * PostHog only. This route stays so old beacons do not 404, and it makes no
+ * storage or rate-limit writes.
+ */
 export async function POST(request: Request) {
-  const parsed = schema.safeParse(await parseBody(request));
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid vendor event" }, { status: 400 });
-  }
-  const counters = await incrementVendorEvent(parsed.data);
-  if (!counters) {
-    return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
-  }
-  return NextResponse.json({ ok: true });
+  void request;
+  return new NextResponse(null, { status: 204 });
 }

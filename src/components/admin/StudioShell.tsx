@@ -12,14 +12,18 @@ import {
   LaunchReadinessDrawer,
   LaunchReadinessTrigger,
 } from "@/components/admin/LaunchReadinessDrawer";
+import { DecisionMakersProvider } from "@/components/admin/DecisionMakersProvider";
+import { StudioClientErrorReporter } from "@/components/admin/StudioClientErrorReporter";
+import { StorageUnavailableBanner } from "@/components/admin/StorageUnavailableBanner";
 import { StudioOpsBar } from "@/components/admin/StudioOpsBar";
 import type { CommandPaletteInput } from "@/lib/studio-command-palette";
 
 const primary = [
-  { href: "/admin", label: "Focus" },
+  { href: "/admin", label: "Today" },
   { href: "/admin/vendors", label: "Vendors" },
   { href: "/admin/demand-radar", label: "Demand Radar" },
   { href: "/admin/relationships", label: "Relationships" },
+  { href: "/admin/referrals", label: "Referrals" },
 ];
 
 const more = [
@@ -73,6 +77,9 @@ export function StudioShell({
   }, []);
 
   return (
+    <DecisionMakersProvider>
+    <StudioClientErrorReporter />
+    <StorageUnavailableBanner />
     <div className="studio-shell">
       {/* Desktop 60px sticky nav */}
       <header className="sticky top-0 z-40 hidden h-[60px] border-b border-[var(--nl-border)] bg-[rgba(253,251,247,0.9)] backdrop-blur md:block">
@@ -231,5 +238,6 @@ export function StudioShell({
         catalog={commandCatalog}
       />
     </div>
+    </DecisionMakersProvider>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PreferredVendorBadge } from "@/components/brand/PreferredVendorBadge";
+import { CheatSheetDownload } from "@/components/site/CheatSheetDownload";
 import { NewsletterForm } from "@/components/site/NewsletterForm";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
@@ -16,7 +17,9 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = pageSocialMetadata({
   title: HOME_PAGE_TITLE,
@@ -27,27 +30,56 @@ export const metadata: Metadata = pageSocialMetadata({
 
 const pills = [
   { href: "/services", label: "Services" },
+  { href: "/services/category/hvac", label: "HVAC" },
+  { href: "/services/category/mold-inspection-remediation", label: "Mold" },
+  { href: "/services/category/water-damage-restoration", label: "Water Damage" },
   { href: "/services/category/painting", label: "Painting" },
   { href: "/services/category/hurricane-shutters", label: "Shutters" },
   { href: "/services/category/lawn-landscaping", label: "Lawn" },
   { href: "/services/category/home-watch", label: "Home Watch" },
   { href: "/guides", label: "Guides" },
+  { href: "/cheat-sheet", label: "Cheat sheet" },
+  { href: "/price-index", label: "Price Index" },
   { href: "/newsletter", label: "Newsletter" },
 ];
 
 const discoveryLinks = [
   { href: "/services/category/home-watch", label: "Home Watch pros" },
+  { href: "/services/category/hvac", label: "HVAC pros" },
+  { href: "/services/category/mold-inspection-remediation", label: "Mold pros" },
+  {
+    href: "/services/category/water-damage-restoration",
+    label: "Water damage pros",
+  },
   { href: "/guides/home-watch-cost", label: "Home Watch cost" },
+  {
+    href: "/guides/mold-inspection-remediation-cost",
+    label: "Mold inspection cost",
+  },
+  {
+    href: "/guides/hurricane-shutters-cost",
+    label: "Hurricane shutters cost",
+  },
   {
     href: "/guides/impact-window-rebates-naples-florida",
     label: "Impact window rebates",
   },
   { href: "/guides/5000-ac-rule-naples-florida", label: "$5,000 AC rule" },
   { href: "/guides/plumber-cost-naples-florida", label: "Plumber cost" },
+  { href: "/neighborhoods", label: "Naples neighborhoods" },
+  {
+    href: "/neighborhoods/golden-gate-estates",
+    label: "Golden Gate Estates",
+  },
+  { href: "/neighborhoods/marco-island", label: "Marco Island" },
+  {
+    href: "/services/southern-electric-llc",
+    label: "Southern Electric",
+  },
 ];
 
 export default async function HomePage() {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   const featured = vendors.filter((vendor) => vendor.listingTier !== "basic");
   const spotlight = featured.length ? featured : vendors.slice(0, 6);
   const issue = latestIssue();
@@ -83,7 +115,7 @@ export default async function HomePage() {
             Trusted home services for <em>Naples.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg text-[#f7f1e6]/90">
-            Vetted local pros and the Wednesday homeowner letter, written for the people who keep a house here.
+            Listed local pros and the Wednesday homeowner letter, written for the people who keep a house here.
           </p>
           <form action="/services" className="mt-8 flex max-w-2xl flex-col gap-3 rounded-[1.6rem] border border-white/25 bg-white/16 p-2 shadow-[0_20px_60px_rgba(11,63,74,0.28)] backdrop-blur-xl sm:flex-row">
             <label className="sr-only" htmlFor="home-search">
@@ -140,28 +172,25 @@ export default async function HomePage() {
         <div className="container-nl">
           <div className="grid items-center gap-10 lg:grid-cols-[280px_1fr]">
             <div className="flex flex-col items-center text-center">
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                <PreferredVendorBadge
-                  kind="founding"
-                  variant="dark"
-                  className="h-40 w-40"
-                />
-                <PreferredVendorBadge
-                  kind="preferred"
-                  variant="dark"
-                  className="h-40 w-40"
-                />
-              </div>
+              {spotlight.some((vendor) => vendor.sealIssued === true) ? (
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  <PreferredVendorBadge
+                    kind="founding"
+                    variant="dark"
+                    className="h-40 w-40"
+                  />
+                </div>
+              ) : null}
               <p className="mt-5 font-serif text-3xl">
-                {featured.length ? "Preferred Vendors" : "Vetted Directory Pros"}
+                {featured.length ? "Preferred Vendors" : "Listed Directory Pros"}
               </p>
               <p className="mt-2 max-w-xs text-[#f7f1e6]/78">
-                Listings are vetted for local quality and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships for claimed, vetted pros. The 2027 seals appear only after a business claims the listing and enrolls.
+                Free listings are reviewed for a public directory and never sold on a pay-per-click auction. Founding Preferred and Exclusive Category Anchor are flat-rate featured memberships. The gold medallion appears only after the Founding Partner seal check.
               </p>
             </div>
             <div>
               <p className="eyebrow eyebrow-light">
-                {featured.length ? "Preferred Vendors Spotlight" : "Vetted Directory Spotlight"}
+                {featured.length ? "Preferred Vendors Spotlight" : "Listed Directory Spotlight"}
               </p>
               <h2 className="mt-3 font-serif text-4xl md:text-5xl">The crews we would send a neighbor to.</h2>
               <div className="mt-8 grid gap-5">
@@ -170,6 +199,37 @@ export default async function HomePage() {
                 ))}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--border)] py-14">
+        <div className="container-nl flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow">Naples Homeowner Cheat Sheet</p>
+            <h2 className="mt-2 font-serif text-3xl">Numbers, sprinkler days, and a hiring check.</h2>
+            <p className="mt-2 max-w-2xl text-[var(--muted)]">
+              A free two-page sheet for Collier County homes. No email required.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/cheat-sheet" className="btn btn-ghost">View the cheat sheet</Link>
+            <CheatSheetDownload source="homepage" />
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--border)] py-14">
+        <div className="container-nl flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow">Naples Home Price Index</p>
+            <h2 className="mt-2 font-serif text-3xl">Median declared permit values for Collier County jobs.</h2>
+            <p className="mt-2 max-w-2xl text-[var(--muted)]">
+              AC changeouts, roofs, water heaters, pools, windows, and shutters from county issued-permit records in unincorporated Collier County.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/price-index" className="btn btn-ghost">Open the Price Index</Link>
           </div>
         </div>
       </section>

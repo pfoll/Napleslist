@@ -22,8 +22,6 @@ import {
   guidePageTitle,
   localBusinessJsonLd,
   metaCharCount,
-  neighborhoodPageDescription,
-  neighborhoodPageTitle,
   organizationJsonLd,
   vendorProfileDescription,
   vendorProfileTitle,
@@ -75,15 +73,21 @@ function collectIndexableMeta() {
     },
     {
       url: "https://napleslist.com/newsletter",
-      title: "Wednesday Newsletter | Naples List",
+      title: "Wednesday Letter Archive: Naples Homeowners | Naples List",
       description:
-        "The Wednesday homeowner letter for Naples and Collier County. Seasonal house checks, local trade context, and the current issue archive.",
+        "Archive of the Naples List Wednesday letter for Naples and Collier County homeowners: seasonal house checks, local cost context, and vetted pros.",
     },
     {
       url: "https://napleslist.com/guides",
       title: "Naples Homeowner Guides | Naples List",
       description:
         "Local Naples and Collier County homeowner guides: cost ranges, hurricane-season prep, snowbird house closing, and hiring checks.",
+    },
+    {
+      url: "https://napleslist.com/neighborhoods",
+      title: "Naples Neighborhood Home Services | Naples List",
+      description:
+        "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.",
     },
   ];
 
@@ -105,8 +109,8 @@ function collectIndexableMeta() {
   for (const neighborhood of listNeighborhoods()) {
     pages.push({
       url: `https://napleslist.com/neighborhoods/${neighborhood.slug}`,
-      title: neighborhoodPageTitle(neighborhood.name),
-      description: neighborhoodPageDescription(neighborhood.name, neighborhood.description),
+      title: neighborhood.title,
+      description: neighborhood.description,
     });
   }
   for (const category of activeServiceCategories(seedVendors)) {
@@ -230,20 +234,29 @@ describe("SEO baseline invariants", () => {
     const noAddress = postalAddressJsonLd(null, "Naples, FL");
     assert.equal(noAddress.addressLocality, "Naples");
     assert.equal("streetAddress" in noAddress, false);
+
+    const terra = seedVendors.find((vendor) => vendor.slug === "terra-garden-solutions")!;
+    const terraLd = localBusinessJsonLd(terra);
+    const terraAddress = terraLd.address as Record<string, string | undefined>;
+    assert.equal("addressLocality" in terraAddress, false);
+    assert.equal(terraAddress.addressRegion, "FL");
+    assert.equal(terraAddress.addressCountry, "US");
+    assert.deepEqual(terraLd.areaServed, ["Bonita Springs, FL", "Naples, FL"]);
+    assert.equal(String(terra.blurb).includes("329-7657"), false);
   });
 
-  it("redirects /neighborhoods and noindexes directory pages", () => {
+  it("serves a neighborhoods index and noindexes directory pages", () => {
     const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
     assert.equal(
       config.includes('{ source: "/neighborhoods", destination: "/services", permanent: true }'),
-      true,
-    );
-    assert.equal(
-      config.includes('{ source: "/neighborhoods/", destination: "/services", permanent: true }'),
-      true,
+      false,
     );
     const page = readFileSync(new URL("../app/neighborhoods/page.tsx", import.meta.url), "utf8");
-    assert.equal(page.includes('permanentRedirect("/services")'), true);
+    assert.equal(page.includes("Naples Area Neighborhoods"), true);
+    assert.equal(page.includes("neighborhoodsIndexJsonLd"), true);
+    assert.equal(page.includes('permanentRedirect("/services")'), false);
+    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
+    assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
     const directory = readFileSync(
       new URL("../app/directory/[category]/page.tsx", import.meta.url),
       "utf8",
@@ -252,7 +265,6 @@ describe("SEO baseline invariants", () => {
     assert.equal(directory.includes("follow: true"), true);
     const robots = readFileSync(new URL("../app/robots.ts", import.meta.url), "utf8");
     assert.equal(robots.toLowerCase().includes("directory"), false);
-    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
     assert.equal(urls.some((url) => url.includes("/directory/")), false);
   });
 
@@ -331,7 +343,7 @@ describe("SEO baseline invariants", () => {
       assert.equal(file.includes("—"), false);
       assert.equal(file.includes(`Canonical site: ${HOME_PAGE_URL}`), true);
     }
-    assert.equal(catalogLastUpdated(vendors), "2026-12-28");
+    assert.equal(catalogLastUpdated(vendors), "2026-12-29");
     for (const category of activeServiceCategories(vendors)) {
       const slug = categoryToSlug(category);
       const live = new Set(

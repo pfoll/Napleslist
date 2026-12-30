@@ -50,7 +50,7 @@ export function IdeasVault({ initialIdeas }: { initialIdeas: Idea[] }) {
         <p className="studio-kicker">Ideas Vault</p>
         <h2 className="mt-2 font-serif text-3xl">Capture it and keep moving</h2>
         <p className="mt-2 text-sm text-[#8aa0a8]">
-          Jot a business idea anytime. No analysis required — mark it down as one of many ideas to come.
+          Jot a business idea anytime. No analysis required - mark it down as one of many ideas to come.
         </p>
         <form onSubmit={(event) => void onSubmit(event)} className="mt-5 grid gap-3">
           <label className="text-sm">

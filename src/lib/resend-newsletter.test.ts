@@ -3,6 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
 import { POST as postNewsletter } from "../app/api/newsletter/route";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
+import { resetRateLimitForTests } from "./rate-limit";
 import { listSubscribers } from "./store";
 import {
   DISPOSABLE_EMAIL_DOMAINS,
@@ -41,13 +42,17 @@ function assertNoDining(label: string, value: string) {
 
 const ORIGINAL_KEY = process.env.RESEND_API_KEY;
 const ORIGINAL_SEGMENT = process.env.RESEND_GENERAL_SEGMENT_ID;
+const ORIGINAL_WELCOME = process.env.NEWSLETTER_WELCOME_EMAIL_ENABLED;
 
 afterEach(() => {
   resetResendNewsletterForTests();
+  resetRateLimitForTests();
   if (ORIGINAL_KEY === undefined) delete process.env.RESEND_API_KEY;
   else process.env.RESEND_API_KEY = ORIGINAL_KEY;
   if (ORIGINAL_SEGMENT === undefined) delete process.env.RESEND_GENERAL_SEGMENT_ID;
   else process.env.RESEND_GENERAL_SEGMENT_ID = ORIGINAL_SEGMENT;
+  if (ORIGINAL_WELCOME === undefined) delete process.env.NEWSLETTER_WELCOME_EMAIL_ENABLED;
+  else process.env.NEWSLETTER_WELCOME_EMAIL_ENABLED = ORIGINAL_WELCOME;
 });
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -168,7 +173,7 @@ describe("Resend newsletter sync and welcome email", () => {
     assert.equal(email.html.includes("https://napleslist.com/guides/home-watch-cost"), true);
     assert.equal(email.html.includes("https://napleslist.com/guides"), true);
     assert.equal(email.html.includes("01. The Neighbor's Note"), true);
-    assert.equal(email.html.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.html.includes("02. Listed 239 Pro Spotlight"), true);
     assert.equal(email.html.includes("Hit reply"), true);
     assert.equal(email.html.includes("Patrick"), true);
     assert.equal(email.html.includes("{{unsubscribe_url}}"), false);
@@ -184,7 +189,7 @@ describe("Resend newsletter sync and welcome email", () => {
     assert.equal(email.text.includes("https://napleslist.com/guides/home-watch-cost"), true);
     assert.equal(email.text.includes("https://napleslist.com/guides"), true);
     assert.equal(email.text.includes("01. The Neighbor's Note"), true);
-    assert.equal(email.text.includes("02. Vetted 239 Pro Spotlight"), true);
+    assert.equal(email.text.includes("02. Listed 239 Pro Spotlight"), true);
     assert.equal(email.text.includes("03. Collier County Cost and Storm Playbook"), true);
     assert.equal(email.text.includes("Hit reply"), true);
     assert.equal(email.text.includes("Patrick"), true);
@@ -203,7 +208,7 @@ describe("Resend newsletter sync and welcome email", () => {
     assert.equal(copy.includes("{{unsubscribe_url}}"), false);
   });
 
-  it("syncs a new real signup to the General segment and sends the welcome email", async () => {
+  it("syncs a new real signup to the General segment and pauses the welcome email", async () => {
     process.env.RESEND_API_KEY = "re_test_mock";
     process.env.RESEND_GENERAL_SEGMENT_ID = "seg_general_test";
     const calls: Array<{ url: string; method: string; body: unknown }> = [];
@@ -232,7 +237,8 @@ describe("Resend newsletter sync and welcome email", () => {
     });
     assert.equal(result.attempted, true);
     assert.equal(result.contactSynced, true);
-    assert.equal(result.welcomeSent, true);
+    assert.equal(result.welcomeSent, false);
+    assert.equal(result.reason, "synced");
     assert.equal(result.segmentId, "seg_general_test");
 
     const contactCall = calls.find((call) => call.url.endsWith("/contacts"));
@@ -241,32 +247,44 @@ describe("Resend newsletter sync and welcome email", () => {
       { id: "seg_general_test" },
     ]);
     const emailCall = calls.find((call) => call.url.endsWith("/emails"));
-    assert.ok(emailCall);
-    const payload = emailCall.body as {
-      from: string;
-      to: string[];
-      reply_to: string;
-      subject: string;
-      text: string;
-      html: string;
-      headers: { "List-Unsubscribe": string };
-    };
-    assert.equal(payload.from, "Naples List <hello@napleslist.com>");
-    assert.equal(payload.reply_to, "hello@napleslist.com");
-    assert.deepEqual(payload.to, ["homeowner@napleslist.com"]);
-    assert.equal(payload.subject, "You're on the Naples List (your Wednesday preview inside)");
-    assert.equal(payload.html.includes("https://napleslist.com/images/newsletter-welcome-hero.jpg"), true);
-    assert.equal(payload.html.includes("{{unsubscribe_url}}"), false);
-    assert.equal(payload.text.includes("{{unsubscribe_url}}"), false);
-    assert.equal(
-      payload.headers["List-Unsubscribe"],
-      "<mailto:hello@napleslist.com?subject=Unsubscribe%20from%20Naples%20List>",
-    );
-    assert.equal(payload.text.includes("\u2014"), false);
-    assert.equal(payload.html.includes("\u2014"), false);
-    assert.equal(payload.text.includes("&mdash;"), false);
-    assert.equal(payload.html.includes("&mdash;"), false);
-    assert.equal(JSON.stringify(payload).includes("re_test_mock"), false);
+    assert.equal(emailCall, undefined);
+  });
+
+  it("sends the welcome email only when NEWSLETTER_WELCOME_EMAIL_ENABLED=1", async () => {
+    process.env.RESEND_API_KEY = "re_test_mock";
+    process.env.RESEND_GENERAL_SEGMENT_ID = "seg_general_test";
+    process.env.NEWSLETTER_WELCOME_EMAIL_ENABLED = "1";
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    bindResendFetchForTests(async (input, init) => {
+      const url = String(input);
+      const method = String(init?.method ?? "GET");
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url, method, body });
+      if (url.endsWith("/contacts") && method === "POST") {
+        return jsonResponse(200, { object: "contact", id: "con_123" });
+      }
+      if (url.includes("/segments/seg_general_test")) {
+        return jsonResponse(200, { id: "seg_general_test" });
+      }
+      if (url.endsWith("/emails") && method === "POST") {
+        return jsonResponse(200, { id: "email_123" });
+      }
+      return jsonResponse(404, { message: "unexpected" });
+    });
+
+    try {
+      const result = await syncNewsletterSignupToResend({
+        email: "Homeowner@NaplesList.com",
+        name: "Avery Homeowner",
+        source: "website",
+        created: true,
+      });
+      assert.equal(result.welcomeSent, true);
+      const emailCall = calls.find((call) => call.url.endsWith("/emails"));
+      assert.ok(emailCall);
+    } finally {
+      delete process.env.NEWSLETTER_WELCOME_EMAIL_ENABLED;
+    }
   });
 
   it("looks up the General segment when RESEND_GENERAL_SEGMENT_ID is unset", async () => {
@@ -345,8 +363,7 @@ describe("Resend newsletter sync and welcome email", () => {
     );
     assert.equal(response.status, 200);
     const payload = await response.json();
-    assert.equal(payload.ok, true);
-    assert.equal(payload.created, true);
+    assert.deepEqual(payload, { ok: true });
     const subscribers = await listSubscribers();
     assert.equal(subscribers.some((item) => item.email === email), true);
   });

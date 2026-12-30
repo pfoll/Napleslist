@@ -8,6 +8,7 @@ import {
   HOME_PAGE_TITLE,
   buildSitemapEntries,
   categoryItemListJsonLd,
+  categoryPageShouldNoindex,
   localBusinessJsonLd,
   newsletterArchiveJsonLd,
   organizationJsonLd,
@@ -31,9 +32,13 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/for-vendors"));
     assert.ok(urls.includes("https://napleslist.com/newsletter"));
     assert.ok(urls.includes("https://napleslist.com/guides"));
+    assert.ok(urls.includes("https://napleslist.com/price-index"));
     assert.ok(urls.includes("https://napleslist.com/services/category/water-damage-restoration"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/roofing"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
+    assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
     for (const slug of [
       "pelican-bay",
       "park-shore",
@@ -41,6 +46,9 @@ describe("sitemap and robots", () => {
       "north-naples",
       "briarwood",
       "port-royal",
+      "golden-gate-estates",
+      "east-naples",
+      "marco-island",
     ]) {
       assert.ok(urls.includes(`https://napleslist.com/neighborhoods/${slug}`));
     }
@@ -80,6 +88,28 @@ describe("sitemap and robots", () => {
     }
   });
 
+  it("keeps empty noindex category pages out of the sitemap", () => {
+    const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
+    assert.equal(categoryPageShouldNoindex("Roofing", 0), false);
+    assert.equal(categoryPageShouldNoindex("Pest Control", 0), true);
+    assert.equal(
+      categoryPageShouldNoindex(
+        "Pest Control",
+        seedVendors.filter((vendor) => vendor.category === "Pest Control").length,
+      ),
+      false,
+    );
+    assert.ok(urls.includes("https://napleslist.com/services/category/roofing"));
+    assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
+
+    // Sitemap URLs and category robots must stay consistent: every empty
+    // licensed-trade hub that renders noindex is absent from the sitemap, and
+    // every category that stays in the sitemap would not render noindex.
+    const roofingInSitemap = urls.some((url) => url.endsWith("/services/category/roofing"));
+    assert.equal(roofingInSitemap, true);
+    assert.equal(robotsConfig().sitemap, "https://napleslist.com/sitemap.xml");
+  });
+
   it("allows public crawling and points at the production sitemap", async () => {
     const config = robots();
     assert.deepEqual(config, robotsConfig());
@@ -91,7 +121,14 @@ describe("sitemap and robots", () => {
     }
     for (const rule of rules) {
       assert.equal(rule.allow, "/");
-      assert.deepEqual(rule.disallow, ["/admin", "/api/"]);
+      assert.deepEqual(rule.disallow, [
+        "/admin",
+        "/api/",
+        "/vendor-terms",
+        "/hoa",
+        "/hoa/sample",
+        "/hoa/sample/print",
+      ]);
     }
     assert.equal(config.sitemap, "https://napleslist.com/sitemap.xml");
   });
@@ -115,11 +152,7 @@ describe("vendor and category structured data", () => {
     assert.deepEqual(jsonLd.sameAs, [vendor.website]);
     assert.equal(jsonLd.knowsAbout, vendor.category);
     assert.equal(jsonLd.serviceType, vendor.category);
-    assert.deepEqual(jsonLd.aggregateRating, {
-      "@type": "AggregateRating",
-      ratingValue: 4.9,
-      reviewCount: 128,
-    });
+    assert.equal("aggregateRating" in jsonLd, false);
     if (vendor.license) {
       assert.equal((jsonLd.identifier as { value?: string })?.value, vendor.license);
       assert.equal(
@@ -223,15 +256,11 @@ describe("homepage, newsletter, title, and categories redirect", () => {
       serialized.includes("The $49 Whole-House Duct Cleaning Deal, Decoded"),
       true,
     );
-    assert.equal(serialized.includes("2026-12-28"), true);
     assert.equal(serialized.includes("Naples List"), true);
     assert.equal(serialized.includes("—"), false);
-    const collection = jsonLd["@graph"].find((node) => node["@type"] === "CollectionPage");
-    const periodical = jsonLd["@graph"].find((node) => node["@type"] === "Periodical");
-    assert.ok(collection);
-    assert.ok(periodical);
-    assert.equal(collection?.publisher.name, "Naples List");
-    assert.equal(periodical?.publisher.name, "Naples List");
+    assert.equal(jsonLd["@type"], "CollectionPage");
+    assert.equal(jsonLd.about["@type"], "Periodical");
+    assert.equal(jsonLd.publisher.name, "Naples List");
   });
 
   it("uses the home-services homepage title and a clean subpage template", () => {

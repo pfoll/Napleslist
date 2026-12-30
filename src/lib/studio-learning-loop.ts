@@ -41,13 +41,73 @@ export function completedReviewDecisions(
 ): DecisionRecord[] {
   return (decisions ?? [])
     .filter((item) =>
-      !item.callOutcome &&
-        ["approve", "modify", "defer", "reject"].includes(item.patrickDecision),
+      ["approve", "modify", "defer", "reject"].includes(item.patrickDecision),
     )
     .slice(0, 3);
 }
 
-function decisionLabel(decision: DecisionRecord): string {
+/** Matches Studio record IDs like v10, v-10, v-nlc2-..., ex-..., d-... */
+function looksLikeInternalId(value: string): boolean {
+  const raw = String(value ?? "").trim();
+  if (!raw || /\s/.test(raw)) return false;
+  return /^(v-?[a-z0-9-]+|ex-[a-z0-9-]+|d-[a-z0-9-]+)$/i.test(raw);
+}
+
+/**
+ * Resolve Decision Ledger / learning-loop entity ids to a vendor name.
+ * Handles v10, v1, v-nlc2-<slug>, v-<timestamp>, and exception-linked ids.
+ */
+export function resolveStudioEntityLabel(
+  entityId: string | null | undefined,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[] = [],
+  exceptionId?: string | null,
+): string {
+  const raw = String(entityId ?? "").trim();
+
+  // Always look up the vendor by any ID form first (v10, v-nlc2-..., slug, name).
+  const byVendor = vendors.find(
+    (vendor) =>
+      vendor.id === raw ||
+      vendor.slug === raw ||
+      vendor.displayName === raw ||
+      vendor.name === raw ||
+      (raw.startsWith("v-nlc2-") && vendor.slug === raw.slice("v-nlc2-".length)),
+  );
+  if (byVendor) return byVendor.displayName;
+
+  const byException = exceptions.find(
+    (item) =>
+      (exceptionId && item.id === exceptionId) ||
+      item.entityId === raw ||
+      item.id === raw,
+  );
+  if (byException?.entityLabel) return byException.entityLabel;
+  if (byException?.title) return byException.title;
+
+  // Readable free-text entity ids are fine; never surface raw record IDs.
+  if (raw && !looksLikeInternalId(raw)) return raw;
+  return "a Studio action";
+}
+
+function readableEntityLabel(
+  decision: DecisionRecord,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[],
+): string {
+  return resolveStudioEntityLabel(
+    decision.entityId,
+    vendors,
+    exceptions,
+    decision.exceptionId,
+  );
+}
+
+function decisionLabel(
+  decision: DecisionRecord,
+  vendors: Vendor[],
+  exceptions: ExceptionItem[],
+): string {
   const verb =
     decision.patrickDecision === "approve"
       ? "Approved"
@@ -56,7 +116,7 @@ function decisionLabel(decision: DecisionRecord): string {
         : decision.patrickDecision === "defer"
           ? "Skipped"
           : "Rejected";
-  return `${verb} ${decision.entityId || decision.exceptionId}`;
+  return `${verb} ${readableEntityLabel(decision, vendors, exceptions)}`;
 }
 
 /**
@@ -77,7 +137,9 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
   const pendingDrafts = Math.max(0, input.reviewCount);
 
   if (decisions.length > 0) {
-    const labels = decisions.map(decisionLabel).slice(0, 3);
+    const labels = decisions
+      .map((item) => decisionLabel(item, input.vendors, input.exceptions))
+      .slice(0, 3);
     insights.push({
       id: "recent-decisions",
       title: `Last ${labels.length} review decision${labels.length === 1 ? "" : "s"}`,
@@ -107,23 +169,6 @@ export function buildLearningLoopInsights(input: LearningLoopInput): LearningLoo
       provenance: "Observed",
       actionLabel: "Open Priority Queue",
       actionHref: "/admin?view=priority",
-    });
-  }
-
-  const calls = (input.decisions ?? []).flatMap((item) => (item.callOutcome ? [item.callOutcome] : []));
-  if (calls.length > 0) {
-    const warm = calls.filter((call) =>
-      ["interested", "booked_followup", "closed_won"].includes(call.outcome),
-    ).length;
-    const recent = calls
-      .slice(0, 3)
-      .map((call) => `${call.vendorName}: ${call.outcome.replaceAll("_", " ")}`)
-      .join(", ");
-    insights.push({
-      id: "call-outcomes",
-      title: `${calls.length} call${calls.length === 1 ? "" : "s"} logged`,
-      detail: `${warm} of ${calls.length} positive. Latest: ${recent}.`,
-      provenance: "Observed",
     });
   }
 

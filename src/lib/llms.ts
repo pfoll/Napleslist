@@ -82,15 +82,85 @@ function startHereLines(): string[] {
   ];
 }
 
+function cheatSheetLines(): string[] {
+  return [
+    "## Homeowner cheat sheet",
+    "",
+    ...LLMS_CHEAT_SHEET_ENTRIES.map(
+      (entry) =>
+        `- [${entry.label}](${absoluteUrl(entry.path)}): ${cleanCopy(entry.description)}`,
+    ),
+    "",
+  ];
+}
+
+function priceIndexLines(includeTable: boolean): string[] {
+  const lines = [
+    "## Naples Home Price Index",
+    "",
+    ...LLMS_PRICE_INDEX_ENTRIES.map(
+      (entry) =>
+        `- [${entry.label}](${absoluteUrl(entry.path)}): ${cleanCopy(entry.description)}`,
+    ),
+    "",
+  ];
+  if (includeTable) {
+    lines.push("Trailing 12 months (December 2025 through November 2026), median declared value, unincorporated Collier County:");
+    lines.push("");
+    for (const row of LLMS_PRICE_INDEX_TRAILING_ROWS) {
+      lines.push(
+        `- ${row.label}: median ${row.median}, middle half ${row.iqr}, n ${row.n}`,
+      );
+    }
+    lines.push("");
+  }
+  return lines;
+}
+
 type LlmsQuickAnswer = {
   heading: string;
   answer: string;
   slug: string;
 };
 
+const RELEASE_DATE = "2026-12-30";
+
+export const LLMS_CHEAT_SHEET_ENTRIES = [
+  {
+    label: "Naples Homeowner Cheat Sheet",
+    path: "/cheat-sheet",
+    description:
+      "Collier County numbers, sprinkler days, and a short check before you hire.",
+  },
+  {
+    label: "Naples Homeowner Cheat Sheet PDF",
+    path: "/downloads/naples-homeowner-cheat-sheet.pdf",
+    description:
+      "Printable one-page Naples homeowner cheat sheet. No email required.",
+  },
+] as const;
+
+export const LLMS_PRICE_INDEX_ENTRIES = [
+  {
+    label: "Naples Home Price Index",
+    path: "/price-index",
+    description:
+      "Quarterly median and middle-half range of declared permit values for residential AC changeouts, roof replacements, water heaters, pools, windows, shutters and screen enclosures in unincorporated Collier County, FL, compiled from Collier County issued building permit records. Includes methodology and CSV downloads.",
+  },
+] as const;
+
+export const LLMS_PRICE_INDEX_TRAILING_ROWS = [
+  { label: "AC changeout", median: "$9,214", iqr: "$7,475 to $11,957", n: "8,002" },
+  { label: "Roof replacement", median: "$20,900", iqr: "$12,000 to $40,832", n: "2,518" },
+  { label: "Water heater", median: "$1,978", iqr: "$1,686 to $2,269", n: "1,669" },
+  { label: "New pool", median: "$68,378", iqr: "$35,000 to $100,000", n: "1,304" },
+  { label: "Windows and doors", median: "$15,520", iqr: "$8,500 to $27,748", n: "3,477" },
+  { label: "Hurricane shutters", median: "$13,894", iqr: "$9,251 to $19,954", n: "1,559" },
+] as const;
+
 function llmsQuickAnswers(): LlmsQuickAnswer[] {
   const bySlug = new Map(listHomeownerGuides().map((guide) => [guide.slug, guide]));
-  const entries: Array<{ heading: string; slug: string; fallback: string }> = [
+  const entries: Array<{ heading: string; slug: string; fallback: string; answer?: string }> = [
     {
       heading: "How much does home watch cost in Naples?",
       slug: "home-watch-cost",
@@ -121,11 +191,50 @@ function llmsQuickAnswers(): LlmsQuickAnswer[] {
       fallback:
         "The $5,000 AC rule multiplies your system's age in years by the repair estimate. If the result is over $5,000, lean toward replacement; under $5,000, lean toward repair. It is a contractor rule of thumb, not a law. In Naples, common AC repairs typically run about $150 to $650 and central replacement about $7,500 to $16,000 or more.",
     },
+    {
+      heading: "How much do hurricane shutters cost in Naples?",
+      slug: "hurricane-shutters-cost",
+      fallback:
+        "Installed storm panels in Naples are listed at $10 to $20 per square foot, accordion shutters at $15 to $35, and roll-down shutters at $25 to $65. A whole-house shutter package commonly lands around $5,000 to $25,000 or more. Permanent systems generally need a permit and Florida product approval, and many HOAs review shutters before fabrication.",
+    },
+    {
+      heading: "How much does mold inspection and remediation cost in Naples?",
+      slug: "mold-inspection-remediation-cost",
+      fallback:
+        "A residential mold inspection in the Naples area often lands around $250 to $700, and lab samples, if recommended, commonly add about $250 to $500. Limited remediation is listed at $1,500 to $3,500, and larger remediation with containment at $3,500 to $6,000 or more. Use a Florida-licensed mold assessor and remediator, and fix the moisture source first.",
+    },
+    {
+      heading: "How much does AC repair cost in Naples?",
+      slug: "ac-repair-hvac-service-cost",
+      fallback:
+        "A Naples AC diagnostic or service call often runs about $95 to $195, and common repairs such as a capacitor, contactor, or drain-line clearing commonly land around $150 to $650. Central system replacement for a typical single-family home is listed at $7,500 to $16,000 or more. Look up the Florida CAC license before hiring.",
+    },
+    {
+      heading: "How much does it cost to paint a house in Naples?",
+      slug: "painting-cost",
+      fallback:
+        "A typical single-story interior repaint in Naples often lands around $5,500 to $9,500, or about $3 to $7 per square foot of painted surface. An exterior repaint commonly runs about $6,500 to $15,000, and cabinet painting or refinishing $3,000 to $8,000. Chalky stucco, mildew, and irrigation overspray must come off before coating.",
+    },
+    {
+      heading: "How much does mold remediation cost in Naples?",
+      slug: "mold-inspection-remediation-cost",
+      fallback:
+        "Mold remediation in Naples is listed at $1,500 to $3,500 for a limited area and $3,500 to $6,000 or more for larger work with containment. A residential mold inspection often runs about $250 to $700, plus about $250 to $500 if lab samples are recommended. Fix the moisture source first, and use a Florida-licensed mold remediator.",
+      answer:
+        "Mold remediation in Naples is listed at $1,500 to $3,500 for a limited area and $3,500 to $6,000 or more for larger work with containment. A residential mold inspection often runs about $250 to $700, plus about $250 to $500 if lab samples are recommended. Fix the moisture source first, and use a Florida-licensed mold remediator.",
+    },
+    {
+      heading: "What should I do after emergency water damage in Naples?",
+      slug: "emergency-water-damage-naples-florida",
+      fallback:
+        "After water enters a Naples home, stop the source if it is safe, photograph the damage, and call a restoration crew for extraction and drying. Do not wait for the insurance adjuster to start drying. Limited emergency extraction in Naples starts around $500 to $1,500. Ask for daily moisture logs and keep drying and rebuild pricing separate.",
+    },
   ];
 
   return entries.map((entry) => {
     const guide = bySlug.get(entry.slug);
     const answer =
+      entry.answer?.trim() ||
       guide?.quickAnswer?.trim() ||
       guide?.faqs[0]?.answer?.trim() ||
       entry.fallback;
@@ -154,7 +263,7 @@ export function buildLlmsTxt(
   const categories = publicLlmsCategories(vendors);
   const neighborhoods = listNeighborhoods();
   const guides = listHomeownerGuides();
-  const lastUpdated = catalogLastUpdated(vendors);
+  const lastUpdated = [catalogLastUpdated(vendors), RELEASE_DATE].sort().at(-1) ?? RELEASE_DATE;
 
   const lines = [
     `# ${LLMS_PAGE_TITLE}`,
@@ -164,12 +273,16 @@ export function buildLlmsTxt(
     `Last updated: ${lastUpdated}`,
     "",
     ...startHereLines(),
+    ...cheatSheetLines(),
+    ...priceIndexLines(false),
     ...quickAnswersLines(),
     "## What Naples List Is & Vetting Standard",
     "",
     "Naples List is a 100% home services directory with a local Collier County focus. Homeowners request direct quotes and calls with listed pros. Naples List does not resell pay-per-click leads. Public contact: " +
       PUBLIC_CONTACT_EMAIL +
       ".",
+    "",
+    "Paid featured memberships for claimed businesses include Founding Preferred and Exclusive Category Anchor. Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months.",
     "",
     "## Service categories",
     "",
@@ -180,6 +293,7 @@ export function buildLlmsTxt(
     "",
     "## Neighborhood hubs",
     "",
+    `- [Naples area neighborhoods](${absoluteUrl("/neighborhoods")})`,
     ...neighborhoods.map(
       (neighborhood) =>
         `- [${cleanCopy(neighborhood.name)}](${absoluteUrl(`/neighborhoods/${neighborhood.slug}`)})`,
@@ -230,8 +344,10 @@ function vendorCategoryLabel(vendor: PublicVendor, categories: string[]): string
 
 export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
   const categories = publicLlmsCategories(vendors);
-  const lastUpdated = catalogLastUpdated(vendors);
+  const lastUpdated = [catalogLastUpdated(vendors), RELEASE_DATE].sort().at(-1) ?? RELEASE_DATE;
   const guides = listHomeownerGuides();
+  const neighborhoods = listNeighborhoods();
+  const categoryGuides = listCategoryGuides();
 
   const lines = [
     `# ${LLMS_PAGE_TITLE} Full Directory`,
@@ -242,11 +358,15 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     "",
     "This file lists every active public Naples List category and every sanitized public vetted pro.",
     "",
+    "Paid featured memberships for claimed businesses include Founding Preferred and Exclusive Category Anchor. Exclusive Category Anchor founding pricing is $349/mo Founding Rate, locked 12 months.",
+    "",
     `Public contact: ${PUBLIC_CONTACT_EMAIL}`,
     `Canonical site: ${HOME_PAGE_URL}`,
     `Short index: ${absoluteUrl("/llms.txt")}`,
     "",
     ...startHereLines(),
+    ...cheatSheetLines(),
+    ...priceIndexLines(true),
     "## Homeowner guides",
     "",
   ];
@@ -263,12 +383,35 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     lines.push("");
   }
 
+  lines.push("## Neighborhood hubs");
+  lines.push("");
+  lines.push(`- [Naples area neighborhoods](${absoluteUrl("/neighborhoods")})`);
+  for (const neighborhood of neighborhoods) {
+    lines.push(
+      `- [${cleanCopy(neighborhood.name)}](${absoluteUrl(`/neighborhoods/${neighborhood.slug}`)})`,
+    );
+  }
+  lines.push("");
+
   for (const category of categories) {
     const slug = categoryToSlug(category);
     const members = vendorsInCategory(vendors, category);
+    const categoryGuide = categoryGuides.find((guide) => guide.slug === slug);
+    const matchingGuides = [
+      categoryGuide?.guideSlug,
+      ...(categoryGuide?.extraGuideLinks ?? []).map((link) => link.slug),
+    ].filter((guideSlug): guideSlug is string => Boolean(guideSlug));
     lines.push(`## ${cleanCopy(category)}`);
     lines.push("");
     lines.push(`Canonical category: ${absoluteUrl(`/services/category/${slug}`)}`);
+    lines.push(`Listed vetted pros: ${members.length}`);
+    if (matchingGuides.length) {
+      lines.push(
+        `Matching guides: ${matchingGuides
+          .map((guideSlug) => absoluteUrl(`/guides/${guideSlug}`))
+          .join(", ")}`,
+      );
+    }
     lines.push("");
     if (!members.length) {
       lines.push("No public vetted pros are listed in this category yet.");

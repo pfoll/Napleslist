@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { submitApplication } from "@/lib/leads";
+import { normalizePartnerRef, readPartnerRefFromCookieHeader } from "@/lib/partner-ref";
+import { guardPublicPost } from "@/lib/public-post-guard";
+import { runStorageAware } from "@/lib/storage-http";
 
 const schema = z.object({
   kind: z.enum(["vendor-application", "quote-request", "claim-listing"]),
@@ -11,22 +14,29 @@ const schema = z.object({
   vendorSlug: z.string().optional(),
   category: z.string().optional(),
   message: z.string().min(1),
+  smsConsent: z.boolean().optional(),
+  smsConsentForm: z.string().optional(),
+  partnerRef: z.string().max(40).optional(),
 });
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const guard = await guardPublicPost(request, { bucket: "applications" });
+  if (!guard.allowed) return guard.response;
+  const parsed = schema.safeParse(guard.body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
-  const { application, webhook } = await submitApplication(parsed.data);
-  return NextResponse.json({
-    ok: true,
-    application,
-    webhook: {
-      ok: webhook.ok,
-      status: webhook.status,
-      reason: webhook.reason,
-    },
+  return runStorageAware(async () => {
+    const partnerRef =
+      normalizePartnerRef(parsed.data.partnerRef) ??
+      readPartnerRefFromCookieHeader(request.headers.get("cookie"));
+    const { application } = await submitApplication({
+      ...parsed.data,
+      partnerRef,
+      smsConsent: parsed.data.smsConsent === true,
+      smsConsentForm: parsed.data.smsConsentForm ?? parsed.data.kind,
+      smsConsentAt: new Date().toISOString(),
+    });
+    return NextResponse.json({ ok: true, id: application.id });
   });
 }

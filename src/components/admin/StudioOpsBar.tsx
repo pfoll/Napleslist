@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DecisionMakerUploadPanel } from "@/components/admin/DecisionMakerUploadPanel";
 
 type HealthPayload = {
   storage?: { label?: string; mode?: string };
@@ -104,6 +105,15 @@ export function StudioOpsBar({
               <div className="mt-2">{demandRadarUpload}</div>
             </div>
           ) : null}
+
+          <div className="mt-4 border-t border-[var(--studio-line)] pt-4">
+            <p className="text-sm font-medium text-[var(--studio-ink)]">
+              Private decision makers
+            </p>
+            <div className="mt-2">
+              <DecisionMakerUploadPanel />
+            </div>
+          </div>
 
           <button
             type="button"

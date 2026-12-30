@@ -7,6 +7,7 @@ import { listNeighborhoods } from "../data/neighborhoods";
 import { seedVendors } from "../data/vendors";
 import { listHomeownerGuides } from "./guides";
 import {
+  LLMS_CHEAT_SHEET_ENTRIES,
   LLMS_SUMMARY,
   buildLlmsFullTxt,
   buildLlmsTxt,
@@ -84,8 +85,23 @@ describe("llms.txt builders", () => {
     assert.match(text, /^Last updated: \d{4}-\d{2}-\d{2}$/m);
     assert.equal(text.includes("https://napleslist.com/llms-full.txt"), true);
     assert.equal(text.includes("https://napleslist.com/guides"), true);
-    assert.equal(neighborhoods.length, 6);
-    assert.equal(guides.length, 19);
+    assert.equal(text.includes("## Homeowner cheat sheet"), true);
+    assert.equal(text.includes("## Naples Home Price Index"), true);
+    for (const entry of LLMS_CHEAT_SHEET_ENTRIES) {
+      assert.equal(
+        text.includes(`https://napleslist.com${entry.path}`),
+        true,
+        entry.path,
+      );
+      assert.equal(text.includes(entry.description), true, entry.description);
+    }
+    assert.equal(text.includes("https://napleslist.com/price-index"), true);
+    assert.equal(neighborhoods.length, 9);
+    assert.equal(guides.length, 24);
+    assert.equal(text.includes("### How much do hurricane shutters cost in Naples?"), true);
+    assert.equal(text.includes("### How much does mold inspection and remediation cost in Naples?"), true);
+    assert.equal(text.includes("### How much does AC repair cost in Naples?"), true);
+    assert.equal(text.includes("### How much does it cost to paint a house in Naples?"), true);
     for (const neighborhood of neighborhoods) {
       assert.equal(
         text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),
@@ -116,6 +132,15 @@ describe("llms.txt builders", () => {
     const vendors = await listPublicVendors();
     const text = buildLlmsFullTxt(vendors);
     assert.equal(vendors.length, seedVendors.length);
+    assert.equal(text.includes("## Homeowner cheat sheet"), true);
+    for (const entry of LLMS_CHEAT_SHEET_ENTRIES) {
+      assert.equal(
+        text.includes(`https://napleslist.com${entry.path}`),
+        true,
+        entry.path,
+      );
+      assert.equal(text.includes(entry.description), true, entry.description);
+    }
     for (const vendor of vendors) {
       assert.equal(text.includes(vendor.displayName), true, vendor.displayName);
       assert.equal(
@@ -146,6 +171,18 @@ describe("llms.txt builders", () => {
         category,
       );
     }
+    assert.equal(text.includes("## Neighborhood hubs"), true);
+    for (const neighborhood of listNeighborhoods()) {
+      assert.equal(
+        text.includes(`https://napleslist.com/neighborhoods/${neighborhood.slug}`),
+        true,
+        neighborhood.slug,
+      );
+    }
+    for (const guide of listHomeownerGuides()) {
+      assert.equal(text.includes(`- Quick answer: ${guide.quickAnswer}`), true, guide.slug);
+    }
+    assert.equal(text.includes("Listed vetted pros:"), true);
     assertPublicSafe("llms-full.txt", text);
     const leaked = seedVendors[0] as Vendor;
     assert.equal("pipelineStage" in leaked, true);
@@ -214,5 +251,34 @@ describe("for-vendors AI search copy", () => {
     assert.equal(page.includes("hello@napleslist.com") || page.includes("PublicEmailLink"), true);
     assert.equal(page.includes("forVendorsServiceJsonLd"), true);
     assert.equal(page.includes("categoryFaqJsonLd"), true);
+  });
+
+  it("locks Exclusive Category Anchor founding copy at $349/mo for 12 months", () => {
+    const phrase = "$349/mo Founding Rate, locked 12 months";
+    const page = readFileSync(
+      new URL("../app/for-vendors/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const pricing = readFileSync(
+      new URL("../config/pricing.ts", import.meta.url),
+      "utf8",
+    );
+    const seo = readFileSync(new URL("./seo.ts", import.meta.url), "utf8");
+    const stripeLinks = readFileSync(
+      new URL("./stripe-links.ts", import.meta.url),
+      "utf8",
+    );
+    const llms = readFileSync(new URL("./llms.ts", import.meta.url), "utf8");
+    for (const [label, source] of [
+      ["for-vendors", page],
+      ["pricing", pricing],
+      ["seo FAQ/JSON-LD", seo],
+      ["stripe-links", stripeLinks],
+      ["llms generators", llms],
+    ] as const) {
+      assert.equal(source.includes(phrase), true, `${label} missing ${phrase}`);
+      assert.equal(source.includes("—"), false, `${label} em dash`);
+    }
+    assert.equal(pricing.includes('foundingLabel: "$349/mo Founding Rate, locked 12 months"'), true);
   });
 });

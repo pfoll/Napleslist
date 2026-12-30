@@ -1,4 +1,6 @@
+import { electricalListings } from "@/data/electrical-listings";
 import { liveCatalogVendors } from "@/data/live-catalog-vendors";
+import { pestControlListings } from "@/data/pest-control-listings";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import type { Vendor } from "@/lib/types";
 import { normalizeVendorRecord } from "@/lib/vendor-sanitize";
@@ -36,8 +38,8 @@ const rawSeedVendors: Vendor[] = [
   {
     "id": "v2",
     "slug": "hansen-painting-hansen-painting-inc",
-    "name": "Hansen Painting, Inc.",
-    "displayName": "Hansen Painting (Hansen Painting Inc.)",
+    "name": "Hansen Painting Inc.",
+    "displayName": "Hansen Painting Inc.",
     "category": "Painting",
     "services": [
       "Interior Painting",
@@ -79,8 +81,8 @@ const rawSeedVendors: Vendor[] = [
       "Annual Maintenance Plan"
     ],
     "website": "https://www.outdoorlights.com/naples/",
-    "phone": "239-263-9975",
-    "phoneHref": "tel:+12392639975",
+    "phone": "(239) 970-9554",
+    "phoneHref": "tel:+12399709554",
     "email": "naples@outdoorlights.com",
     "address": "5850 Shirley St Unit #103, Naples, FL 34109",
     "serviceArea": "Southwest Florida, Estero to Marco Island",
@@ -142,7 +144,7 @@ const rawSeedVendors: Vendor[] = [
     "email": null,
     "address": "8359 Beacon Blvd Suite 104, Fort Myers, FL 33907",
     "serviceArea": "Fort Myers / SWFL",
-    "hours": "Daily 6 AM–7 PM",
+    "hours": "Daily 6 AM to 7 PM",
     "founded": "Since 2022",
     "license": null,
     "blurb": "A residential and commercial painting company working out of Fort Myers, also offering drywall and handyman repairs.",
@@ -235,8 +237,8 @@ const rawSeedVendors: Vendor[] = [
       "Maintenance Plans"
     ],
     "website": "https://www.conditionedair.com",
-    "phone": "888-COLD-AIR",
-    "phoneHref": "tel:+18882653247",
+    "phone": "239-643-2445",
+    "phoneHref": "tel:+12396432445",
     "email": null,
     "address": "3786 Mercantile Ave, Naples, FL 34104",
     "serviceArea": "Naples, Fort Myers, Port Charlotte, Sarasota",
@@ -553,14 +555,14 @@ const rawSeedVendors: Vendor[] = [
     "serviceArea": "Southwest Florida, including Bonita Springs",
     "hours": null,
     "founded": "Since 2018",
-    "license": null,
+    "license": "EC13012808",
     "blurb": "A Southwest Florida electrical contractor based around Bonita Springs and Fort Myers, handling residential and commercial electrical service.",
     "listingTier": "basic",
     "preferred": false,
     "claimed": false,
-    "pipelineStage": "researched",
+    "pipelineStage": "founding-pitch",
     "mrr": 0,
-    "verifiedLicense": false
+    "verifiedLicense": true
   },
   {
     "id": "v19",
@@ -579,7 +581,7 @@ const rawSeedVendors: Vendor[] = [
     "phone": "239-387-4247",
     "phoneHref": "tel:+12393874247",
     "email": "info@catalystairconditioning.com",
-    "address": "12165 Metro Parkway, Unit 1, Fort Myers, FL 33966",
+    "address": "12165 Metro Parkway, Unit 1, Fort Myers, FL 33966; 4851 Tamiami Trail North Suite 200, Naples, FL 34103",
     "serviceArea": "Naples, Fort Myers, Collier, Lee & Charlotte counties",
     "hours": null,
     "founded": "23+ years of team experience",
@@ -736,4 +738,6 @@ const rawSeedVendors: Vendor[] = [
 export const seedVendors: Vendor[] = applyDirectoryCatalogUpgrade([
   ...rawSeedVendors,
   ...liveCatalogVendors,
+  ...pestControlListings,
+  ...electricalListings,
 ]).map(normalizeVendorRecord);

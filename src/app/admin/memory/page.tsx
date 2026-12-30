@@ -1,23 +1,21 @@
 import { StandingRuleForm } from "@/components/admin/StandingRuleForm";
 import { WeightsTuner } from "@/components/admin/WeightsTuner";
-import { autonomyFor, conversionSignals, getWeights, listDecisions, listRules } from "@/lib/store";
-import type { ExceptionType } from "@/lib/types";
-
-const TYPES: ExceptionType[] = [
-  "data-license",
-  "founding-pitch",
-  "reputation",
-  "editorial",
-  "renewal",
-];
-
-const LABELS: Record<ExceptionType, string> = {
-  "data-license": "Data Verification",
-  "founding-pitch": "Founding Pitch",
-  reputation: "Reputation Gate",
-  editorial: "Editorial Sign-Off",
-  renewal: "Renewal & Churn",
-};
+import { requireStudioPage } from "@/lib/admin-auth";
+import {
+  EXCEPTION_TYPES,
+  exceptionTypeLabel,
+} from "@/lib/exception-type-label";
+import { resolveStudioEntityLabel } from "@/lib/studio-learning-loop";
+import { formatStudioLedgerDateTime } from "@/lib/studio-dates";
+import {
+  autonomyFor,
+  conversionSignals,
+  getWeights,
+  listDecisions,
+  listExceptions,
+  listRules,
+  listVendors,
+} from "@/lib/store";
 
 const CHANNEL_LABELS: Record<string, string> = {
   phone_call: "Phone call",
@@ -28,11 +26,21 @@ const CHANNEL_LABELS: Record<string, string> = {
 };
 
 export default async function MemoryPage() {
-  const decisions = await listDecisions();
-  const rules = await listRules();
-  const weights = await getWeights();
-  const conversion = await conversionSignals();
-  const meters = await Promise.all(TYPES.map(async (type) => [type, await autonomyFor(type)] as const));
+  if (!(await requireStudioPage())) {
+    return null;
+  }
+  const [decisions, rules, weights, conversion, vendors, exceptions] =
+    await Promise.all([
+      listDecisions(),
+      listRules(),
+      getWeights(),
+      conversionSignals(),
+      listVendors(),
+      listExceptions(),
+    ]);
+  const meters = await Promise.all(
+    EXCEPTION_TYPES.map(async (type) => [type, await autonomyFor(type)] as const),
+  );
 
   return (
     <div className="space-y-6">
@@ -50,7 +58,7 @@ export default async function MemoryPage() {
                 </div>
               </div>
               <div>
-                <p className="studio-kicker">{LABELS[type]}</p>
+                <p className="studio-kicker">{exceptionTypeLabel(type)}</p>
                 <p className="mt-1 text-sm font-semibold">{meter.label}</p>
               </div>
             </div>
@@ -120,7 +128,9 @@ export default async function MemoryPage() {
           <ul className="mt-4 space-y-3">
             {rules.map((rule) => (
               <li key={rule.id} className="rounded-xl border border-white/10 p-3">
-                <p className="text-sm text-[#d4af6a]">{rule.exceptionType}</p>
+                <p className="text-sm text-[#d4af6a]">
+                  {exceptionTypeLabel(rule.exceptionType)}
+                </p>
                 <p>{rule.rule}</p>
               </li>
             ))}
@@ -134,32 +144,110 @@ export default async function MemoryPage() {
         {decisions.length === 0 ? (
           <p className="mt-4 text-[#8aa0a8]">The ledger is empty until the first triage action.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-[#8aa0a8]">
-                <tr>
-                  <th className="py-2">Time</th>
-                  <th>Type</th>
-                  <th>Entity</th>
-                  <th>Decision</th>
-                  <th>Agent</th>
-                  <th>Rule</th>
-                </tr>
-              </thead>
-              <tbody>
-                {decisions.map((decision) => (
-                  <tr key={decision.id} className="border-t border-white/10">
-                    <td className="studio-mono py-2">{new Date(decision.timestamp).toLocaleString()}</td>
-                    <td>{decision.exceptionType}</td>
-                    <td>{decision.entityId}</td>
-                    <td>{decision.patrickDecision}</td>
-                    <td>{decision.agentStatus && decision.agentStatus !== "idle" ? decision.agentSummary ?? decision.agentStatus : "—"}</td>
-                    <td>{decision.promotedToRule ? decision.ruleText : "—"}</td>
+          <>
+            {/* Mobile (<640px): stacked cards, no horizontal scroll. */}
+            <ul
+              className="mt-4 space-y-0 divide-y divide-[var(--nl-border)] border-y border-[var(--nl-border)] sm:hidden"
+              data-testid="memory-ledger-cards"
+            >
+              {decisions.map((decision) => {
+                const agentLabel =
+                  decision.agentStatus && decision.agentStatus !== "idle"
+                    ? decision.agentSummary ?? decision.agentStatus
+                    : "-";
+                const ruleLabel = decision.promotedToRule ? decision.ruleText : "-";
+                return (
+                  <li
+                    key={decision.id}
+                    className="py-3.5"
+                    data-testid="memory-ledger-card"
+                  >
+                    <p className="studio-mono text-[12px] text-[var(--nl-ink-3)]">
+                      {formatStudioLedgerDateTime(decision.timestamp)}
+                    </p>
+                    <p className="mt-1 text-[14px] font-semibold text-[var(--nl-ink)]">
+                      {resolveStudioEntityLabel(
+                        decision.entityId,
+                        vendors,
+                        exceptions,
+                        decision.exceptionId,
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] text-[var(--nl-ink-2)]">
+                      {exceptionTypeLabel(decision.exceptionType)}
+                    </p>
+                    <dl className="mt-2.5 grid gap-1.5 text-[12.5px]">
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-[var(--nl-ink-3)]">Decision</dt>
+                        <dd className="break-words capitalize text-[var(--nl-ink)]">
+                          {decision.patrickDecision}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-[var(--nl-ink-3)]">Agent</dt>
+                        <dd className="min-w-0 break-words text-[var(--nl-ink)]">
+                          {agentLabel}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-[var(--nl-ink-3)]">Rule</dt>
+                        <dd className="min-w-0 break-words text-[var(--nl-ink)]">
+                          {ruleLabel}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Desktop: table with restored row dividers and wrapping Decision/Agent. */}
+            <div className="mt-4 hidden overflow-x-auto sm:block" data-testid="memory-ledger-table">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="text-[var(--nl-ink-3)]">
+                  <tr className="border-b border-[var(--nl-border)]">
+                    <th className="py-2 pr-4 font-medium">Time</th>
+                    <th className="py-2 pr-4 font-medium">Type</th>
+                    <th className="py-2 pr-4 font-medium">Entity</th>
+                    <th className="py-2 pr-4 font-medium">Decision</th>
+                    <th className="py-2 pr-4 font-medium">Agent</th>
+                    <th className="py-2 font-medium">Rule</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {decisions.map((decision) => (
+                    <tr key={decision.id} className="border-b border-[var(--nl-border)] align-top">
+                      <td className="studio-mono whitespace-nowrap py-2.5 pr-4">
+                        {formatStudioLedgerDateTime(decision.timestamp)}
+                      </td>
+                      <td className="py-2.5 pr-4 break-words">
+                        {exceptionTypeLabel(decision.exceptionType)}
+                      </td>
+                      <td className="py-2.5 pr-4 break-words">
+                        {resolveStudioEntityLabel(
+                          decision.entityId,
+                          vendors,
+                          exceptions,
+                          decision.exceptionId,
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4 break-words capitalize">
+                        {decision.patrickDecision}
+                      </td>
+                      <td className="max-w-[14rem] py-2.5 pr-4 break-words">
+                        {decision.agentStatus && decision.agentStatus !== "idle"
+                          ? decision.agentSummary ?? decision.agentStatus
+                          : "-"}
+                      </td>
+                      <td className="max-w-[16rem] py-2.5 break-words">
+                        {decision.promotedToRule ? decision.ruleText : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

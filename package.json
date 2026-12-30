@@ -8,14 +8,18 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 src/lib/founding-pitch-queue.test.ts src/lib/queue-review.test.ts src/lib/queue-groups.test.ts src/lib/category-slug.test.ts src/lib/seo.test.ts src/lib/vendor-events.test.ts src/lib/leads.test.ts src/lib/vendor-sanitize.test.ts src/lib/search.test.ts src/lib/public-surface.test.ts src/lib/category-guides.test.ts src/lib/newsletter.test.ts src/lib/neighborhoods.test.ts src/lib/roi-receipt.test.ts src/lib/phase7.test.ts src/lib/vendor-placement.test.ts src/lib/phase8.test.ts src/lib/admin-crash.test.ts src/lib/mrr-run-rate.test.ts src/lib/vendor-stage-filter.test.ts src/lib/demand-radar-kpi.test.ts src/lib/studio-upgrade.test.ts src/lib/relationships.test.ts src/lib/studio-dates.test.ts src/lib/llms.test.ts src/lib/launch-readiness.test.ts src/lib/outreach-park.test.ts src/lib/directory-upgrade.test.ts src/lib/posthog-client.test.ts src/lib/seo-baseline.test.ts src/lib/resend-newsletter.test.ts src/lib/newsletter-admin.test.ts src/lib/privacy-guard.test.ts src/lib/home-watch-category.test.ts src/lib/editorial-batch-2.test.ts src/lib/realtor-partners.test.ts src/lib/studio-learning-loop.test.ts src/lib/studio-tool-suite.test.ts src/lib/studio-command-palette.test.ts src/lib/ready-for-review-trade.test.ts src/lib/studio-visual-summaries.test.ts src/lib/outreach-channel.test.ts",
+    "test": "node scripts/run-tests.mjs --test-concurrency=1 src/lib/founding-pitch-queue.test.ts src/lib/queue-review.test.ts src/lib/queue-groups.test.ts src/lib/category-slug.test.ts src/lib/seo.test.ts src/lib/vendor-events.test.ts src/lib/leads.test.ts src/lib/public-post-guard.test.ts src/lib/lead-alerts.test.ts src/lib/vendor-sanitize.test.ts src/lib/search.test.ts src/lib/public-surface.test.ts src/lib/category-guides.test.ts src/lib/newsletter.test.ts src/lib/neighborhoods.test.ts src/lib/roi-receipt.test.ts src/lib/phase7.test.ts src/lib/vendor-placement.test.ts src/lib/phase8.test.ts src/lib/admin-crash.test.ts src/lib/mrr-run-rate.test.ts src/lib/vendor-stage-filter.test.ts src/lib/demand-radar-kpi.test.ts src/lib/studio-upgrade.test.ts src/lib/relationships.test.ts src/lib/studio-dates.test.ts src/lib/llms.test.ts src/lib/launch-readiness.test.ts src/lib/outreach-park.test.ts src/lib/directory-upgrade.test.ts src/lib/posthog-client.test.ts src/lib/seo-baseline.test.ts src/lib/seo-click-titles.test.ts src/lib/resend-newsletter.test.ts src/lib/newsletter-admin.test.ts src/lib/privacy-guard.test.ts src/lib/home-watch-category.test.ts src/lib/editorial-batch-2.test.ts src/lib/realtor-partners.test.ts src/lib/studio-learning-loop.test.ts src/lib/studio-tool-suite.test.ts src/lib/studio-command-palette.test.ts src/lib/ready-for-review-trade.test.ts src/lib/studio-visual-summaries.test.ts src/lib/outreach-channel.test.ts src/lib/vendor-decision-makers.test.ts src/lib/drawer-outreach.test.ts src/lib/admin-ssr-security.test.ts src/lib/admin-auth.test.ts src/lib/phone-format.test.ts src/lib/api-route-auth.test.ts src/lib/studio-client-errors.test.ts src/lib/studio-early-error-queue.test.ts src/lib/blob-access.test.ts src/lib/blob-call-budget.test.ts src/lib/store-blob-fail-closed.test.ts src/lib/storage-health-route.test.ts src/lib/public-vendors.test.ts src/lib/ops-backend.test.ts src/lib/stripe-billing.test.ts src/lib/stripe-reconcile.test.ts src/lib/deterministic-checks.test.ts src/lib/release-1.test.ts src/lib/release-2.test.ts src/lib/studio-today.test.ts src/lib/vendor-timeline.test.ts src/lib/release-2b.test.ts src/lib/internal-linking.test.ts src/lib/indexnow.test.ts src/lib/host-canonical.test.ts src/lib/longtail-10.test.ts src/lib/price-index.test.ts src/lib/price-index-area-pages.test.ts src/lib/scarcity.test.ts src/lib/hoa-partners.test.ts",
+    "test:e2e:ssr-security": "node scripts/admin-ssr-security-e2e.mjs",
     "test:e2e:roi": "node scripts/roi-receipt-e2e.mjs",
-    "test:e2e": "node scripts/admin-e2e.mjs",
-    "test:e2e:outreach": "node scripts/outreach-channel-e2e.mjs",
+    "test:e2e": "E2E=1 node scripts/admin-e2e.mjs && node scripts/hydration-e2e.mjs && node scripts/studio-hydration-reporter-e2e.mjs && node scripts/blob-suspended-public-e2e.mjs",
     "test:e2e:clickthrough": "node scripts/studio-clickthrough-e2e.mjs",
-    "test:e2e:hydration": "node scripts/hydration-e2e.mjs"
+    "test:e2e:hydration": "node scripts/hydration-e2e.mjs",
+    "test:e2e:hydration-reporter": "node scripts/studio-hydration-reporter-e2e.mjs",
+    "qa:longtail": "python3 scripts/longtail-10-qa.py",
+    "prebuild": "node scripts/run-tests.mjs --test-concurrency=1 src/lib/deterministic-checks.test.ts src/lib/privacy-guard.test.ts src/lib/public-surface.test.ts"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^3.0.1",
     "next": "15.5.9",
     "posthog-js": "^1.467.13",
@@ -31,9 +35,14 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.9",
+    "fast-check": "^4.11.1",
     "playwright": "^1.49.1",
+    "stripe": "^23.4.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.21.0"
   }
 }

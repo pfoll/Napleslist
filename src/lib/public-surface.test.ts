@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { GET } from "../app/api/vendors/route";
+import { resetBlobAccessForTests } from "./blob-access";
+import { setOpsStoreForTests } from "./ops-backend";
+import { createMemoryOpsStore } from "./ops-backend-memory";
 import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from "./public-contact";
+import { listPublicVendors, resetNaplesListStoreMemoryForTests } from "./store";
 
 const PUBLIC_DINING_NEEDLES = [
   "eat & drink",
@@ -211,16 +215,46 @@ describe("public contact email", () => {
   });
 });
 
+const ORIGINAL_ADMIN = process.env.ADMIN_ACCESS_KEY;
+
+afterEach(() => {
+  if (ORIGINAL_ADMIN === undefined) delete process.env.ADMIN_ACCESS_KEY;
+  else process.env.ADMIN_ACCESS_KEY = ORIGINAL_ADMIN;
+});
+
 describe("public vendors API", () => {
-  it("strips CRM fields and research notes for unauthenticated requests", async () => {
+  beforeEach(() => {
+    // Explicit memory backend — never inherit Production KV/Blob selection.
+    // resetBlobAccessForTests clears the OpsStore seam, so install memory after.
+    resetBlobAccessForTests();
+    setOpsStoreForTests(createMemoryOpsStore());
+    resetNaplesListStoreMemoryForTests();
+  });
+
+  afterEach(() => {
+    resetNaplesListStoreMemoryForTests();
+    resetBlobAccessForTests();
+  });
+
+  it("returns 401 for unauthenticated GET /api/vendors (no public client callers)", async () => {
+    process.env.ADMIN_ACCESS_KEY = "studio-test-key-public-vendors";
     const response = await GET(new Request("http://localhost/api/vendors"));
-    const payload = (await response.json()) as { vendors: Array<Record<string, unknown>> };
-    const blob = JSON.stringify(payload).toLowerCase();
-    assert.ok(payload.vendors.length > 0);
-    for (const vendor of payload.vendors) {
+    assert.equal(response.status, 401);
+    const payload = await response.json();
+    assert.equal(payload.error, "Unauthorized");
+  });
+
+  it("keeps listPublicVendors free of CRM fields and research notes", async () => {
+    const vendors = await listPublicVendors();
+    assert.ok(vendors.length > 0);
+    const blob = JSON.stringify(vendors).toLowerCase();
+    for (const vendor of vendors) {
       assert.equal("pipelineStage" in vendor, false);
       assert.equal("mrr" in vendor, false);
       assert.equal("demandCategory" in vendor, false);
+      assert.equal("decisionMakerEmail" in vendor, false);
+      assert.equal("decisionMakerName" in vendor, false);
+      assert.equal("decisionMakerPhone" in vendor, false);
     }
     for (const needle of [
       "sunbiz",

@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { newsletterIssues } from "@/data/newsletter";
+import { requireStudioPage } from "@/lib/admin-auth";
 import { listSubscribers } from "@/lib/store";
 
 export default async function AdminNewsletterPage() {
+  if (!(await requireStudioPage())) {
+    return null;
+  }
   const subscribers = await listSubscribers();
 
   return (

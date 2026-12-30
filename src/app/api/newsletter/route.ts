@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { submitNewsletterSignup } from "@/lib/leads";
+import { guardPublicPost } from "@/lib/public-post-guard";
 import { listSubscribers, removeSubscribers } from "@/lib/store";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 
@@ -27,29 +28,19 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const guard = await guardPublicPost(request, { bucket: "newsletter" });
+  if (!guard.allowed) return guard.response;
+  const parsed = schema.safeParse(guard.body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
-  const result = await submitNewsletterSignup({
+  await submitNewsletterSignup({
     email: parsed.data.email,
     name: parsed.data.name,
     source: parsed.data.source ?? "website",
   });
-  return NextResponse.json({
-    ok: true,
-    subscriber: result.subscriber,
-    created: result.created,
-    totalSubscribers: result.totalSubscribers,
-    webhook: result.webhook
-      ? {
-          ok: result.webhook.ok,
-          status: result.webhook.status,
-          reason: result.webhook.reason,
-        }
-      : null,
-  });
+  // Same shape for new and existing addresses so the endpoint cannot enumerate subscribers.
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {

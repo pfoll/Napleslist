@@ -2,11 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
-import {
-  isEmailRecipient,
-  isPhoneLike,
-  normalizeOutreachDeliverable,
-} from "@/lib/outreach-channel";
+import { isPhoneLike, isValidEmail } from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import {
   addInteraction,
@@ -42,46 +38,38 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Exception not found" }, { status: 404 });
   }
 
-  const linked = await getVendorById(exception.entityId);
-  const input = parsed.data.deliverable;
+  const deliverable = parsed.data.deliverable;
   if (
-    input.channel === "email" &&
-    (isPhoneLike(input.to) ||
-      (linked && !isEmailRecipient(input.to)))
+    (deliverable.channel === "email" || parsed.data.action === "save_hey_draft") &&
+    deliverable.to.trim() &&
+    (isPhoneLike(deliverable.to) || !isValidEmail(deliverable.to))
   ) {
-    return NextResponse.json({ error: "Email drafts need a valid email address" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Email drafts need a valid email address" },
+      { status: 400 },
+    );
   }
-  const sanitized = normalizeOutreachDeliverable(
-    input,
-    linked,
-    exception.type === "founding-pitch",
-    exception.type === "editorial",
-  );
-  parsed.data.deliverable = {
-    channel: sanitized.channel,
-    to: sanitized.to,
-    subject: sanitized.subject,
-    body: sanitized.body,
-  };
-  const deliverable = { ...parsed.data.deliverable, channelLocked: true };
+  if (parsed.data.action === "save_hey_draft" && deliverable.channel !== "email") {
+    return NextResponse.json(
+      { error: "Only email drafts can be saved to HEY" },
+      { status: 400 },
+    );
+  }
 
   try {
     if (parsed.data.action === "save_edits") {
       const saved = await saveDeliverableEdits({
         exceptionId: parsed.data.exceptionId,
-        deliverable,
+        deliverable: parsed.data.deliverable,
         agentSummary: "Draft edits saved in Studio",
       });
       return NextResponse.json({ ok: true, ...saved });
     }
 
     if (parsed.data.action === "save_hey_draft") {
-      if (deliverable.channel !== "email") {
-        return NextResponse.json({ error: "Only email drafts can be saved to HEY" }, { status: 400 });
-      }
       const saved = await saveDeliverableEdits({
         exceptionId: parsed.data.exceptionId,
-        deliverable,
+        deliverable: parsed.data.deliverable,
         agentStatus: "saving_draft",
         agentSummary: "Saving draft to HEY",
       });
@@ -127,7 +115,7 @@ export async function POST(request: Request) {
 
     const saved = await saveDeliverableEdits({
       exceptionId: parsed.data.exceptionId,
-      deliverable,
+      deliverable: parsed.data.deliverable,
       agentStatus: "completed",
       agentSummary: "Marked sent and logged in Calls & Emails",
     });

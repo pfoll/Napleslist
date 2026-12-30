@@ -41,7 +41,9 @@ export function parsePostalAddress(
   };
   if (!address?.trim()) return empty;
 
-  const cleaned = stripAddressNoise(address);
+  // Multi-office listings may join offices with ";". Schema uses the first.
+  const primary = address.split(";")[0] ?? address;
+  const cleaned = stripAddressNoise(primary);
   const match = cleaned.match(
     /^(?:(.*),\s*)?([^,]+),\s*(FL|Florida)\s+(\d{5})(?:-\d{4})?$/i,
   );
@@ -64,9 +66,28 @@ export function localityFromServiceArea(
 ): string | undefined {
   const trimmed = serviceArea?.trim();
   if (!trimmed) return undefined;
+  // Reject multi-city / service-area phrases ("Bonita Springs and Naples, FL").
+  if (/\band\b|;|\//i.test(trimmed)) return undefined;
   const match = trimmed.match(/^([^,]+),\s*(FL|Florida)$/i);
   if (!match?.[1]) return undefined;
-  return normalizeCity(match[1]);
+  const city = match[1].trim();
+  if (/\band\b|;|\//i.test(city)) return undefined;
+  return normalizeCity(city);
+}
+
+/** Cities listed in a service-area string for schema.org areaServed. */
+export function areaServedFromServiceArea(
+  serviceArea: string | null | undefined,
+): string[] {
+  const trimmed = serviceArea?.trim();
+  if (!trimmed) return ["Naples, FL", "Collier County, FL"];
+  const parts = trimmed
+    .split(/;|\band\b/i)
+    .map((part) => part.replace(/,?\s*(FL|Florida)\s*$/i, "").trim())
+    .filter(Boolean)
+    .map((city) => `${normalizeCity(city)}, FL`);
+  const unique = [...new Set(parts)];
+  return unique.length ? unique : ["Naples, FL", "Collier County, FL"];
 }
 
 export function postalAddressJsonLd(

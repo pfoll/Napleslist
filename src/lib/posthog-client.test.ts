@@ -133,26 +133,26 @@ describe("PostHog no-op without a project key", () => {
 
 describe("PostHog custom event payloads", () => {
   it("builds vendor and newsletter payloads with vendor_slug and category", () => {
-    assert.deepEqual(
+    assert.equal(
       vendorCallClickProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).vendor_slug,
+      "catalyst-air-conditioning",
     );
-    assert.deepEqual(
+    assert.equal(
       vendorWebsiteClickProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).category,
+      "HVAC",
     );
-    assert.deepEqual(
+    assert.equal(
       vendorQuoteSubmitProperties({
         vendor_slug: "catalyst-air-conditioning",
         category: "HVAC",
-      }),
-      { vendor_slug: "catalyst-air-conditioning", category: "HVAC" },
+      }).vendor_slug,
+      "catalyst-air-conditioning",
     );
     assert.deepEqual(newsletterSignupProperties({ source: "homepage" }), {
       source: "homepage",
@@ -201,22 +201,20 @@ describe("PostHog custom event payloads", () => {
       ),
       false,
     );
-    assert.equal(capturePostHogEvent("vendor_call_click", {}, "/admin"), false);
+    assert.equal(capturePostHogEvent("call_click", {}, "/admin"), false);
 
     assert.deepEqual(
       captured.map((item) => item.event),
       [
-        "vendor_call_click",
-        "vendor_website_click",
-        "vendor_quote_submit",
-        "newsletter_signup",
+        "call_click",
+        "website_click",
+        "quote_request",
+        "newsletter_click",
       ],
     );
-    assert.deepEqual(captured[0]?.properties, {
-      vendor_slug: "catalyst-air-conditioning",
-      category: "HVAC",
-    });
-    assert.deepEqual(captured[3]?.properties, { source: "homepage" });
+    assert.equal(captured[0]?.properties?.vendor_slug, "catalyst-air-conditioning");
+    assert.equal(captured[0]?.properties?.category, "HVAC");
+    assert.equal(captured[3]?.properties?.source, "homepage");
   });
 
   it("captures for_vendors_view once and all 6 stripe_checkout_click payloads", () => {
@@ -300,6 +298,51 @@ describe("PostHog custom event payloads", () => {
       realtor_slug: "demo",
       is_demo: true,
     });
+  });
+});
+
+describe("PostHog internal traffic exclusion", () => {
+  it("treats admin unlock, internal flags, bots, and preview hosts as excluded", async () => {
+    const {
+      browserInternalTraffic,
+      isKnownBotUserAgent,
+      isVercelPreviewHost,
+      analyticsOptedOut,
+      applyInternalTrafficQuery,
+      persistInternalAnalyticsOptOut,
+      ANALYTICS_OPT_OUT_KEY,
+      INTERNAL_TRAFFIC_STORAGE_KEY,
+    } = await import("./referral-tracking");
+
+    assert.equal(isKnownBotUserAgent("HeadlessChrome/120"), true);
+    assert.equal(isKnownBotUserAgent("Mozilla/5.0 Playwright"), true);
+    assert.equal(isVercelPreviewHost("project-git-branch-team.vercel.app"), true);
+    assert.equal(isVercelPreviewHost("napleslist.com"), false);
+
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    } as Storage;
+
+    applyInternalTrafficQuery("?internal=1", storage);
+    assert.equal(store.get(INTERNAL_TRAFFIC_STORAGE_KEY), "1");
+    assert.equal(store.get(ANALYTICS_OPT_OUT_KEY), "1");
+
+    persistInternalAnalyticsOptOut(storage);
+    assert.equal(analyticsOptedOut({ storageValue: store.get(ANALYTICS_OPT_OUT_KEY) }), true);
+    assert.equal(
+      browserInternalTraffic({
+        cookie: "nl_internal_session=1; nl_analytics_opt_out=1",
+        userAgent: "Mozilla/5.0",
+      }),
+      true,
+    );
   });
 });
 

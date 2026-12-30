@@ -15,10 +15,8 @@ export const NAPLES_NEIGHBORHOODS = [
   "Marco Island",
 ] as const;
 
-export const HOME_SEARCH_PLACEHOLDER =
-  "Search plumbers, painting, AC, Pelican Bay...";
-export const SERVICES_SEARCH_PLACEHOLDER =
-  "Search plumbers, painting, AC, or Pelican Bay";
+export const HOME_SEARCH_PLACEHOLDER = "Search Naples pros...";
+export const SERVICES_SEARCH_PLACEHOLDER = "Search Naples pros...";
 
 export const SEARCH_PLACEHOLDER_QUERIES = [
   "plumbers",
@@ -28,7 +26,7 @@ export const SEARCH_PLACEHOLDER_QUERIES = [
 ] as const;
 
 const TRADE_GROUPS: string[][] = [
-  ["plumber", "plumbers", "plumbing"],
+  ["plumb", "plumber", "plumbers", "plumbing"],
   ["painter", "painters", "painting", "paint"],
   ["roofer", "roofers", "roofing", "roof"],
   ["electrician", "electricians", "electrical", "electric"],
@@ -134,6 +132,10 @@ function vendorHaystack(vendor: Vendor): string {
     .toLowerCase();
 }
 
+function vendorNameHaystack(vendor: Vendor): string {
+  return `${vendor.displayName} ${vendor.name}`.toLowerCase();
+}
+
 function hasTerm(haystack: string, term: string): boolean {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (term.length <= 3) {
@@ -162,15 +164,28 @@ function addGroupTerms(terms: Set<string>, key: string) {
   for (const synonym of group) terms.add(synonym);
 }
 
+/** Expand short prefixes like "plumb" into the full plumbing trade group. */
+function expandTradePrefix(term: string): string[] {
+  if (term.length < 4) return [];
+  for (const group of TRADE_GROUPS) {
+    if (group.some((synonym) => synonym.startsWith(term) || term.startsWith(synonym))) {
+      return group;
+    }
+  }
+  return [];
+}
+
 export function synonymTerms(query: string): string[] {
   const q = normalizeQuery(query);
   if (!q) return [];
   const terms = new Set<string>([q]);
   addGroupTerms(terms, q);
+  for (const synonym of expandTradePrefix(q)) terms.add(synonym);
   const tokens = q.split(" ");
   for (const token of tokens) {
     terms.add(token);
     addGroupTerms(terms, token);
+    for (const synonym of expandTradePrefix(token)) terms.add(synonym);
   }
   for (let index = 0; index < tokens.length - 1; index += 1) {
     addGroupTerms(terms, `${tokens[index]} ${tokens[index + 1]}`);
@@ -178,13 +193,61 @@ export function synonymTerms(query: string): string[] {
   return [...terms];
 }
 
+/** Resolve the canonical trade group for a query, if any. */
+export function tradeGroupForQuery(query: string): string[] | null {
+  const q = normalizeQuery(query);
+  if (!q) return null;
+  const direct = SYNONYM_INDEX.get(q);
+  if (direct) return direct;
+  const prefixed = expandTradePrefix(q);
+  if (prefixed.length) return prefixed;
+  const tokens = q.split(" ");
+  for (const token of tokens) {
+    const group = SYNONYM_INDEX.get(token) ?? expandTradePrefix(token);
+    if (group.length) return group;
+  }
+  return null;
+}
+
+function isTradePrimaryMatch(vendor: Vendor, tradeTerms: string[]): boolean {
+  const category = vendor.category.toLowerCase();
+  // Category is the source of truth for trade queries so HVAC firms that
+  // mention plumbing in a legal name or blurb do not crowd plumbing results.
+  if (tradeTerms.some((term) => hasTerm(category, term))) return true;
+  const name = vendorNameHaystack(vendor);
+  const nameHit = tradeTerms.some((term) => hasTerm(name, term));
+  if (!nameHit) return false;
+  const conflicting = TRADE_GROUPS.some(
+    (group) =>
+      group !== tradeTerms &&
+      group.some((term) => hasTerm(category, term)),
+  );
+  return !conflicting;
+}
+
+function tradeRelevanceScore(vendor: Vendor, tradeTerms: string[]): number {
+  const category = vendor.category.toLowerCase();
+  const name = vendorNameHaystack(vendor);
+  let score = 0;
+  for (const term of tradeTerms) {
+    if (hasTerm(category, term)) score += 100;
+    if (hasTerm(name, term)) score += 40;
+  }
+  return score;
+}
+
 export function searchVendors(vendors: Vendor[], query: string): Vendor[] {
   const q = normalizeQuery(query);
   if (!q) return vendors;
   const neighborhood = queryNeighborhood(q);
   const terms = synonymTerms(q);
+  const tradeGroup = tradeGroupForQuery(q);
 
-  return vendors.filter((vendor) => {
+  const matched = vendors.filter((vendor) => {
+    if (tradeGroup) {
+      // Trade keywords (e.g. "plumb") match category / name, not loose HVAC blurbs.
+      return isTradePrimaryMatch(vendor, tradeGroup);
+    }
     const haystack = vendorHaystack(vendor);
     if (hasTerm(haystack, q) || terms.some((term) => hasTerm(haystack, term))) {
       return true;
@@ -194,6 +257,14 @@ export function searchVendors(vendors: Vendor[], query: string): Vendor[] {
     }
     return false;
   });
+
+  if (!tradeGroup) return matched;
+
+  return matched.sort(
+    (a, b) =>
+      tradeRelevanceScore(b, tradeGroup) - tradeRelevanceScore(a, tradeGroup) ||
+      a.displayName.localeCompare(b.displayName),
+  );
 }
 
 export function searchDirectory(query: string) {

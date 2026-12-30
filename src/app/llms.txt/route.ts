@@ -1,10 +1,10 @@
 import { buildLlmsTxt, llmsTextResponse } from "@/lib/llms";
 import { catalogLastUpdated } from "@/lib/seo";
-import { listPublicVendors } from "@/lib/store";
+import { getCachedPublicVendors } from "@/lib/public-vendors";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function GET() {
-  const vendors = await listPublicVendors();
+  const vendors = await getCachedPublicVendors();
   return llmsTextResponse(buildLlmsTxt(vendors), catalogLastUpdated(vendors));
 }

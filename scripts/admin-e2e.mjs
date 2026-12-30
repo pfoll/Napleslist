@@ -1,5 +1,30 @@
 import { chromium } from "playwright";
 
+
+function assertNoRealUpstashInTests() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  const url = process.env.KV_REST_API_URL ?? "";
+  if (!url) return;
+  let host = url;
+  try { host = new URL(url).hostname; } catch {}
+  if (/upstash\.(io|com)$/i.test(host) || host.endsWith(".kv.vercel-storage.com") || host.includes("upstash")) {
+    throw new Error("Refusing to run e2e against real Upstash host. Unset KV_REST_API_URL or set NL_ALLOW_REAL_UPSTASH=1. Host=" + host);
+  }
+}
+assertNoRealUpstashInTests();
+
+function assertSafeTestCredentials() {
+  if (process.env.NL_ALLOW_REAL_UPSTASH === "1") return;
+  if (process.env.NODE_ENV !== "test" && process.env.E2E !== "1") return;
+  const keys = ["KV_REST_API_URL", "KV_REST_API_TOKEN", "BLOB_READ_WRITE_TOKEN", "OPS_SYNC_SECRET"];
+  const present = keys.filter((key) => Boolean(process.env[key]?.trim()));
+  if (present.length) {
+    throw new Error("Refusing to run e2e with storage/sync credentials set: " + present.join(", "));
+  }
+}
+assertSafeTestCredentials();
+
+
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3019";
 const key = process.env.ADMIN_ACCESS_KEY ?? "studio-test-key-18";
 const routes = ["/admin", "/admin/vendors", "/admin/demand-radar"];
@@ -60,11 +85,9 @@ try {
       throw new Error(`${path} did not open the unlocked Studio`);
     }
     if (path === "/admin") {
-      if (!unlocked.toLowerCase().includes("mrr run rate")) {
-        throw new Error("unlocked /admin is missing the MRR Run Rate tile");
-      }
-      if (!unlocked.includes("$0/yr")) {
-        throw new Error("unlocked /admin did not show $0/yr for paidVendors === 0");
+      // Visible copy is "MRR" + "$0/yr run rate"; full "MRR Run Rate" lives on aria-label.
+      if (!unlocked.includes("$0/yr") || !/run rate/i.test(unlocked)) {
+        throw new Error("unlocked /admin did not show $0/yr run rate for paidVendors === 0");
       }
       if (!unlocked.includes("First goal: 1st paying customer")) {
         throw new Error("unlocked /admin is missing the first paying customer goal");
@@ -105,6 +128,8 @@ try {
   if (!firstVendor?.id) {
     throw new Error("could not load a vendor to simulate the first paying customer");
   }
+  // After Stripe-ledger cutover, vendor.mrr patches must NOT move headline MRR.
+  // Paying accounts come only from active Stripe subscription records.
   const patchResponse = await page.request.patch(base + "/api/vendors", {
     headers: { "x-admin-key": key, "content-type": "application/json" },
     data: { id: firstVendor.id, patch: { mrr: 99, listingTier: "preferred", preferred: true } },
@@ -114,11 +139,8 @@ try {
   }
   await page.goto(base + "/admin", { waitUntil: "networkidle", timeout: 45000 });
   const paidTile = await page.getByTestId("mrr-run-rate-tile").innerText();
-  if (!paidTile.includes("$1,188/yr") || !paidTile.includes("1 paid pro")) {
-    throw new Error(`paidVendors === 1 tile mismatch:\n${paidTile}`);
-  }
-  if (!paidTile.includes("$104,000/yr") || !paidTile.includes("$8,667/mo")) {
-    throw new Error(`paidVendors === 1 tile missing 1-year goal:\n${paidTile}`);
+  if (!paidTile.includes("$0/yr") || !paidTile.includes("First goal: 1st paying customer") || !paidTile.includes("0 / 1")) {
+    throw new Error(`vendor.mrr patch must not inflate Stripe MRR tile:\n${paidTile}`);
   }
   await page.request.patch(base + "/api/vendors", {
     headers: { "x-admin-key": key, "content-type": "application/json" },

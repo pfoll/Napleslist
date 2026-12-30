@@ -16,3 +16,10 @@ export {
   seedRelationshipContacts,
   updateRelationship,
 } from "@/lib/relationships";
+
+export {
+  VENDOR_DECISION_MAKERS_BLOB_PATH,
+  listVendorDecisionMakers,
+  loadVendorDecisionMakersState,
+  saveVendorDecisionMakers,
+} from "@/lib/vendor-decision-makers";

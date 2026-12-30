@@ -34,6 +34,21 @@ export function addCalendarDays(isoDate: string, days: number): string {
   return new Date(utc + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+export function addCalendarMonths(isoDate: string, months: number): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  const [year, month, day] = isoDate.split("-").map((part) => Number(part));
+  const anchor = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  const clamped = Math.min(day, lastDay);
+  return new Date(
+    Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), clamped),
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+
 export function calendarDaysBetween(fromIso: string, toIso: string): number {
   const from = Date.parse(`${fromIso}T00:00:00.000Z`);
   const to = Date.parse(`${toIso}T00:00:00.000Z`);
@@ -98,4 +113,24 @@ export function formatStudioDateTime(iso: string | null | undefined): string {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(date);
+}
+
+/**
+ * Format a real UTC instant in America/New_York via Intl only.
+ * Do not apply manual offset math: Intl converts the instant correctly for EST/EDT.
+ * Example: 2026-12-29T03:00:00Z -> "Dec 28, 10:00 PM ET".
+ */
+export function formatStudioLedgerDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const formatted = new Intl.DateTimeFormat("en-US", {
+    timeZone: STUDIO_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+  return `${formatted} ET`;
 }

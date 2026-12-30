@@ -125,6 +125,161 @@ describe("studio learning loop", () => {
     );
   });
 
+  it("hides internal record IDs in What Studio learned copy", () => {
+    const vendors = seedVendors as Vendor[];
+    const terra =
+      vendors.find((vendor) => vendor.slug === "terra-garden-solutions") ??
+      ({
+        id: "v-1798326579065",
+        slug: "terra-garden-solutions",
+        displayName: "Terra Garden Solutions",
+      } as Vendor);
+    const decisions: DecisionRecord[] = [
+      {
+        id: "d1",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-1",
+        exceptionType: "founding-pitch",
+        entityId: terra.id,
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+      {
+        id: "d2",
+        timestamp: "2026-12-28T12:05:00.000Z",
+        exceptionId: "ex-2",
+        exceptionType: "founding-pitch",
+        entityId: "v-nlc2-naples-air-duct-cleaning-pros",
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+    ];
+    const insights = buildLearningLoopInsights({
+      exceptions: [
+        {
+          id: "ex-2",
+          entityId: "v-nlc2-naples-air-duct-cleaning-pros",
+          entityLabel: "Naples Air Duct Cleaning Pros",
+          title: "Founding pitch draft",
+        } as ExceptionItem,
+      ],
+      vendors: [
+        terra,
+        {
+          id: "v-nlc2-naples-air-duct-cleaning-pros",
+          slug: "naples-air-duct-cleaning-pros",
+          displayName: "Naples Air Duct Cleaning Pros",
+        } as Vendor,
+      ],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions,
+    });
+    const detail = insights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(detail.includes("v-1798326579065"), false);
+    assert.equal(detail.includes("v-nlc2-"), false);
+    assert.match(detail, /Terra Garden Solutions|Naples Air Duct Cleaning Pros/);
+  });
+
+  it("resolveStudioEntityLabel covers v10, v-nlc2 slug, and timestamp ids", async () => {
+    const { resolveStudioEntityLabel } = await import("./studio-learning-loop");
+    const vendors = [
+      {
+        id: "v10",
+        slug: "stoneexpress",
+        name: "Stone Express, Inc.",
+        displayName: "StoneEXpress",
+      } as Vendor,
+      {
+        id: "v-nlc2-freeze-the-heat",
+        slug: "freeze-the-heat",
+        name: "Freeze The Heat LLC",
+        displayName: "Freeze The Heat",
+      } as Vendor,
+      {
+        id: "v-1798326579065",
+        slug: "terra-garden-solutions",
+        name: "Terra Garden Solutions",
+        displayName: "Terra Garden Solutions",
+      } as Vendor,
+    ];
+    assert.equal(resolveStudioEntityLabel("v10", vendors), "StoneEXpress");
+    assert.equal(
+      resolveStudioEntityLabel("v-nlc2-freeze-the-heat", vendors),
+      "Freeze The Heat",
+    );
+    assert.equal(
+      resolveStudioEntityLabel("v-1798326579065", vendors),
+      "Terra Garden Solutions",
+    );
+    assert.equal(resolveStudioEntityLabel("v99", vendors), "a Studio action");
+  });
+
+  it("resolves v10-style vendor IDs and never shows raw IDs for unknown records", () => {
+    const stone = {
+      id: "v10",
+      slug: "stoneexpress",
+      name: "Stone Express, Inc.",
+      displayName: "StoneEXpress",
+    } as Vendor;
+    const known: DecisionRecord[] = [
+      {
+        id: "d-v10",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-v10",
+        exceptionType: "founding-pitch",
+        entityId: "v10",
+        aiRecommendation: "Approve",
+        patrickDecision: "approve",
+        reason: "Ready",
+        promotedToRule: false,
+      },
+    ];
+    const knownInsights = buildLearningLoopInsights({
+      exceptions: [],
+      vendors: [stone],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions: known,
+    });
+    const knownDetail =
+      knownInsights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(knownDetail.includes("v10"), false);
+    assert.match(knownDetail, /Approved StoneEXpress/);
+
+    const unknown: DecisionRecord[] = [
+      {
+        id: "d-orphan",
+        timestamp: "2026-12-28T12:00:00.000Z",
+        exceptionId: "ex-orphan",
+        exceptionType: "editorial",
+        entityId: "v99",
+        aiRecommendation: "Defer",
+        patrickDecision: "defer",
+        reason: "Unknown",
+        promotedToRule: false,
+      },
+    ];
+    const unknownInsights = buildLearningLoopInsights({
+      exceptions: [],
+      vendors: [stone],
+      parkedCount: 0,
+      paidVendors: 0,
+      reviewCount: 0,
+      decisions: unknown,
+    });
+    const unknownDetail =
+      unknownInsights.find((item) => item.id === "recent-decisions")?.detail ?? "";
+    assert.equal(unknownDetail.includes("v99"), false);
+    assert.match(unknownDetail, /Skipped a Studio action/);
+  });
+
   it("reacts when paid vendors and review count change", () => {
     const empty = buildLearningLoopInsights({
       exceptions: [],
