@@ -60,7 +60,12 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
-import { sumRefundCentsDedupeByCharge } from "@/lib/stripe-refund-dedupe";
+import {
+  hasRealRefundForCharge,
+  isSynthesizedChargeRefundId,
+  sumRefundCentsDedupeByCharge,
+  synthesizedRefundIdsForCharge,
+} from "@/lib/stripe-refund-dedupe";
 
 export const BLOB_PATH = "ops/napleslist-state.json";
 export { StorageUnavailableError, isStorageUnavailableError };
@@ -1227,7 +1232,37 @@ export async function removeStripeRefundsByIds(ids: string[]): Promise<number> {
   return removed;
 }
 
+/**
+ * Serialize Stripe ledger commits in-process so charge.refunded and
+ * refund.created for the same charge cannot both read-then-write past each other.
+ */
+let stripeCommitTail: Promise<unknown> = Promise.resolve();
+
+function enqueueStripeCommit<T>(run: () => Promise<T>): Promise<T> {
+  const next = stripeCommitTail.then(run, run);
+  stripeCommitTail = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
 export async function commitStripeProcessing(input: {
+  eventId: string;
+  subscription?: StripeSubscriptionRecord | null;
+  payment?: StripePaymentRecord | null;
+  refund?: StripeRefundRecord | null;
+  removeRefundIds?: string[];
+  dispute?: StripeDisputeRecord | null;
+  vendorId?: string;
+  vendorPatch?: Partial<Vendor>;
+  exception?: ExceptionItem;
+  skipVendorActivation?: boolean;
+}): Promise<{ duplicate: boolean }> {
+  return enqueueStripeCommit(() => commitStripeProcessingUnlocked(input));
+}
+
+async function commitStripeProcessingUnlocked(input: {
   eventId: string;
   subscription?: StripeSubscriptionRecord | null;
   payment?: StripePaymentRecord | null;
@@ -1274,11 +1309,44 @@ export async function commitStripeProcessing(input: {
 
   if (input.refund) {
     const incoming = input.refund;
-    const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
-    if (index >= 0) {
-      state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+    // Atomic charge-level dedupe: re-check the ledger under the commit queue so
+    // a concurrent charge.refunded cannot insert a synthesized row after a real
+    // re_ write (and a real write always drops any synthesized companion).
+    if (isSynthesizedChargeRefundId(incoming.id)) {
+      if (
+        hasRealRefundForCharge(
+          state.stripeRefunds,
+          incoming.chargeId,
+          incoming.paymentIntentId,
+        )
+      ) {
+        // Real refund already won — skip the synthesized companion.
+      } else {
+        const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+        if (index >= 0) {
+          state.stripeRefunds[index] = {
+            ...state.stripeRefunds[index],
+            ...incoming,
+          };
+        } else {
+          state.stripeRefunds.unshift(incoming);
+        }
+      }
     } else {
-      state.stripeRefunds.unshift(incoming);
+      const dropSynth = new Set(
+        synthesizedRefundIdsForCharge(state.stripeRefunds, incoming.chargeId),
+      );
+      if (dropSynth.size) {
+        state.stripeRefunds = state.stripeRefunds.filter(
+          (item) => !dropSynth.has(item.id),
+        );
+      }
+      const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+      if (index >= 0) {
+        state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+      } else {
+        state.stripeRefunds.unshift(incoming);
+      }
     }
   }
 

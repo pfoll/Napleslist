@@ -8,6 +8,7 @@ import {
 import { LIVE_STRIPE_PRICE_MAP } from "@/lib/stripe-price-map";
 import { cleanupSupersededSynthesizedRefunds } from "@/lib/stripe-reconcile";
 import {
+  isSynthesizedChargeRefundId,
   sumRefundCentsDedupeByCharge,
   synthesizedChargeRefundId,
 } from "@/lib/stripe-refund-dedupe";
@@ -28,6 +29,7 @@ import {
   listStripeRefunds,
   listStripeSubscriptions,
   listVendors,
+  mutateNaplesListState,
   resetNaplesListStoreMemoryForTests,
   revenueSummary,
   upsertVendor,
@@ -1004,7 +1006,7 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal((await revenueSummary()).oneTimeNet, 0);
   });
 
-  it("reconcile cleanup drops synthesized rows superseded by a real refund", async () => {
+  it("commitStripeProcessing drops synthesized rows when a real refund lands", async () => {
     setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
     await commitStripeProcessing({
       eventId: "evt_seed_synth",
@@ -1030,6 +1032,38 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
         updatedAt: new Date().toISOString(),
       },
     });
+    // Atomic charge-level dedupe: the real write removes any synthesized companion
+    // in the same commit, so both rows never remain.
+    let refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_cleanup");
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+  });
+
+  it("reconcile cleanup drops legacy synthesized rows that still sit beside a real refund", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await mutateNaplesListState((state) => {
+      state.stripeRefunds = [
+        {
+          id: synthesizedChargeRefundId("ch_cleanup_legacy"),
+          paymentId: "pay:cs:cleanup_legacy",
+          chargeId: "ch_cleanup_legacy",
+          paymentIntentId: "pi_cleanup_legacy",
+          amountCents: 100,
+          status: "succeeded",
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: "re_cleanup_legacy",
+          paymentId: "pay:cs:cleanup_legacy",
+          chargeId: "ch_cleanup_legacy",
+          paymentIntentId: "pi_cleanup_legacy",
+          amountCents: 100,
+          status: "succeeded",
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    });
     let refunds = await listStripeRefunds();
     assert.equal(refunds.length, 2);
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
@@ -1038,7 +1072,102 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal(removed, 1);
     refunds = await listStripeRefunds();
     assert.equal(refunds.length, 1);
-    assert.equal(refunds[0]?.id, "re_cleanup");
+    assert.equal(refunds[0]?.id, "re_cleanup_legacy");
     assert.equal(await cleanupSupersededSynthesizedRefunds(), 0);
+  });
+
+  it("property: interleaved charge.refunded and refund.created never leave both rows", async () => {
+    // Deterministic schedules plus Promise.all races for the same charge with
+    // distinct Stripe event IDs (the read-then-write race at priorRefunds).
+    const schedules: Array<Array<"charge" | "refund">> = [
+      ["charge", "refund"],
+      ["refund", "charge"],
+      ["charge", "refund", "charge", "refund"],
+      ["refund", "charge", "refund", "charge"],
+      ["charge", "charge", "refund"],
+      ["refund", "refund", "charge"],
+    ];
+
+    for (let run = 0; run < schedules.length + 40; run += 1) {
+      resetNaplesListStoreMemoryForTests();
+      setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+      const chargeId = `ch_race_${run}`;
+      const pi = `pi_race_${run}`;
+      await processStripeEvent({
+        id: `evt_pay_race_${run}`,
+        type: "checkout.session.completed",
+        livemode: false,
+        data: {
+          object: {
+            id: `cs_race_${run}`,
+            mode: "payment",
+            payment_status: "paid",
+            amount_total: 2500,
+            payment_intent: pi,
+          },
+        },
+      });
+
+      const chargeEvent = (n: number) => ({
+        id: `evt_charge_race_${run}_${n}`,
+        type: "charge.refunded" as const,
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      });
+      const refundEvent = (n: number) => ({
+        id: `evt_re_race_${run}_${n}`,
+        type: "refund.created" as const,
+        livemode: false,
+        data: {
+          object: {
+            id: `re_race_${run}`,
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      });
+
+      if (run < schedules.length) {
+        for (let i = 0; i < schedules[run]!.length; i += 1) {
+          const step = schedules[run]![i]!;
+          await processStripeEvent(
+            step === "charge" ? chargeEvent(i) : refundEvent(i),
+          );
+        }
+      } else {
+        // Overlapping interleaved delivery of both event types.
+        await Promise.all([
+          processStripeEvent(chargeEvent(0)),
+          processStripeEvent(refundEvent(0)),
+          processStripeEvent(chargeEvent(1)),
+          processStripeEvent(refundEvent(1)),
+        ]);
+      }
+
+      const refunds = await listStripeRefunds();
+      const hasReal = refunds.some((row) => row.id === `re_race_${run}`);
+      const hasSynth = refunds.some((row) =>
+        isSynthesizedChargeRefundId(row.id),
+      );
+      assert.equal(
+        hasReal && hasSynth,
+        false,
+        `run ${run} left both real and synth: ${refunds.map((r) => r.id).join(",")}`,
+      );
+      assert.ok(sumRefundCentsDedupeByCharge(refunds) <= 2500);
+      if (hasReal) {
+        assert.equal(refunds.filter((row) => !isSynthesizedChargeRefundId(row.id)).length, 1);
+      }
+    }
   });
 });
