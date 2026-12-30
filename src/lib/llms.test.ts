@@ -182,7 +182,8 @@ describe("llms.txt builders", () => {
     for (const guide of listHomeownerGuides()) {
       assert.equal(text.includes(`- Quick answer: ${guide.quickAnswer}`), true, guide.slug);
     }
-    assert.equal(text.includes("Listed vetted pros:"), true);
+    assert.equal(text.includes("Listed pros:"), true);
+    assert.equal(text.includes("Listed vetted pros:"), false);
     assertPublicSafe("llms-full.txt", text);
     const leaked = seedVendors[0] as Vendor;
     assert.equal("pipelineStage" in leaked, true);
