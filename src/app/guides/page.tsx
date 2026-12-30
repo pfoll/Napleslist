@@ -66,6 +66,9 @@ export default function GuidesHubPage() {
             <Link href="/cheat-sheet" className="btn btn-ghost">
               Naples Homeowner Cheat Sheet
             </Link>
+            <Link href="/price-index" className="btn btn-ghost">
+              Naples Home Price Index
+            </Link>
             <CheatSheetDownload source="guides" label="Download the cheat sheet" />
           </p>
         </div>

@@ -55,6 +55,7 @@ export function SiteFooter() {
             <li><Link href="/privacy">Privacy</Link></li>
             <li><Link href="/terms">Terms</Link></li>
             <li><Link href="/cheat-sheet">Cheat sheet</Link></li>
+            <li><Link href="/price-index">Home Price Index</Link></li>
             <li><AnalyticsOptOut /></li>
             <li><Link href="/for-vendors">For vendors</Link></li>
             <li><Link href="/llms.txt">llms.txt</Link></li>

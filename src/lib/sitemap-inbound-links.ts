@@ -62,6 +62,7 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
     "/privacy",
     "/terms",
     "/cheat-sheet",
+    "/price-index",
     "/for-vendors",
     "/llms.txt",
     ...listNeighborhoods().map((hub) => `/neighborhoods/${hub.slug}`),
@@ -80,6 +81,7 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
     "/contact",
     "/faq",
     "/cheat-sheet",
+    "/price-index",
     "/for-vendors",
   ]) {
     edges.push({ from, to: "/" });
@@ -95,6 +97,7 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
     "/services/category/home-watch",
     "/guides",
     "/cheat-sheet",
+    "/price-index",
     "/newsletter",
     "/guides/home-watch-cost",
     "/guides/mold-inspection-remediation-cost",
@@ -114,6 +117,7 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
   }
 
   edges.push({ from: "/guides", to: "/cheat-sheet" });
+  edges.push({ from: "/guides", to: "/price-index" });
   edges.push({ from: "/guides", to: "/services" });
   edges.push({ from: "/neighborhoods", to: "/services" });
   for (const hub of listNeighborhoods()) {

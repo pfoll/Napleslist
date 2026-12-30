@@ -1,0 +1,448 @@
+table,job,label,window,area_group,dwelling,year,quarter,zip,n,p25,median,p75
+trailing_12m_by_job,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,,,,,,8002,7475.0,9214.0,11957.0
+trailing_12m_by_job,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,,,,,,1813,9500.0,13340.0,19469.0
+trailing_12m_by_job,garage_door,Garage door (PRSD),2025-12 to 2026-11,,,,,,565,2455.0,3892.0,5300.0
+trailing_12m_by_job,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,,,,,,136,30000.0,60000.0,95500.0
+trailing_12m_by_job,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,,,,,,1304,35000.0,68378.0,100000.0
+trailing_12m_by_job,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,,,,,,2518,12000.0,20900.0,40832.0
+trailing_12m_by_job,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025-12 to 2026-11,,,,,,2,,,
+trailing_12m_by_job,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,,,,,,1559,9251.0,13894.0,19954.0
+trailing_12m_by_job,solar,Solar (PRSO),2025-12 to 2026-11,,,,,,313,5841.0,22042.0,36888.0
+trailing_12m_by_job,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,,,,,,1669,1686.0,1978.0,2269.0
+trailing_12m_by_job,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,,,,,,3477,8500.0,15520.0,27748.0
+by_job_year,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2023,,,2023,,,6188,6670.0,7886.0,10256.0
+by_job_year,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2024,,,2024,,,6403,7000.0,8399.0,10743.0
+by_job_year,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025,,,2025,,,7138,7400.0,9100.0,11888.0
+by_job_year,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2026,,,2026,,,7504,7475.0,9216.0,11902.0
+by_job_year,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2023,,,2023,,,1755,8000.0,12175.0,18500.0
+by_job_year,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2024,,,2024,,,1845,9200.0,14000.0,20000.0
+by_job_year,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025,,,2025,,,1828,9219.0,13205.0,20000.0
+by_job_year,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2026,,,2026,,,1693,9650.0,13200.0,19400.0
+by_job_year,garage_door,Garage door (PRSD),2025,,,2025,,,245,2455.0,3465.0,4987.0
+by_job_year,garage_door,Garage door (PRSD),2026,,,2026,,,515,2486.0,3908.0,5500.0
+by_job_year,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2023,,,2023,,,92,21500.0,50066.0,90000.0
+by_job_year,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2024,,,2024,,,98,32265.0,58850.0,91455.0
+by_job_year,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025,,,2025,,,101,25000.0,45000.0,80000.0
+by_job_year,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2026,,,2026,,,133,30000.0,60000.0,97000.0
+by_job_year,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2023,,,2023,,,1384,35000.0,50000.0,92049.0
+by_job_year,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2024,,,2024,,,1240,35000.0,65200.0,100000.0
+by_job_year,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025,,,2025,,,1128,35000.0,65250.0,100000.0
+by_job_year,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2026,,,2026,,,1209,35000.0,68000.0,100000.0
+by_job_year,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2023,,,2023,,,3748,12695.0,19500.0,37638.0
+by_job_year,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2024,,,2024,,,3327,13395.0,23400.0,48000.0
+by_job_year,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025,,,2025,,,3134,12000.0,20264.0,41045.0
+by_job_year,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2026,,,2026,,,2309,12000.0,21400.0,40832.0
+by_job_year,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2023,,,2023,,,5288,6476.0,12514.0,21501.0
+by_job_year,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2024,,,2024,,,5694,6846.0,12793.0,22954.0
+by_job_year,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025,,,2025,,,3021,6502.0,12849.0,22350.0
+by_job_year,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2026,,,2026,,,1,,,
+by_job_year,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025,,,2025,,,1148,7288.0,12257.0,18008.0
+by_job_year,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2026,,,2026,,,1469,9399.0,13905.0,20000.0
+by_job_year,solar,Solar (PRSO),2023,,,2023,,,900,19288.0,34558.0,52578.0
+by_job_year,solar,Solar (PRSO),2024,,,2024,,,583,16030.0,29315.0,44924.0
+by_job_year,solar,Solar (PRSO),2025,,,2025,,,571,14809.0,30459.0,47424.0
+by_job_year,solar,Solar (PRSO),2026,,,2026,,,271,5948.0,22095.0,36344.0
+by_job_year,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2023,,,2023,,,1069,1340.0,1696.0,1962.0
+by_job_year,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2024,,,2024,,,1172,1616.0,1850.0,2148.0
+by_job_year,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025,,,2025,,,1602,1600.0,1850.0,2231.0
+by_job_year,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2026,,,2026,,,1523,1697.0,1985.0,2276.0
+by_job_year,windows_doors_only,Windows and doors only (PRSD),2025,,,2025,,,2154,8082.0,15000.0,29539.0
+by_job_year,windows_doors_only,Windows and doors only (PRSD),2026,,,2026,,,3215,8500.0,15558.0,27689.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2023Q1,,,,2023Q1,,1527,6500.0,7538.0,10000.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2023Q2,,,,2023Q2,,1793,6667.0,7810.0,10500.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2023Q3,,,,2023Q3,,1742,6746.0,7996.0,10057.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2023Q4,,,,2023Q4,,1126,6870.0,8035.0,10418.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2024Q1,,,,2024Q1,,1602,6802.0,8019.0,10345.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2024Q2,,,,2024Q2,,1356,7000.0,8196.0,10295.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2024Q3,,,,2024Q3,,1747,7000.0,8543.0,11000.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2024Q4,,,,2024Q4,,1698,7100.0,8598.0,11380.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025Q1,,,,2025Q1,,1655,7300.0,8886.0,11753.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025Q2,,,,2025Q2,,1949,7400.0,9000.0,11638.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025Q3,,,,2025Q3,,1863,7531.0,9396.0,12000.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025Q4,,,,2025Q4,,1671,7450.0,9169.0,12000.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2026Q1,,,,2026Q1,,1761,7400.0,8986.0,11780.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2026Q2,,,,2026Q2,,2158,7450.0,9367.0,12124.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2026Q3,,,,2026Q3,,2244,7500.0,9264.0,11833.0
+by_job_quarter,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2026Q4,,,,2026Q4,,1341,7499.0,9146.0,11739.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2023Q1,,,,2023Q1,,460,7018.0,12000.0,17120.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2023Q2,,,,2023Q2,,426,7742.0,12704.0,19715.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2023Q3,,,,2023Q3,,578,8012.0,12000.0,18000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2023Q4,,,,2023Q4,,291,9674.0,13690.0,19256.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2024Q1,,,,2024Q1,,557,8700.0,13100.0,19500.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2024Q2,,,,2024Q2,,348,8975.0,14630.0,21100.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2024Q3,,,,2024Q3,,531,9018.0,13700.0,20000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2024Q4,,,,2024Q4,,409,10000.0,15000.0,21040.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025Q1,,,,2025Q1,,467,8725.0,12670.0,18000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025Q2,,,,2025Q2,,464,9478.0,13000.0,20000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025Q3,,,,2025Q3,,480,9500.0,13998.0,21000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025Q4,,,,2025Q4,,417,8989.0,14000.0,19738.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2026Q1,,,,2026Q1,,388,9500.0,13480.0,20000.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2026Q2,,,,2026Q2,,486,9225.0,12795.0,19650.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2026Q3,,,,2026Q3,,499,10038.0,13875.0,18950.0
+by_job_quarter,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2026Q4,,,,2026Q4,,320,8529.0,12965.0,19402.0
+by_job_quarter,garage_door,Garage door (PRSD),2025Q2,,,,2025Q2,,34,2488.0,3325.0,4994.0
+by_job_quarter,garage_door,Garage door (PRSD),2025Q3,,,,2025Q3,,104,2441.0,3370.0,4993.0
+by_job_quarter,garage_door,Garage door (PRSD),2025Q4,,,,2025Q4,,107,2504.0,3623.0,4887.0
+by_job_quarter,garage_door,Garage door (PRSD),2026Q1,,,,2026Q1,,136,2351.0,3687.0,4992.0
+by_job_quarter,garage_door,Garage door (PRSD),2026Q2,,,,2026Q2,,147,2811.0,4300.0,6265.0
+by_job_quarter,garage_door,Garage door (PRSD),2026Q3,,,,2026Q3,,147,1891.0,3624.0,5034.0
+by_job_quarter,garage_door,Garage door (PRSD),2026Q4,,,,2026Q4,,85,3050.0,4500.0,5917.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2023Q1,,,,2023Q1,,13,18000.0,35000.0,80000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2023Q2,,,,2023Q2,,26,32440.0,73750.0,106809.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2023Q3,,,,2023Q3,,42,22365.0,50000.0,77325.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2023Q4,,,,2023Q4,,11,24000.0,35000.0,56075.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2024Q1,,,,2024Q1,,15,29000.0,60000.0,77986.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2024Q2,,,,2024Q2,,15,39382.0,65000.0,98136.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2024Q3,,,,2024Q3,,37,33059.0,53000.0,100000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2024Q4,,,,2024Q4,,31,37328.0,60000.0,90910.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025Q1,,,,2025Q1,,18,32250.0,59482.0,75000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025Q2,,,,2025Q2,,30,25000.0,47500.0,85000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025Q3,,,,2025Q3,,26,24250.0,38850.0,74250.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025Q4,,,,2025Q4,,27,25000.0,43990.0,73625.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2026Q1,,,,2026Q1,,21,25000.0,62868.0,85000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2026Q2,,,,2026Q2,,34,30500.0,52130.0,93000.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2026Q3,,,,2026Q3,,55,28575.0,58850.0,98350.0
+by_job_quarter,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2026Q4,,,,2026Q4,,23,33706.0,65000.0,97000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2023Q1,,,,2023Q1,,318,35000.0,50000.0,86362.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2023Q2,,,,2023Q2,,354,35000.0,50000.0,91075.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2023Q3,,,,2023Q3,,471,35000.0,50000.0,91000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2023Q4,,,,2023Q4,,241,44000.0,56000.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2024Q1,,,,2024Q1,,348,35000.0,60600.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2024Q2,,,,2024Q2,,233,35000.0,60000.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2024Q3,,,,2024Q3,,358,35000.0,70000.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2024Q4,,,,2024Q4,,301,35000.0,70689.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025Q1,,,,2025Q1,,244,35000.0,59225.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025Q2,,,,2025Q2,,306,35000.0,62820.0,95000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025Q3,,,,2025Q3,,296,35979.0,72500.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025Q4,,,,2025Q4,,282,35000.0,70000.0,100750.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2026Q1,,,,2026Q1,,298,35000.0,68000.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2026Q2,,,,2026Q2,,343,35000.0,69697.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2026Q3,,,,2026Q3,,374,35000.0,66035.0,100000.0
+by_job_quarter,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2026Q4,,,,2026Q4,,194,43545.0,70000.0,100000.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2023Q1,,,,2023Q1,,1102,12321.0,19000.0,34500.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2023Q2,,,,2023Q2,,1145,12615.0,20340.0,37900.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2023Q3,,,,2023Q3,,950,12804.0,18000.0,33000.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2023Q4,,,,2023Q4,,551,13154.0,21400.0,46712.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2024Q1,,,,2024Q1,,919,13500.0,22635.0,46949.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2024Q2,,,,2024Q2,,723,14112.0,25000.0,54030.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2024Q3,,,,2024Q3,,850,12000.0,22500.0,50000.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2024Q4,,,,2024Q4,,835,12940.0,23900.0,43070.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025Q1,,,,2025Q1,,997,13500.0,21450.0,44498.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025Q2,,,,2025Q2,,741,13000.0,20940.0,46777.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025Q3,,,,2025Q3,,734,9962.0,19500.0,36800.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025Q4,,,,2025Q4,,662,12300.0,18855.0,35737.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2026Q1,,,,2026Q1,,685,12000.0,20890.0,40800.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2026Q2,,,,2026Q2,,752,12000.0,20484.0,40566.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2026Q3,,,,2026Q3,,547,13000.0,25000.0,40000.0
+by_job_quarter,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2026Q4,,,,2026Q4,,325,11500.0,19000.0,42300.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2023Q1,,,,2023Q1,,1334,7000.0,12959.0,21700.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2023Q2,,,,2023Q2,,1467,6577.0,12390.0,21522.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2023Q3,,,,2023Q3,,1582,5891.0,12178.0,20923.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2023Q4,,,,2023Q4,,905,6697.0,12700.0,22375.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2024Q1,,,,2024Q1,,1333,7198.0,12858.0,21500.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2024Q2,,,,2024Q2,,1351,6620.0,12002.0,21831.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2024Q3,,,,2024Q3,,1705,6652.0,13139.0,25000.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2024Q4,,,,2024Q4,,1305,7000.0,12906.0,23500.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025Q1,,,,2025Q1,,1751,6428.0,12280.0,21547.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025Q2,,,,2025Q2,,1225,6569.0,13588.0,23828.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025Q3,,,,2025Q3,,38,8408.0,16168.0,24639.0
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025Q4,,,,2025Q4,,7,,,
+by_job_quarter,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2026Q2,,,,2026Q2,,1,,,
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025Q2,,,,2025Q2,,235,6649.0,11981.0,18120.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025Q3,,,,2025Q3,,589,7250.0,12095.0,18000.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025Q4,,,,2025Q4,,324,7685.0,13100.0,18225.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2026Q1,,,,2026Q1,,407,8927.0,13699.0,19522.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2026Q2,,,,2026Q2,,509,9550.0,13500.0,18710.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2026Q3,,,,2026Q3,,348,9445.0,15233.0,23557.0
+by_job_quarter,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2026Q4,,,,2026Q4,,205,9654.0,13852.0,21035.0
+by_job_quarter,solar,Solar (PRSO),2023Q1,,,,2023Q1,,223,5866.0,26390.0,51838.0
+by_job_quarter,solar,Solar (PRSO),2023Q2,,,,2023Q2,,190,17544.0,34402.0,51842.0
+by_job_quarter,solar,Solar (PRSO),2023Q3,,,,2023Q3,,275,23637.0,35687.0,53759.0
+by_job_quarter,solar,Solar (PRSO),2023Q4,,,,2023Q4,,212,23133.0,37477.0,52678.0
+by_job_quarter,solar,Solar (PRSO),2024Q1,,,,2024Q1,,201,15918.0,29586.0,48540.0
+by_job_quarter,solar,Solar (PRSO),2024Q2,,,,2024Q2,,99,17715.0,30518.0,41500.0
+by_job_quarter,solar,Solar (PRSO),2024Q3,,,,2024Q3,,128,15603.0,30370.0,42673.0
+by_job_quarter,solar,Solar (PRSO),2024Q4,,,,2024Q4,,155,17539.0,27563.0,46058.0
+by_job_quarter,solar,Solar (PRSO),2025Q1,,,,2025Q1,,166,9316.0,25358.0,44334.0
+by_job_quarter,solar,Solar (PRSO),2025Q2,,,,2025Q2,,131,17024.0,33452.0,48239.0
+by_job_quarter,solar,Solar (PRSO),2025Q3,,,,2025Q3,,150,19363.0,34018.0,51868.0
+by_job_quarter,solar,Solar (PRSO),2025Q4,,,,2025Q4,,124,11119.0,29614.0,43625.0
+by_job_quarter,solar,Solar (PRSO),2026Q1,,,,2026Q1,,87,8121.0,23370.0,37900.0
+by_job_quarter,solar,Solar (PRSO),2026Q2,,,,2026Q2,,80,6703.0,25562.0,40967.0
+by_job_quarter,solar,Solar (PRSO),2026Q3,,,,2026Q3,,47,5944.0,22360.0,35274.0
+by_job_quarter,solar,Solar (PRSO),2026Q4,,,,2026Q4,,57,5248.0,7382.0,25436.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2023Q1,,,,2023Q1,,379,1070.0,1490.0,1835.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2023Q2,,,,2023Q2,,318,1400.0,1723.0,1956.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2023Q3,,,,2023Q3,,192,1508.0,1800.0,2000.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2023Q4,,,,2023Q4,,180,1478.0,1744.0,2002.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2024Q1,,,,2024Q1,,392,1528.0,1800.0,2080.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2024Q2,,,,2024Q2,,195,1602.0,1839.0,2161.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2024Q3,,,,2024Q3,,270,1616.0,1854.0,2138.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2024Q4,,,,2024Q4,,315,1616.0,1864.0,2206.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025Q1,,,,2025Q1,,507,1595.0,1796.0,2262.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025Q2,,,,2025Q2,,390,1653.0,1934.0,2249.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025Q3,,,,2025Q3,,301,1550.0,1881.0,2250.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025Q4,,,,2025Q4,,404,1636.0,1888.0,2161.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2026Q1,,,,2026Q1,,532,1700.0,1973.0,2245.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2026Q2,,,,2026Q2,,434,1516.0,1985.0,2297.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2026Q3,,,,2026Q3,,283,1700.0,2000.0,2350.0
+by_job_quarter,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2026Q4,,,,2026Q4,,274,1700.0,1982.0,2250.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2025Q2,,,,2025Q2,,219,10000.0,15772.0,30232.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2025Q3,,,,2025Q3,,1125,8080.0,15382.0,30000.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2025Q4,,,,2025Q4,,810,7712.0,14993.0,28543.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2026Q1,,,,2026Q1,,893,8500.0,15560.0,28419.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2026Q2,,,,2026Q2,,992,7921.0,14441.0,24858.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2026Q3,,,,2026Q3,,887,9446.0,16990.0,29127.0
+by_job_quarter,windows_doors_only,Windows and doors only (PRSD),2026Q4,,,,2026Q4,,443,8409.0,15699.0,26966.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,77,9090.0,10499.0,13705.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,East Naples,,,,,2147,7100.0,8725.0,11109.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Everglades area,,,,,11,8100.0,9200.0,11872.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,907,7112.0,9480.0,12505.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Immokalee / Ave Maria,,,,,170,6612.0,8659.0,10737.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Naples (central / coastal),,,,,1111,6976.0,8561.0,10700.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,North Naples,,,,,3573,7957.0,9740.0,12572.0
+trailing_12m_by_job_area_group,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",2025-12 to 2026-11,Unassigned,,,,,6,,,
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,7,,,
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,East Naples,,,,,648,9500.0,12760.0,17225.0
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Everglades area,,,,,1,,,
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,439,8680.0,12500.0,18190.0
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Immokalee / Ave Maria,,,,,223,9112.0,11298.0,15000.0
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Naples (central / coastal),,,,,104,11075.0,17094.0,24888.0
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,North Naples,,,,,371,12270.0,17500.0,25685.0
+trailing_12m_by_job_area_group,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),2025-12 to 2026-11,Unassigned,,,,,20,1000.0,2000.0,2000.0
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,7,,,
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,East Naples,,,,,129,1891.0,2668.0,4650.0
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,67,3244.0,4500.0,5860.0
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,Immokalee / Ave Maria,,,,,5,,,
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,Naples (central / coastal),,,,,79,2492.0,3892.0,4983.0
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,North Naples,,,,,275,2819.0,4314.0,6161.0
+trailing_12m_by_job_area_group,garage_door,Garage door (PRSD),2025-12 to 2026-11,Unassigned,,,,,3,,,
+trailing_12m_by_job_area_group,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,East Naples,,,,,28,21971.0,48460.0,72613.0
+trailing_12m_by_job_area_group,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,24,33750.0,60000.0,71250.0
+trailing_12m_by_job_area_group,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,Naples (central / coastal),,,,,14,26250.0,67500.0,80000.0
+trailing_12m_by_job_area_group,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,North Naples,,,,,67,38206.0,75000.0,100000.0
+trailing_12m_by_job_area_group,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",2025-12 to 2026-11,Unassigned,,,,,3,,,
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,15,50000.0,75000.0,117500.0
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,East Naples,,,,,439,35000.0,65000.0,105250.0
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,Everglades area,,,,,2,,,
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,419,35000.0,50000.0,88634.0
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,Immokalee / Ave Maria,,,,,133,35000.0,46000.0,95000.0
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,Naples (central / coastal),,,,,70,61250.0,80000.0,101750.0
+trailing_12m_by_job_area_group,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",2025-12 to 2026-11,North Naples,,,,,226,70000.0,91100.0,128074.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,26,16027.0,31640.0,61548.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,East Naples,,,,,551,9550.0,17000.0,29188.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Everglades area,,,,,8,,,
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,632,11500.0,16000.0,23500.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Immokalee / Ave Maria,,,,,103,6896.0,10000.0,14000.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Naples (central / coastal),,,,,287,11650.0,19828.0,38000.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,North Naples,,,,,812,22053.0,35894.0,52500.0
+trailing_12m_by_job_area_group,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",2025-12 to 2026-11,Unassigned,,,,,99,28500.0,49959.0,57308.0
+trailing_12m_by_job_area_group,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025-12 to 2026-11,Naples (central / coastal),,,,,1,,,
+trailing_12m_by_job_area_group,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),2025-12 to 2026-11,North Naples,,,,,1,,,
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,9,,,
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,East Naples,,,,,597,9510.0,13332.0,17000.0
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,Everglades area,,,,,4,,,
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,175,9454.0,13675.0,17748.0
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,Immokalee / Ave Maria,,,,,51,9517.0,13000.0,15101.0
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,Naples (central / coastal),,,,,137,6635.0,14611.0,26777.0
+trailing_12m_by_job_area_group,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),2025-12 to 2026-11,North Naples,,,,,586,9364.0,14649.0,23045.0
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,5,,,
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,East Naples,,,,,74,5602.0,16868.0,37250.0
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,85,11880.0,26136.0,43075.0
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,Immokalee / Ave Maria,,,,,38,18659.0,27486.0,38616.0
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,Naples (central / coastal),,,,,46,5024.0,9962.0,25638.0
+trailing_12m_by_job_area_group,solar,Solar (PRSO),2025-12 to 2026-11,North Naples,,,,,65,4980.0,12200.0,36000.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,21,1300.0,1500.0,1837.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,East Naples,,,,,496,1750.0,1991.0,2241.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,158,1421.0,1910.0,2221.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,Immokalee / Ave Maria,,,,,14,2136.0,2286.0,2556.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,Naples (central / coastal),,,,,258,1600.0,1950.0,2181.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,North Naples,,,,,721,1700.0,1993.0,2400.0
+trailing_12m_by_job_area_group,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",2025-12 to 2026-11,Unassigned,,,,,1,,,
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Bonita Springs (Collier portion),,,,,47,9292.0,13500.0,28500.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,East Naples,,,,,805,7115.0,13500.0,21796.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Everglades area,,,,,6,,,
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Golden Gate / Golden Gate Estates,,,,,514,9432.0,16866.0,23812.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Immokalee / Ave Maria,,,,,43,6764.0,11652.0,21752.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Naples (central / coastal),,,,,580,7953.0,14475.0,26970.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,North Naples,,,,,1363,9000.0,16642.0,30849.0
+trailing_12m_by_job_area_group,windows_doors_only,Windows and doors only (PRSD),2025-12 to 2026-11,Unassigned,,,,,119,27844.0,49325.0,64615.0
+by_job_dwelling,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,,condo_or_unit,,,,12608,6606.0,7846.0,9668.0
+by_job_dwelling,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,,single_family_or_duplex,,,,14625,7600.0,9727.0,12749.0
+by_job_dwelling,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,,condo_or_unit,,,,488,5684.0,11365.0,16500.0
+by_job_dwelling,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,,single_family_or_duplex,,,,6633,9225.0,13356.0,20000.0
+by_job_dwelling,garage_door,Garage door (PRSD),,,condo_or_unit,,,,198,1891.0,2458.0,3323.0
+by_job_dwelling,garage_door,Garage door (PRSD),,,single_family_or_duplex,,,,562,3013.0,4500.0,6162.0
+by_job_dwelling,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,,condo_or_unit,,,,78,22000.0,39635.0,65624.0
+by_job_dwelling,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,,single_family_or_duplex,,,,346,30000.0,60000.0,93620.0
+by_job_dwelling,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,,condo_or_unit,,,,97,54574.0,79700.0,126278.0
+by_job_dwelling,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,,single_family_or_duplex,,,,4864,35000.0,60000.0,100000.0
+by_job_dwelling,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,,condo_or_unit,,,,2018,11800.0,20264.0,37000.0
+by_job_dwelling,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,,single_family_or_duplex,,,,10500,12611.0,20900.0,43294.0
+by_job_dwelling,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),,,condo_or_unit,,,,5510,5968.0,11030.0,19767.0
+by_job_dwelling,shutters_doors_windows_combined,Shutters / doors / windows combined permit (PRSD),,,single_family_or_duplex,,,,8494,7500.0,13881.0,24074.0
+by_job_dwelling,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,,condo_or_unit,,,,901,7200.0,11530.0,18475.0
+by_job_dwelling,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,,single_family_or_duplex,,,,1716,9539.0,14000.0,19377.0
+by_job_dwelling,solar,Solar (PRSO),,,condo_or_unit,,,,82,14187.0,21589.0,32649.0
+by_job_dwelling,solar,Solar (PRSO),,,single_family_or_duplex,,,,2243,15003.0,30542.0,48149.0
+by_job_dwelling,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,,condo_or_unit,,,,4490,1531.0,1800.0,2069.0
+by_job_dwelling,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,,single_family_or_duplex,,,,876,1818.0,2154.0,3189.0
+by_job_dwelling,windows_doors_only,Windows and doors only (PRSD),,,condo_or_unit,,,,2183,7400.0,13523.0,24049.0
+by_job_dwelling,windows_doors_only,Windows and doors only (PRSD),,,single_family_or_duplex,,,,3186,9005.0,17171.0,30362.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,"Naples (34103, Park Shore / Moorings area)",,,,34103,261,6730.0,7600.0,8822.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Naples (34104),,,,34104,1795,6741.0,7800.0,9798.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Naples (34105),,,,34105,1835,6998.0,8627.0,11143.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,North Naples (34108),,,,34108,2939,7450.0,9099.0,11720.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,North Naples (34109),,,,34109,2453,7000.0,8751.0,11500.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,North Naples (34110),,,,34110,3169,7400.0,9000.0,12000.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,East Naples (34112),,,,34112,2484,6613.0,7752.0,9736.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,East Naples (34113),,,,34113,2480,7000.0,8480.0,10700.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,East Naples / south Collier (34114),,,,34114,2324,7000.0,8648.0,11000.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Golden Gate (34116),,,,34116,717,4347.0,6804.0,9528.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Golden Gate (34117),,,,34117,432,7400.0,9318.0,12966.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,North Naples (34119),,,,34119,3646,7464.0,9480.0,12400.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Golden Gate Estates (34120),,,,34120,1900,7495.0,9323.0,12092.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,"Bonita Springs, Collier portion (34134)",,,,34134,315,8000.0,9800.0,14415.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Everglades City (34139),,,,34139,12,10246.0,11562.0,12153.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Goodland (34140),,,,34140,23,7000.0,7500.0,9474.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Immokalee / Ave Maria (34142),,,,34142,408,6971.0,8778.0,10748.0
+by_job_zip,ac_replacement,"AC / mechanical changeout (Mechanical permits, PRAR)",,Unassigned,,,,Unassigned,33,6750.0,7922.0,8040.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,"Naples (34103, Park Shore / Moorings area)",,,,34103,20,6825.0,10500.0,21100.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Naples (34104),,,,34104,170,11000.0,15000.0,21408.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Naples (34105),,,,34105,198,12562.0,18750.0,28818.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,North Naples (34108),,,,34108,185,10000.0,15000.0,25481.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,North Naples (34109),,,,34109,273,14981.0,19560.0,26500.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,North Naples (34110),,,,34110,346,11152.0,17112.0,25000.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,East Naples (34112),,,,34112,441,7900.0,13500.0,17500.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,East Naples (34113),,,,34113,551,6420.0,12000.0,21182.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,East Naples / south Collier (34114),,,,34114,1377,9500.0,12584.0,17000.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Golden Gate (34116),,,,34116,61,10000.0,15000.0,18180.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Golden Gate (34117),,,,34117,202,12000.0,15000.0,20000.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,North Naples (34119),,,,34119,525,12780.0,17587.0,26325.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Golden Gate Estates (34120),,,,34120,1800,7400.0,11875.0,17608.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,"Bonita Springs, Collier portion (34134)",,,,34134,45,9000.0,11130.0,20000.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Immokalee / Ave Maria (34142),,,,34142,839,8800.0,11298.0,15000.0
+by_job_zip,aluminum_screen_enclosure,Aluminum / screen enclosure (PRAS),,Unassigned,,,,Unassigned,83,3000.0,4799.0,12536.0
+by_job_zip,garage_door,Garage door (PRSD),,Naples (34104),,,,34104,60,2481.0,3271.0,4351.0
+by_job_zip,garage_door,Garage door (PRSD),,Naples (34105),,,,34105,52,2651.0,4268.0,6226.0
+by_job_zip,garage_door,Garage door (PRSD),,North Naples (34108),,,,34108,72,2694.0,4184.0,6082.0
+by_job_zip,garage_door,Garage door (PRSD),,North Naples (34109),,,,34109,97,2495.0,3676.0,4983.0
+by_job_zip,garage_door,Garage door (PRSD),,North Naples (34110),,,,34110,113,2815.0,4050.0,5510.0
+by_job_zip,garage_door,Garage door (PRSD),,East Naples (34112),,,,34112,96,1891.0,2036.0,4682.0
+by_job_zip,garage_door,Garage door (PRSD),,East Naples (34113),,,,34113,49,2461.0,3202.0,4660.0
+by_job_zip,garage_door,Garage door (PRSD),,East Naples / south Collier (34114),,,,34114,22,2285.0,3226.0,4102.0
+by_job_zip,garage_door,Garage door (PRSD),,Golden Gate (34116),,,,34116,20,3325.0,4310.0,5347.0
+by_job_zip,garage_door,Garage door (PRSD),,Golden Gate (34117),,,,34117,26,2316.0,3354.0,5192.0
+by_job_zip,garage_door,Garage door (PRSD),,North Naples (34119),,,,34119,75,3870.0,4987.0,8465.0
+by_job_zip,garage_door,Garage door (PRSD),,Golden Gate Estates (34120),,,,34120,55,3006.0,4500.0,5818.0
+by_job_zip,garage_door,Garage door (PRSD),,"Bonita Springs, Collier portion (34134)",,,,34134,10,2488.0,4441.0,4989.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Naples (34104),,,,34104,11,41500.0,64000.0,80500.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Naples (34105),,,,34105,28,33750.0,64946.0,93225.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,North Naples (34108),,,,34108,69,33838.0,70000.0,123619.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,North Naples (34109),,,,34109,32,42500.0,79275.0,96833.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,North Naples (34110),,,,34110,48,22680.0,69374.0,100000.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,East Naples (34112),,,,34112,16,33750.0,56000.0,97456.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,East Naples (34113),,,,34113,29,32000.0,57900.0,75000.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,East Naples / south Collier (34114),,,,34114,26,16250.0,39000.0,66475.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Golden Gate (34116),,,,34116,10,25000.0,28000.0,42992.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Golden Gate (34117),,,,34117,15,15000.0,35000.0,51927.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,North Naples (34119),,,,34119,54,35150.0,56000.0,85000.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Golden Gate Estates (34120),,,,34120,58,25000.0,55994.0,88850.0
+by_job_zip,pool_alteration_resurfacing,"Pool alteration / resurfacing (Pool permits, PRSPL, Alteration/Remodel)",,Unassigned,,,,Unassigned,17,18500.0,33059.0,42000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,"Naples (34103, Park Shore / Moorings area)",,,,34103,54,50000.0,70000.0,85000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Naples (34104),,,,34104,78,50000.0,75000.0,94750.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Naples (34105),,,,34105,108,69500.0,96500.0,119896.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,North Naples (34108),,,,34108,398,55928.0,80000.0,120000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,North Naples (34109),,,,34109,146,77981.0,100000.0,134211.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,North Naples (34110),,,,34110,177,50000.0,84000.0,110000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,East Naples (34112),,,,34112,291,35000.0,58000.0,93142.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,East Naples (34113),,,,34113,261,35000.0,35000.0,80000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,East Naples / south Collier (34114),,,,34114,978,35000.0,59050.0,103982.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Golden Gate (34116),,,,34116,56,43750.0,64500.0,99349.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Golden Gate (34117),,,,34117,236,25000.0,58650.0,81125.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,North Naples (34119),,,,34119,255,69000.0,100000.0,129456.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Golden Gate Estates (34120),,,,34120,1256,35000.0,50000.0,90000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,"Bonita Springs, Collier portion (34134)",,,,34134,53,50000.0,86000.0,149700.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Immokalee / Ave Maria (34142),,,,34142,521,35000.0,50000.0,95000.0
+by_job_zip,pool_new_construction,"New pool construction (Pool permits, PRSPL, New Construction / Accessory / Addition)",,Unassigned,,,,Unassigned,81,35000.0,55000.0,92000.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,"Naples (34102, downtown / south of downtown)",,,,34102,11,9074.0,21012.0,22000.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,"Naples (34103, Park Shore / Moorings area)",,,,34103,170,12000.0,16400.0,21550.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Naples (34104),,,,34104,800,13000.0,19770.0,32300.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Naples (34105),,,,34105,527,18000.0,38528.0,64232.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,North Naples (34108),,,,34108,833,14000.0,23302.0,51687.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,North Naples (34109),,,,34109,889,22875.0,38500.0,55000.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,North Naples (34110),,,,34110,1099,17000.0,32500.0,62394.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,East Naples (34112),,,,34112,1083,11500.0,17785.0,24000.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,East Naples (34113),,,,34113,706,10680.0,19900.0,46851.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,East Naples / south Collier (34114),,,,34114,731,8300.0,10500.0,35511.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Golden Gate (34116),,,,34116,1147,10985.0,15000.0,20725.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Golden Gate (34117),,,,34117,792,11492.0,16500.0,22916.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,North Naples (34119),,,,34119,1444,28780.0,42000.0,67825.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Golden Gate Estates (34120),,,,34120,1327,12509.0,17800.0,29938.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,"Bonita Springs, Collier portion (34134)",,,,34134,159,16764.0,26400.0,62000.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Chokoloskee (34138),,,,34138,14,4937.0,8250.0,11525.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Everglades City (34139),,,,34139,17,9300.0,13700.0,18795.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Goodland (34140),,,,34140,15,12450.0,14000.0,21250.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Immokalee / Ave Maria (34142),,,,34142,522,8600.0,11000.0,16887.0
+by_job_zip,roof_replacement,"Roof replacement (Roof / Reroof permits, PRRF)",,Unassigned,,,,Unassigned,229,22000.0,45265.0,65000.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,"Naples (34103, Park Shore / Moorings area)",,,,34103,13,5250.0,10950.0,15310.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Naples (34104),,,,34104,81,5006.0,6635.0,10177.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Naples (34105),,,,34105,145,7729.0,16950.0,32000.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,North Naples (34108),,,,34108,167,10182.0,15420.0,25005.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,North Naples (34109),,,,34109,186,7688.0,11446.0,18683.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,North Naples (34110),,,,34110,297,8254.0,14000.0,24541.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,East Naples (34112),,,,34112,195,7266.0,11000.0,14286.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,East Naples (34113),,,,34113,240,8875.0,11689.0,15515.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,East Naples / south Collier (34114),,,,34114,537,10333.0,14626.0,19000.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Golden Gate (34116),,,,34116,21,6841.0,10550.0,19251.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Golden Gate (34117),,,,34117,16,7410.0,11225.0,19666.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,North Naples (34119),,,,34119,313,8560.0,13593.0,20000.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Golden Gate Estates (34120),,,,34120,288,9699.0,14328.0,18050.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,"Bonita Springs, Collier portion (34134)",,,,34134,18,7340.0,15000.0,32711.0
+by_job_zip,shutters_storm_protection,Shutters / storm protection / screening systems (PRSD),,Immokalee / Ave Maria (34142),,,,34142,95,8976.0,11000.0,14916.0
+by_job_zip,solar,Solar (PRSO),,"Naples (34103, Park Shore / Moorings area)",,,,34103,21,19655.0,26861.0,46957.0
+by_job_zip,solar,Solar (PRSO),,Naples (34104),,,,34104,140,5603.0,23256.0,36564.0
+by_job_zip,solar,Solar (PRSO),,Naples (34105),,,,34105,66,4985.0,25311.0,44800.0
+by_job_zip,solar,Solar (PRSO),,North Naples (34108),,,,34108,73,19614.0,40157.0,60844.0
+by_job_zip,solar,Solar (PRSO),,North Naples (34109),,,,34109,78,5734.0,29551.0,50652.0
+by_job_zip,solar,Solar (PRSO),,North Naples (34110),,,,34110,93,4972.0,21000.0,39778.0
+by_job_zip,solar,Solar (PRSO),,East Naples (34112),,,,34112,172,7765.0,24710.0,39481.0
+by_job_zip,solar,Solar (PRSO),,East Naples (34113),,,,34113,218,6577.0,31391.0,48179.0
+by_job_zip,solar,Solar (PRSO),,East Naples / south Collier (34114),,,,34114,170,12356.0,25955.0,39847.0
+by_job_zip,solar,Solar (PRSO),,Golden Gate (34116),,,,34116,222,24987.0,41518.0,57830.0
+by_job_zip,solar,Solar (PRSO),,Golden Gate (34117),,,,34117,151,23072.0,36120.0,56944.0
+by_job_zip,solar,Solar (PRSO),,North Naples (34119),,,,34119,189,5970.0,29315.0,51190.0
+by_job_zip,solar,Solar (PRSO),,Golden Gate Estates (34120),,,,34120,438,17624.0,32923.0,49459.0
+by_job_zip,solar,Solar (PRSO),,"Bonita Springs, Collier portion (34134)",,,,34134,18,11795.0,27295.0,35323.0
+by_job_zip,solar,Solar (PRSO),,Immokalee / Ave Maria (34142),,,,34142,271,20711.0,29655.0,43946.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,"Naples (34103, Park Shore / Moorings area)",,,,34103,68,1549.0,1810.0,1985.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Naples (34104),,,,34104,410,1558.0,1800.0,2100.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Naples (34105),,,,34105,337,1616.0,1886.0,2108.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,North Naples (34108),,,,34108,935,1576.0,1900.0,2361.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,North Naples (34109),,,,34109,412,1567.0,1850.0,2200.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,North Naples (34110),,,,34110,776,1513.0,1819.0,2200.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,East Naples (34112),,,,34112,834,1536.0,1777.0,2000.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,East Naples (34113),,,,34113,407,1650.0,1866.0,2207.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,East Naples / south Collier (34114),,,,34114,315,1658.0,1916.0,2204.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Golden Gate (34116),,,,34116,137,1400.0,1400.0,1840.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Golden Gate (34117),,,,34117,29,1791.0,2000.0,2342.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,North Naples (34119),,,,34119,425,1670.0,1917.0,2240.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Golden Gate Estates (34120),,,,34120,211,1679.0,1971.0,2345.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,"Bonita Springs, Collier portion (34134)",,,,34134,35,1500.0,1654.0,2062.0
+by_job_zip,water_heater_replacement,"Water heater replacement (Plumbing permits, PRWH)",,Immokalee / Ave Maria (34142),,,,34142,29,1975.0,2234.0,2628.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,"Naples (34103, Park Shore / Moorings area)",,,,34103,46,9074.0,13541.0,18558.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Naples (34104),,,,34104,442,7724.0,12900.0,22510.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Naples (34105),,,,34105,394,8456.0,16610.0,28975.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,North Naples (34108),,,,34108,502,9336.0,18317.0,43797.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,North Naples (34109),,,,34109,477,9781.0,20156.0,37000.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,North Naples (34110),,,,34110,564,8369.0,15342.0,28309.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,East Naples (34112),,,,34112,538,6581.0,12945.0,21000.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,East Naples (34113),,,,34113,369,6965.0,12000.0,21000.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,East Naples / south Collier (34114),,,,34114,279,7099.0,13454.0,23902.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Golden Gate (34116),,,,34116,232,8487.0,14552.0,20000.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Golden Gate (34117),,,,34117,169,10500.0,18230.0,29521.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,North Naples (34119),,,,34119,650,9500.0,17505.0,30120.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Golden Gate Estates (34120),,,,34120,416,9172.0,16266.0,26040.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,"Bonita Springs, Collier portion (34134)",,,,34134,62,10100.0,15456.0,34000.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Immokalee / Ave Maria (34142),,,,34142,68,6837.0,12625.0,20482.0
+by_job_zip,windows_doors_only,Windows and doors only (PRSD),,Unassigned,,,,Unassigned,151,15866.0,44000.0,60267.0
