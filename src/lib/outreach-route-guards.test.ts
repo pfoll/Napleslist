@@ -56,6 +56,27 @@ describe("outreach email and phone format", () => {
     assert.equal(emailRecipientAddress("(239) 555-0100"), null);
     assert.equal(emailRecipientAddress("not-an-email"), null);
   });
+
+  it("rejects malformed email shapes", () => {
+    for (const value of [
+      "desk@",
+      "@example.com",
+      "desk@example",
+      "desk example.com",
+      "desk@@example.com",
+      "Front Desk <desk@>",
+      "not-an-email",
+    ]) {
+      assert.equal(isValidEmail(value), false, value);
+      assert.equal(emailRecipientAddress(value), null, value);
+    }
+  });
+
+  it("rejects malformed phone shapes", () => {
+    for (const value of ["123", "ext", "N/A", "abc-defg", "12-34"]) {
+      assert.equal(isPhoneLike(value), false, value);
+    }
+  });
 });
 
 describe("HEY draft recipient guard", () => {
@@ -63,6 +84,19 @@ describe("HEY draft recipient guard", () => {
     const response = await heyDraftPost(
       adminRequest("http://localhost/api/actions/hey-draft", {
         to: "(239) 555-0100",
+        subject: "Founding seat",
+        body: "Hello",
+      }),
+    );
+    assert.equal(response.status, 400);
+    const payload = (await response.json()) as { error?: string };
+    assert.match(payload.error ?? "", /valid email/i);
+  });
+
+  it("rejects a malformed email recipient", async () => {
+    const response = await heyDraftPost(
+      adminRequest("http://localhost/api/actions/hey-draft", {
+        to: "desk@",
         subject: "Founding seat",
         body: "Hello",
       }),
@@ -106,14 +140,34 @@ describe("deliverable channel guard", () => {
     assert.equal(response.status, 400);
   });
 
+  it("rejects a malformed email on an email draft", async () => {
+    const response = await deliverablesPost(
+      adminRequest("http://localhost/api/deliverables", {
+        exceptionId,
+        action: "save_edits",
+        deliverable: {
+          channel: "email",
+          to: "desk@",
+          subject: "Draft",
+          body: "Hello",
+        },
+      }),
+    );
+    assert.equal(response.status, 400);
+    const payload = (await response.json()) as { error?: string };
+    assert.match(payload.error ?? "", /valid email/i);
+  });
+
   it("rejects saving a non-email draft to HEY", async () => {
+    // Empty `to` so format checks do not mask the channel guard: without it,
+    // an SMS save_hey_draft would return 200.
     const response = await deliverablesPost(
       adminRequest("http://localhost/api/deliverables", {
         exceptionId,
         action: "save_hey_draft",
         deliverable: {
           channel: "sms",
-          to: "(239) 555-0100",
+          to: "",
           subject: "",
           body: "Hello",
         },
@@ -132,6 +186,24 @@ describe("deliverable channel guard", () => {
         deliverable: {
           channel: "sms",
           to: "desk@example.com",
+          subject: "",
+          body: "Hello",
+        },
+      }),
+    );
+    assert.equal(response.status, 400);
+    const payload = (await response.json()) as { error?: string };
+    assert.match(payload.error ?? "", /phone number/i);
+  });
+
+  it("rejects a malformed phone on an SMS draft", async () => {
+    const response = await deliverablesPost(
+      adminRequest("http://localhost/api/deliverables", {
+        exceptionId,
+        action: "save_edits",
+        deliverable: {
+          channel: "sms",
+          to: "123",
           subject: "",
           body: "Hello",
         },
