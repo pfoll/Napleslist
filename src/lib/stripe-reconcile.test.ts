@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import * as fc from "fast-check";
 import {
+  PROCESSED_EVENT_TTL_SECONDS,
   createMemoryBillingDedupeStore,
   setBillingDedupeStoreForTests,
 } from "@/lib/stripe-billing-store";
@@ -208,6 +209,29 @@ describe("runStripeReconcile refund synthesis invariant", () => {
     assert.equal(refunds.length, 1);
     assert.equal(refunds[0]?.id, "re_repeat");
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 9900);
+  });
+
+  it("stores the daily reconcile checkpoint with the 40-day processed TTL", async () => {
+    const store = createMemoryBillingDedupeStore();
+    setBillingDedupeStoreForTests(store);
+    process.env.STRIPE_RESTRICTED_KEY = "rk_test_reconcile_mock";
+    installStripeFetchMock({
+      charges: [],
+      refunds: [],
+      disputes: [],
+      subscriptions: [],
+    });
+
+    const checkedAt = new Date("2026-12-30T12:00:00Z");
+    const report = await runStripeReconcile(process.env, checkedAt);
+    assert.equal(report.status, "ok");
+    const checkpointId = `reconcile:${report.checkedAt.slice(0, 10)}`;
+    const checkpoint = await store.getEvent(checkpointId);
+    assert.equal(checkpoint?.state, "processed");
+    assert.equal(
+      await store.getEventTtlSeconds(checkpointId),
+      PROCESSED_EVENT_TTL_SECONDS,
+    );
   });
 
   it("overlapping webhook refund and reconcile (Promise.all) never double-counts a fully refunded charge", async () => {
