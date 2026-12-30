@@ -139,9 +139,11 @@ export default async function ServiceCategoryPage({
           </nav>
           <p className="eyebrow mt-6">Naples home services</p>
           <h1 className="mt-3 max-w-4xl font-serif text-5xl md:text-6xl">
-            {category === HOME_WATCH_CATEGORY
-              ? "Naples Home Watch Services"
-              : `${category} Pros in Naples, FL`}
+            {upgrade?.h1
+              ? upgrade.h1
+              : category === HOME_WATCH_CATEGORY
+                ? "Naples Home Watch Services"
+                : `${category} Pros in Naples, FL`}
           </h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
             {categoryPageIntro(category)}
