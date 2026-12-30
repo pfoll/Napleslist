@@ -35,7 +35,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          # Pin past 22.21.0 (studio-dates child import fails there). Engines require >=22.21.
+          # CI pins 22.24.0. Engines stay >=22.21.0; the studio-dates probe passes there.
           node-version: "22.24.0"
           cache: npm
 

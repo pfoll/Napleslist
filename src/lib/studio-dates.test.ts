@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -27,10 +28,13 @@ const STUDIO_DATES_URL = pathToFileURL(
 ).href;
 
 function runDateProbe(timeZone: string) {
-  // Import via absolute file URL and an absolute tsx loader path. Relative
-  // imports from node -e and bare `--import tsx` both fail outside the repo
-  // module graph (for example when cwd or NODE_PATH changes).
-  const script = `
+  // Node 22.21 does not expose named exports from a .ts module when the importer
+  // is `node -e`. A real module file imports formatCalendarDate correctly.
+  const dir = mkdtempSync(join(tmpdir(), "studio-dates-"));
+  const probe = join(dir, "probe.mjs");
+  writeFileSync(
+    probe,
+    `
     import {
       formatCalendarDate,
       todayIso,
@@ -43,10 +47,12 @@ function runDateProbe(timeZone: string) {
       formatted: formatCalendarDate("2026-12-28"),
       naive,
     }));
-  `;
+  `,
+    "utf8",
+  );
   const result = spawnSync(
     process.execPath,
-    ["--import", TSX_LOADER, "--input-type=module", "-e", script],
+    ["--import", TSX_LOADER, probe],
     {
       cwd: process.cwd(),
       encoding: "utf8",
