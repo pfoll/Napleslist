@@ -35,7 +35,7 @@ describe("sitemap and robots", () => {
     assert.ok(urls.includes("https://napleslist.com/price-index"));
     assert.ok(urls.includes("https://napleslist.com/services/category/water-damage-restoration"));
     assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
-    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
+    assert.ok(urls.includes("https://napleslist.com/services/category/roofing"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/1"));
     assert.ok(urls.includes("https://napleslist.com/newsletter/2"));
     assert.ok(urls.includes("https://napleslist.com/neighborhoods"));
@@ -90,7 +90,7 @@ describe("sitemap and robots", () => {
 
   it("keeps empty noindex category pages out of the sitemap", () => {
     const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
-    assert.equal(categoryPageShouldNoindex("Roofing", 0), true);
+    assert.equal(categoryPageShouldNoindex("Roofing", 0), false);
     assert.equal(categoryPageShouldNoindex("Pest Control", 0), true);
     assert.equal(
       categoryPageShouldNoindex(
@@ -99,14 +99,14 @@ describe("sitemap and robots", () => {
       ),
       false,
     );
-    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
+    assert.ok(urls.includes("https://napleslist.com/services/category/roofing"));
     assert.ok(urls.includes("https://napleslist.com/services/category/pest-control"));
 
     // Sitemap URLs and category robots must stay consistent: every empty
     // licensed-trade hub that renders noindex is absent from the sitemap, and
     // every category that stays in the sitemap would not render noindex.
     const roofingInSitemap = urls.some((url) => url.endsWith("/services/category/roofing"));
-    assert.equal(roofingInSitemap, false);
+    assert.equal(roofingInSitemap, true);
     assert.equal(robotsConfig().sitemap, "https://napleslist.com/sitemap.xml");
   });
 

@@ -349,7 +349,7 @@ describe("release 1 referral, pest, seal, and merge", () => {
       "https://napleslist.com/services/pest-control-of-naples?utm_source=napleslist&utm_medium=share&utm_campaign=pest-control-of-naples",
     );
     const urls = buildSitemapEntries(seedVendors).map((entry) => entry.url);
-    assert.equal(urls.includes("https://napleslist.com/services/category/roofing"), false);
+    assert.ok(urls.includes("https://napleslist.com/services/category/roofing"));
   });
 
   it("renders bold legal links instead of raw markdown", () => {

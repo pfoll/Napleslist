@@ -10,6 +10,7 @@ export const TRADE_CATEGORIES = [
   "Remodeling",
   "Tree Services",
   "Electrical",
+  "Roofing",
 ] as const;
 
 export type TradeCategory = (typeof TRADE_CATEGORIES)[number];

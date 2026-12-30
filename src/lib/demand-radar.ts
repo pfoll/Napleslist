@@ -112,6 +112,7 @@ const TRADE_ALIASES: Record<TradeCategory, string[]> = {
   Remodeling: ["remodel", "remodeling", "renovation", "kitchen", "bath"],
   "Tree Services": ["tree", "arbor", "stump"],
   Electrical: ["electrical", "electrician", "electric"],
+  Roofing: ["roofing", "roofer", "roof repair", "roof replacement", "reroof"],
 };
 
 const globalRadar = globalThis as typeof globalThis & {

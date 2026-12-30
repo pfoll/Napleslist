@@ -4,6 +4,7 @@ import {
   getCategoryPageUpgrade,
 } from "@/data/category-page-upgrades";
 import { listCategoryGuides } from "@/data/category-guides";
+import { listPriceIndexAreaPages } from "@/data/price-index-area-pages-v1";
 import { listHomeownerGuides } from "@/lib/guides";
 import { publishedNewsletterIssues } from "@/lib/newsletter";
 import {
@@ -17,6 +18,7 @@ import {
   listingInternalLinks,
 } from "@/lib/internal-linking";
 import { selectNeighborhoodVendors } from "@/lib/neighborhood-match";
+import { PRICE_INDEX_RELATED_LINKS } from "@/lib/price-index";
 import { buildSitemapEntries, categoryPageShouldNoindex } from "@/lib/seo";
 import type { Vendor } from "@/lib/types";
 
@@ -126,6 +128,28 @@ export function staticInboundEdges(): Array<{ from: string; to: string }> {
 
   for (const issue of publishedNewsletterIssues()) {
     edges.push({ from: "/newsletter", to: `/newsletter/${issue.slug}` });
+  }
+
+  for (const page of listPriceIndexAreaPages()) {
+    edges.push({ from: "/price-index", to: page.path });
+    if (page.categoryHref) {
+      edges.push({ from: page.categoryHref, to: page.path });
+    }
+    edges.push({ from: page.path, to: "/price-index" });
+    edges.push({ from: page.path, to: page.guideHref });
+    if (page.categoryHref) {
+      edges.push({ from: page.path, to: page.categoryHref });
+    }
+  }
+
+  for (const group of PRICE_INDEX_RELATED_LINKS) {
+    if (group.categoryHref) {
+      edges.push({ from: "/price-index", to: group.categoryHref });
+      edges.push({ from: group.categoryHref, to: "/price-index" });
+    }
+    for (const guide of group.guides) {
+      edges.push({ from: "/price-index", to: guide.href });
+    }
   }
 
   return edges;
