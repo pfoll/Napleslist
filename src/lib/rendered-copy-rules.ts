@@ -15,7 +15,7 @@ const ASSOCIATION_RE =
 const BARE_FIRST_PERSON_RE = /\bI\b/;
 /**
  * Plain-text-only exemption: the exact vendor business name (ASCII or curly
- * apostrophe), matched as a whole token — not a prefix.
+ * apostrophe), matched as a whole token, not a prefix.
  */
 const PLAIN_TEXT_VENDOR_PATRICK_RE =
   /\bPatrick(?:'|’)s Remodeling And More LLC\b/gi;
@@ -90,7 +90,7 @@ export function pathKind(pathname: string): {
   return { isBriarwoodHub, isFounderSurface, isPlainText };
 }
 
-/** Main HTML association matcher — same as main. */
+/** Main HTML association matcher, same as main. */
 export function sectionHasAssociation(section: string): boolean {
   return ASSOCIATION_RE.test(section) || BARE_FIRST_PERSON_RE.test(section);
 }
