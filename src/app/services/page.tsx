@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PresentingSponsorCard } from "@/components/site/PresentingSponsorCard";
 import { PublicShell } from "@/components/site/PublicShell";
 import { ServicesDirectory } from "@/components/site/ServicesDirectory";
-import { listNeighborhoods } from "@/data/neighborhoods";
+import { listCrossLinkNeighborhoods } from "@/data/neighborhoods";
 import { activeServiceCategories, categoryToSlug } from "@/lib/category-slug";
 import {
   buildBreadcrumbJsonLd,
@@ -30,7 +30,7 @@ export default async function ServicesPage({
   const { q } = await searchParams;
   const vendors = await getCachedPublicVendors();
   const categories = activeServiceCategories(vendors);
-  const neighborhoods = listNeighborhoods();
+  const neighborhoods = listCrossLinkNeighborhoods();
   const collectionLd = servicesCollectionJsonLd(categories, vendors as Vendor[]);
   const breadcrumbLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
