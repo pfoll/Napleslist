@@ -150,7 +150,7 @@ describe("home watch category route", () => {
     assert.equal(llms.includes(categoryUrl), true);
     assert.equal(llmsFull.includes(`Canonical category: ${categoryUrl}`), true);
     assert.equal(
-      llmsFull.includes("No public vetted pros are listed in this category yet.") ||
+      llmsFull.includes("No public pros are listed in this category yet.") ||
         vendorsInCategory(vendors, HOME_WATCH_CATEGORY).length > 0,
       true,
     );

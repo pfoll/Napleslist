@@ -102,7 +102,7 @@ try {
     "/with/demo missing co-branding line",
   );
   assert(
-    demoHtml.includes("New Naples homeowner vetted short list") ||
+    demoHtml.includes("New Naples homeowner short list") ||
       demoHtml.includes("First 90 days"),
     "/with/demo missing First-90-Day shortlist",
   );

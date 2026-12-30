@@ -175,8 +175,8 @@ export default async function NeighborhoodPage({
             </h2>
             <p className="mt-3 max-w-3xl text-[var(--muted)]">
               {categoryFallback
-                ? `No public listings currently name ${neighborhood.name} in their service area. These vetted Naples List pros cover the trades homeowners call most here.`
-                : `A short list for this neighborhood: claimed featured memberships first when a seat is filled, then vetted public listings in the trades ${neighborhood.name} houses actually call.`}
+                ? `No public listings currently name ${neighborhood.name} in their service area. These Naples List pros cover the trades homeowners call most here.`
+                : `A short list for this neighborhood: claimed featured memberships first when a seat is filled, then public listings in the trades ${neighborhood.name} houses actually call.`}
             </p>
             <div className="mt-4 grid gap-5">
               {vendors.map((vendor) => (
