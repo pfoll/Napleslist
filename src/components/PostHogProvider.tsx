@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { PartnerRefCapture } from "@/components/site/PartnerRefCapture";
 import {
   captureForVendorsView,
   capturePostHogPageview,
@@ -40,5 +41,10 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
-  return children;
+  return (
+    <>
+      <PartnerRefCapture />
+      {children}
+    </>
+  );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { submitApplication } from "@/lib/leads";
+import { normalizePartnerRef, readPartnerRefFromCookieHeader } from "@/lib/partner-ref";
 import { guardPublicPost } from "@/lib/public-post-guard";
 import { runStorageAware } from "@/lib/storage-http";
 
@@ -15,6 +16,7 @@ const schema = z.object({
   message: z.string().min(1),
   smsConsent: z.boolean().optional(),
   smsConsentForm: z.string().optional(),
+  partnerRef: z.string().max(40).optional(),
 });
 
 export async function POST(request: Request) {
@@ -25,8 +27,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid application" }, { status: 400 });
   }
   return runStorageAware(async () => {
+    const partnerRef =
+      normalizePartnerRef(parsed.data.partnerRef) ??
+      readPartnerRefFromCookieHeader(request.headers.get("cookie"));
     const { application } = await submitApplication({
       ...parsed.data,
+      partnerRef,
       smsConsent: parsed.data.smsConsent === true,
       smsConsentForm: parsed.data.smsConsentForm ?? parsed.data.kind,
       smsConsentAt: new Date().toISOString(),

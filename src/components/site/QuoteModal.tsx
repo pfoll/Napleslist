@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { captureVendorQuoteSubmit } from "@/lib/posthog-client";
+import { readPersistedPartnerRef } from "@/lib/partner-ref-client";
 
 type QuoteModalProps = {
   vendorSlug: string;
@@ -38,6 +39,7 @@ export function QuoteModal({
         company_website: form.get("company_website"),
         smsConsent: form.get("smsConsent") === "on",
         smsConsentForm: "quote-request",
+        partnerRef: readPersistedPartnerRef() ?? undefined,
       }),
     });
     setStatus(response.ok ? "ok" : "error");

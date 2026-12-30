@@ -8,7 +8,8 @@ import {
   referralAdminVendorRows,
 } from "@/lib/referral-snapshot";
 import { vendorShareListingUrl } from "@/lib/referral-tracking";
-import { listVendors } from "@/lib/store";
+import { listApplications, listVendors } from "@/lib/store";
+import { listHoaPartners } from "@/data/hoa-partners";
 
 export default async function AdminReferralsPage() {
   if (!(await requireStudioPage())) return null;
@@ -21,6 +22,27 @@ export default async function AdminReferralsPage() {
     storageError = true;
   }
   const vendors = await listVendors().catch(() => []);
+  const applications = await listApplications().catch(() => []);
+  const partnerRows = listHoaPartners().map((partner) => {
+    const attributed = applications.filter(
+      (application) => application.partnerRef === partner.code,
+    );
+    return {
+      ...partner,
+      quotes: attributed.filter((row) => row.kind === "quote-request").length,
+      claims: attributed.filter((row) => row.kind === "claim-listing").length,
+      applications: attributed.filter((row) => row.kind === "vendor-application").length,
+      total: attributed.length,
+    };
+  });
+  const unknownPartnerRefs = [
+    ...new Set(
+      applications
+        .map((application) => application.partnerRef)
+        .filter((code): code is string => Boolean(code))
+        .filter((code) => !partnerRows.some((partner) => partner.code === code)),
+    ),
+  ];
   const vendorRows = referralAdminVendorRows(
     vendors.map((vendor) => ({
       id: vendor.id,
@@ -71,6 +93,44 @@ export default async function AdminReferralsPage() {
           </section>
         </>
       )}
+
+      <section className="card overflow-x-auto p-6">
+        <h2 className="font-serif text-3xl">Partner ref breakdown</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Counts quote, claim, and application submissions that carried a partnerRef from a community partner page.
+        </p>
+        <table className="mt-4 w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th className="py-2">Partner</th>
+              <th className="py-2">Code</th>
+              <th className="py-2">Status</th>
+              <th className="py-2">Quotes</th>
+              <th className="py-2">Claims</th>
+              <th className="py-2">Applications</th>
+              <th className="py-2">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {partnerRows.map((partner) => (
+              <tr key={partner.slug} className="border-t border-[var(--border)]">
+                <td className="py-2">{partner.name}</td>
+                <td className="py-2">{partner.code}</td>
+                <td className="py-2">{partner.status}</td>
+                <td className="py-2">{partner.quotes}</td>
+                <td className="py-2">{partner.claims}</td>
+                <td className="py-2">{partner.applications}</td>
+                <td className="py-2">{partner.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {unknownPartnerRefs.length ? (
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            Unlisted partner refs in submissions: {unknownPartnerRefs.join(", ")}
+          </p>
+        ) : null}
+      </section>
 
       <section className="card overflow-x-auto p-6">
         <h2 className="font-serif text-3xl">Vendors</h2>

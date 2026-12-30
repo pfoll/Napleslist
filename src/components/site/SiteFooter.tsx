@@ -4,7 +4,11 @@ import { AnalyticsOptOut } from "@/components/site/AnalyticsOptOut";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { listNeighborhoods } from "@/data/neighborhoods";
 
-export function SiteFooter() {
+export function SiteFooter({
+  hideNeighborhoodLinks = false,
+}: {
+  hideNeighborhoodLinks?: boolean;
+}) {
   const neighborhoods = listNeighborhoods();
 
   return (
@@ -32,19 +36,21 @@ export function SiteFooter() {
             <li><Link href="/newsletter">Wednesday newsletter</Link></li>
           </ul>
         </div>
-        <div>
-          <h2 className="font-serif text-2xl">Neighborhoods</h2>
-          <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
-            <li>
-              <Link href="/neighborhoods">All Naples neighborhoods</Link>
-            </li>
-            {neighborhoods.map((neighborhood) => (
-              <li key={neighborhood.slug}>
-                <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>
+        {hideNeighborhoodLinks ? null : (
+          <div>
+            <h2 className="font-serif text-2xl">Neighborhoods</h2>
+            <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
+              <li>
+                <Link href="/neighborhoods">All Naples neighborhoods</Link>
               </li>
-            ))}
-          </ul>
-        </div>
+              {neighborhoods.map((neighborhood) => (
+                <li key={neighborhood.slug}>
+                  <Link href={`/neighborhoods/${neighborhood.slug}`}>{neighborhood.name}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <h2 className="font-serif text-2xl">Naples List</h2>
           <ul className="mt-4 space-y-2 text-[#f7f1e6]/90">
