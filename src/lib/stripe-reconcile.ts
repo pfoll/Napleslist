@@ -270,7 +270,9 @@ export async function runStripeReconcile(
     type: "reconcile.checkpoint",
     created: Math.floor(now.getTime() / 1000),
     livemode: null,
-    state: "processed",
+    // Claim writes a pending record (5-minute TTL). markProcessed is what
+    // extends the checkpoint to the 40-day processed TTL.
+    state: "pending",
     receivedAt: checkedAt,
   };
   const claimed = await dedupe.claimEvent(checkpoint.id, checkpoint);
