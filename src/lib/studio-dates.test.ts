@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   FOUNDING_CLASS_DATE,
   addCalendarDays,
@@ -18,13 +20,21 @@ import {
 } from "./studio-dates";
 
 const FROZEN_EVENING_ET = "2026-12-29T02:30:00.000Z";
+const requireFromRepo = createRequire(join(process.cwd(), "package.json"));
+const TSX_LOADER = requireFromRepo.resolve("tsx/esm");
+const STUDIO_DATES_URL = pathToFileURL(
+  join(process.cwd(), "src/lib/studio-dates.ts"),
+).href;
 
 function runDateProbe(timeZone: string) {
+  // Import via absolute file URL and an absolute tsx loader path. Relative
+  // imports from node -e and bare `--import tsx` both fail outside the repo
+  // module graph (for example when cwd or NODE_PATH changes).
   const script = `
     import {
       formatCalendarDate,
       todayIso,
-    } from "./src/lib/studio-dates.ts";
+    } from ${JSON.stringify(STUDIO_DATES_URL)};
     const frozen = new Date(${JSON.stringify(FROZEN_EVENING_ET)});
     const naive = new Date("2026-12-28").toLocaleDateString("en-US");
     process.stdout.write(JSON.stringify({
@@ -36,7 +46,7 @@ function runDateProbe(timeZone: string) {
   `;
   const result = spawnSync(
     process.execPath,
-    ["--import", "tsx", "--input-type=module", "-e", script],
+    ["--import", TSX_LOADER, "--input-type=module", "-e", script],
     {
       cwd: process.cwd(),
       encoding: "utf8",
