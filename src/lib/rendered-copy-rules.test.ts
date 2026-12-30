@@ -1,11 +1,35 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import * as fc from "fast-check";
 import {
   findRenderedCopyViolations,
   isGatingRenderedCopyRule,
+  plainTextSectionHasAssociation,
+  sectionHasAssociation,
+  splitRenderableSections,
   stripEarnedSealBlocks,
 } from "./rendered-copy-rules";
 import { privacySha256Hex } from "./privacy-hash";
+
+/** Frozen main HTML association oracle (must stay bit-identical to main). */
+const MAIN_ASSOCIATION_RE =
+  /\b(Patrick|Follen|founder|I live|I'm a|I am a|our home|about me)\b/i;
+const MAIN_BARE_FIRST_PERSON_RE = /\bI\b/;
+const MAIN_BRIARWOOD_RE = /\bbriarwood\b/i;
+
+function mainSectionHasAssociation(section: string): boolean {
+  return (
+    MAIN_ASSOCIATION_RE.test(section) || MAIN_BARE_FIRST_PERSON_RE.test(section)
+  );
+}
+
+function mainHtmlHasBriarwoodAssociation(html: string): boolean {
+  for (const section of splitRenderableSections(html)) {
+    if (!MAIN_BRIARWOOD_RE.test(section)) continue;
+    if (mainSectionHasAssociation(section)) return true;
+  }
+  return false;
+}
 
 describe("rendered copy rules", () => {
   it("allows vetted only inside the earned seal block", () => {
@@ -113,6 +137,153 @@ describe("rendered copy rules", () => {
         (hit) => hit.rule === "briarwood-association",
       ),
       false,
+    );
+  });
+
+  it("HTML gate flags Patrick's home near Briarwood (main matcher)", () => {
+    const planted = `<section><p>Briarwood is shown here. Patrick's home is nearby.</p></section>`;
+    assert.equal(
+      findRenderedCopyViolations("/services", planted).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      true,
+    );
+    assert.equal(mainHtmlHasBriarwoodAssociation(planted), true);
+    assert.equal(sectionHasAssociation("Patrick's home is nearby."), true);
+    assert.equal(mainSectionHasAssociation("Patrick's home is nearby."), true);
+  });
+
+  it("HTML briarwood-association verdict matches the main matcher oracle", () => {
+    const fragmentArb = fc.constantFrom(
+      "notes",
+      "Patrick",
+      "Patrick's home",
+      "Patrick’s home",
+      "Patrick's Remodeling And More LLC",
+      "Patrick’s Remodeling And More LLC",
+      "Patrick's Remodeling And More LLCx",
+      "Follen",
+      "founder",
+      "I live nearby",
+      "our home",
+      "about me",
+      "I called",
+      "safe copy",
+      "Can I get a rebate",
+    );
+    const htmlArb = fc
+      .tuple(fragmentArb, fragmentArb, fc.boolean())
+      .map(([a, b, sameSection]) => {
+        const briarwood = "Briarwood is listed.";
+        if (sameSection) {
+          return `<section><p>${briarwood} ${a} ${b}</p></section>`;
+        }
+        return `<section><p>${briarwood}</p></section><section><p>${a} ${b}</p></section>`;
+      });
+
+    fc.assert(
+      fc.property(htmlArb, (html) => {
+        const verdict = findRenderedCopyViolations("/services", html).some(
+          (hit) => hit.rule === "briarwood-association",
+        );
+        const oracle = mainHtmlHasBriarwoodAssociation(html);
+        // Never looser than main: verdict must equal the frozen main oracle.
+        assert.equal(verdict, oracle);
+      }),
+      { numRuns: 256 },
+    );
+  });
+
+  it("plain-text mode allows a neutral Briarwood neighborhood list", () => {
+    const body = [
+      "## Neighborhood hubs",
+      "",
+      "- [Naples area neighborhoods](https://example.test/neighborhoods)",
+      "- [Pelican Bay](https://example.test/neighborhoods/pelican-bay)",
+      "- [Briarwood](https://example.test/neighborhoods/briarwood)",
+      "- [Port Royal](https://example.test/neighborhoods/port-royal)",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", body).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+  });
+
+  it("plain-text mode allows FAQ Can I lines away from Briarwood", () => {
+    const body = [
+      "## Quick answers",
+      "",
+      "### Can I get a rebate for impact windows in Florida?",
+      "Some Naples homeowners can get help paying for impact windows.",
+      "",
+      "## Neighborhood hubs",
+      "",
+      "- [Briarwood](https://example.test/neighborhoods/briarwood)",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", body).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+  });
+
+  it("plain-text mode exempts only the exact Patrick's Remodeling And More LLC token", () => {
+    const asciiVendor =
+      "Patrick's Remodeling And More LLC serves Briarwood clients.";
+    const curlyVendor =
+      "Patrick’s Remodeling And More LLC serves Briarwood clients.";
+    assert.equal(plainTextSectionHasAssociation(asciiVendor), false);
+    assert.equal(plainTextSectionHasAssociation(curlyVendor), false);
+    assert.equal(
+      findRenderedCopyViolations("/llms-full.txt", asciiVendor).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+    assert.equal(
+      findRenderedCopyViolations("/llms-full.txt", curlyVendor).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      false,
+    );
+
+    // Prefix / non-exact forms are not exempt on plain text.
+    assert.equal(
+      plainTextSectionHasAssociation(
+        "Patrick's Remodeling And More LLCx near Briarwood.",
+      ),
+      true,
+    );
+    assert.equal(
+      plainTextSectionHasAssociation("Patrick's home is near Briarwood."),
+      true,
+    );
+    assert.equal(
+      findRenderedCopyViolations(
+        "/llms.txt",
+        "Briarwood. Patrick's home is nearby.",
+      ).some((hit) => hit.rule === "briarwood-association"),
+      true,
+    );
+  });
+
+  it("mutation: plain-text same-paragraph founder tie with Briarwood must fail", () => {
+    const planted = [
+      "## Notes",
+      "",
+      "Briarwood is listed here. I live nearby and our home is in the gate.",
+      "",
+    ].join("\n");
+    assert.equal(
+      findRenderedCopyViolations("/llms.txt", planted).some(
+        (hit) => hit.rule === "briarwood-association",
+      ),
+      true,
     );
   });
 });
