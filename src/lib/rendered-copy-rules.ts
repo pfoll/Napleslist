@@ -8,12 +8,17 @@ const DINING_RE = /\b(restaurant|dining|dinner|lunch|brunch|eat and drink)\b/i;
 const RATING_RE =
   /aggregateRating|rated\s+\d(?:\.\d+)?\s+stars|\d+\s+Google reviews/i;
 const BRIARWOOD_RE = /\bbriarwood\b/i;
-// Do not treat the vendor name "Patrick's Remodeling..." as a founder tie.
-const NAME_PATRICK_RE = /(?<![A-Za-z])Patrick(?!'s\b|’s\b)(?![A-Za-z])/i;
+/** Main HTML matcher: Patrick matches even inside Patrick's / Patrick’s. */
 const ASSOCIATION_RE =
-  /\b(Follen|founder|I live|I'm a|I am a|our home|about me)\b/i;
+  /\b(Patrick|Follen|founder|I live|I'm a|I am a|our home|about me)\b/i;
 // Case-sensitive so a lowercase "i" in markup does not count as first person.
 const BARE_FIRST_PERSON_RE = /\bI\b/;
+/**
+ * Plain-text-only exemption: the exact vendor business name (ASCII or curly
+ * apostrophe), matched as a whole token — not a prefix.
+ */
+const PLAIN_TEXT_VENDOR_PATRICK_RE =
+  /\bPatrick(?:'|’)s Remodeling And More LLC\b/gi;
 
 export type RenderedCopyViolation = {
   rule: string;
@@ -85,12 +90,19 @@ export function pathKind(pathname: string): {
   return { isBriarwoodHub, isFounderSurface, isPlainText };
 }
 
+/** Main HTML association matcher — same as main. */
 export function sectionHasAssociation(section: string): boolean {
-  return (
-    ASSOCIATION_RE.test(section) ||
-    NAME_PATRICK_RE.test(section) ||
-    BARE_FIRST_PERSON_RE.test(section)
-  );
+  return ASSOCIATION_RE.test(section) || BARE_FIRST_PERSON_RE.test(section);
+}
+
+/**
+ * Plain-text association: scrub the exact vendor business name, then apply
+ * the same HTML matcher. Prefixes such as "Patrick's home" or
+ * "Patrick's Remodeling And More LLCx" are not exempt.
+ */
+export function plainTextSectionHasAssociation(section: string): boolean {
+  const scrubbed = section.replace(PLAIN_TEXT_VENDOR_PATRICK_RE, " ");
+  return sectionHasAssociation(scrubbed);
 }
 
 function briarwoodAssociationWindows(
@@ -99,6 +111,12 @@ function briarwoodAssociationWindows(
 ): string[] {
   if (isPlainText) return splitPlainTextProximityWindows(body);
   return splitRenderableSections(body);
+}
+
+function windowHasAssociation(window: string, isPlainText: boolean): boolean {
+  return isPlainText
+    ? plainTextSectionHasAssociation(window)
+    : sectionHasAssociation(window);
 }
 
 export function findRenderedCopyViolations(
@@ -151,7 +169,7 @@ export function findRenderedCopyViolations(
     if (!isBriarwoodHub) {
       for (const window of briarwoodAssociationWindows(html, isPlainText)) {
         if (!BRIARWOOD_RE.test(window)) continue;
-        if (sectionHasAssociation(window)) {
+        if (windowHasAssociation(window, isPlainText)) {
           violations.push({
             rule: "briarwood-association",
             detail: isPlainText
