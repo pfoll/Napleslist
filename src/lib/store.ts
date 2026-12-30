@@ -19,6 +19,7 @@ import {
 } from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { getStripeRefundGate } from "@/lib/stripe-refund-gate";
+import { getSubmissionIdempotencyStore } from "@/lib/submission-idempotency";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
   normalizeOutreachDeliverable,
@@ -614,20 +615,44 @@ function dropLoadedSnapshot(): void {
   invalidateBlobTextCache(BLOB_PATH);
 }
 
+let mutateCasRetryEnabled = true;
+
+/** Mutation seam: disabling retry must surface loaded-revision CAS conflicts. */
+export function setMutateCasRetryForTests(enabled: boolean): void {
+  mutateCasRetryEnabled = enabled;
+}
+
+/**
+ * Apply a store mutation and persist with loaded-revision CAS.
+ * On conflict, drop the snapshot and retry so the next apply sees the winner.
+ */
 export async function mutateNaplesListState<T>(
   apply: (state: StoreShape) => T,
 ): Promise<T> {
-  await ready();
-  const state = storeSlot().__naplesListStore!;
-  const output = apply(state);
-  await persist(state);
-  return output;
+  const attempts = mutateCasRetryEnabled ? 5 : 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      await ready();
+      const state = storeSlot().__naplesListStore!;
+      const output = apply(state);
+      await persist(state);
+      return output;
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof OpsStoreCompareAndSetConflictError)) throw error;
+      if (!mutateCasRetryEnabled || attempt === attempts - 1) throw error;
+      dropLoadedSnapshot();
+    }
+  }
+  throw lastError;
 }
 
 export function resetNaplesListStoreMemoryForTests(): void {
   storeSlot().__naplesListStore = undefined;
   storeSlot().__naplesListHydrate = undefined;
   storeSlot().__naplesListRevision = undefined;
+  mutateCasRetryEnabled = true;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -757,8 +782,24 @@ export async function updateVendor(
 export async function addApplication(
   application: Application,
 ): Promise<{ application: Application; created: boolean }> {
-  return mutateNaplesListState((state) => {
-    const clientSubmissionId = application.clientSubmissionId?.trim();
+  const clientSubmissionId = application.clientSubmissionId?.trim() || "";
+  const idempotency = getSubmissionIdempotencyStore();
+
+  if (clientSubmissionId) {
+    const existingId = await idempotency.get(clientSubmissionId);
+    if (existingId) {
+      await ready();
+      const existing = storeSlot().__naplesListStore!.applications.find(
+        (item) =>
+          item.id === existingId || item.clientSubmissionId === clientSubmissionId,
+      );
+      if (existing) {
+        return { application: existing, created: false };
+      }
+    }
+  }
+
+  const result = await mutateNaplesListState((state) => {
     if (clientSubmissionId) {
       const existing = state.applications.find(
         (item) => item.clientSubmissionId === clientSubmissionId,
@@ -791,6 +832,28 @@ export async function addApplication(
     }
     return { application: stored, created: true };
   });
+
+  if (result.created && clientSubmissionId) {
+    const claimed = await idempotency.setNx(
+      clientSubmissionId,
+      result.application.id,
+    );
+    if (!claimed) {
+      const winnerId = await idempotency.get(clientSubmissionId);
+      if (winnerId && winnerId !== result.application.id) {
+        await ready();
+        const winner = storeSlot().__naplesListStore!.applications.find(
+          (item) =>
+            item.id === winnerId || item.clientSubmissionId === clientSubmissionId,
+        );
+        if (winner) {
+          return { application: winner, created: false };
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function listQuoteRequests(): Promise<Record<string, number>> {

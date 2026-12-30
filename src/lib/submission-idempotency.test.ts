@@ -10,15 +10,26 @@ import {
 import { resetRateLimitForTests } from "./rate-limit";
 import { resetBlobAccessForTests } from "./blob-access";
 import {
+  addApplication,
   listApplications,
   resetNaplesListStoreMemoryForTests,
 } from "./store";
+import {
+  SUBMISSION_IDEMPOTENCY_TTL_SECONDS,
+  createMemorySubmissionIdempotencyStore,
+  resetSubmissionIdempotencyMemoryForTests,
+  setSubmissionIdempotencyNowForTests,
+  setSubmissionIdempotencyStoreForTests,
+} from "./submission-idempotency";
 
 afterEach(() => {
   resetLeadAlertsForTests();
   resetRateLimitForTests();
   resetBlobAccessForTests();
   resetNaplesListStoreMemoryForTests();
+  resetSubmissionIdempotencyMemoryForTests();
+  setSubmissionIdempotencyStoreForTests(null);
+  setSubmissionIdempotencyNowForTests(null);
   delete process.env.RESEND_API_KEY;
   delete process.env.LEAD_SUBMITTER_EMAIL_ENABLED;
 });
@@ -83,6 +94,72 @@ describe("application submission idempotency", () => {
       assert.equal(source.includes("crypto.randomUUID()"), true);
       assert.equal(source.includes("clientSubmissionId"), true);
     }
+  });
+
+  it("documents a finite TTL bound for separate idempotency keys", () => {
+    assert.equal(SUBMISSION_IDEMPOTENCY_TTL_SECONDS, 7 * 24 * 60 * 60);
+    const source = readFileSync(
+      new URL("./submission-idempotency.ts", import.meta.url),
+      "utf8",
+    );
+    assert.equal(source.includes("SUBMISSION_IDEMPOTENCY_TTL_SECONDS"), true);
+    assert.equal(source.includes("ops:v1:submission:id:"), true);
+  });
+
+  it("expires memory idempotency keys after the TTL bound", async () => {
+    let now = 1_000_000;
+    setSubmissionIdempotencyNowForTests(() => now);
+    const store = createMemorySubmissionIdempotencyStore(60);
+    setSubmissionIdempotencyStoreForTests(store);
+
+    assert.equal(await store.setNx("sub-ttl", "app-1"), true);
+    assert.equal(await store.get("sub-ttl"), "app-1");
+    assert.equal(await store.setNx("sub-ttl", "app-2"), false);
+
+    now += 61_000;
+    assert.equal(await store.get("sub-ttl"), null);
+    assert.equal(await store.setNx("sub-ttl", "app-3"), true);
+    assert.equal(await store.get("sub-ttl"), "app-3");
+  });
+
+  it("replays from the separate key store without scanning for a matching row first", async () => {
+    const store = createMemorySubmissionIdempotencyStore();
+    setSubmissionIdempotencyStoreForTests(store);
+    const clientSubmissionId = crypto.randomUUID();
+
+    const first = await addApplication({
+      id: "app-key-1",
+      createdAt: new Date().toISOString(),
+      kind: "quote-request",
+      name: "Avery Homeowner",
+      email: "avery-key@example.com",
+      phone: "239-555-0100",
+      vendorSlug: "catalyst-air-conditioning",
+      message: "Key-store replay",
+      clientSubmissionId,
+    });
+    assert.equal(first.created, true);
+    assert.equal(await store.get(clientSubmissionId), first.application.id);
+
+    const second = await addApplication({
+      id: "app-key-2",
+      createdAt: new Date().toISOString(),
+      kind: "quote-request",
+      name: "Avery Homeowner",
+      email: "avery-key@example.com",
+      phone: "239-555-0100",
+      vendorSlug: "catalyst-air-conditioning",
+      message: "Key-store replay again",
+      clientSubmissionId,
+    });
+    assert.equal(second.created, false);
+    assert.equal(second.application.id, first.application.id);
+    assert.equal(
+      (await listApplications()).filter(
+        (item) => item.clientSubmissionId === clientSubmissionId,
+      ).length,
+      1,
+    );
   });
 
   it("returns the original application on repeated POSTs without re-notifying", async () => {
