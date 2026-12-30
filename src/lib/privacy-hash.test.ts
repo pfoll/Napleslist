@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +19,10 @@ describe("privacy hash matcher", () => {
     assert.equal(
       privacySha256Hex("Alpha Beta"),
       privacySha256Hex("  alpha,   beta "),
+    );
+    assert.equal(
+      privacySha256Hex("221B Example Lane"),
+      createHash("sha256").update("221b example lane", "utf8").digest("hex"),
     );
   });
 

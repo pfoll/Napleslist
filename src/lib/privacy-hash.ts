@@ -1,7 +1,4 @@
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { sha256Utf8Hex } from "@/lib/privacy-sha256";
 
 /**
  * Privacy scanners compare SHA-256 digests of normalized candidates.
@@ -16,29 +13,6 @@ export const FORBIDDEN_PRIVACY_CONTENT_HASHES = [
   "37843e7091d8c092115909292a12de0128b1077e8f6decfe63d24594166713c1",
 ] as const;
 
-const BINARY_EXTENSIONS = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".webp",
-  ".ico",
-  ".pdf",
-  ".zip",
-  ".gz",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".eot",
-  ".otf",
-  ".mp4",
-  ".mp3",
-  ".wav",
-  ".webm",
-  ".sqlite",
-  ".bin",
-]);
-
 const EMAIL_CANDIDATE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 
 export function normalizePrivacyText(value: string): string {
@@ -50,9 +24,7 @@ export function normalizePrivacyText(value: string): string {
 }
 
 export function privacySha256Hex(value: string): string {
-  return createHash("sha256")
-    .update(normalizePrivacyText(value), "utf8")
-    .digest("hex");
+  return sha256Utf8Hex(normalizePrivacyText(value));
 }
 
 function collectWordAndEmailCandidates(text: string): string[] {
@@ -162,29 +134,4 @@ export function redactForbiddenPrivacyText(
   }
   output += text.slice(cursor);
   return output;
-}
-
-export function isProbablyBinaryPath(relativePath: string): boolean {
-  const lower = relativePath.toLowerCase();
-  const dot = lower.lastIndexOf(".");
-  if (dot < 0) return false;
-  return BINARY_EXTENSIONS.has(lower.slice(dot));
-}
-
-export function listTrackedSourceFiles(repoRoot: string): string[] {
-  const output = execFileSync("git", ["ls-files", "-z"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  });
-  return output
-    .split("\0")
-    .filter(Boolean)
-    .filter((relativePath) => !isProbablyBinaryPath(relativePath))
-    .map((relativePath) => join(repoRoot, relativePath));
-}
-
-export function readTextFileOrNull(path: string): string | null {
-  const buffer = readFileSync(path);
-  if (buffer.includes(0)) return null;
-  return buffer.toString("utf8");
 }
