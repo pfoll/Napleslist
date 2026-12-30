@@ -82,13 +82,40 @@ function startHereLines(): string[] {
   ];
 }
 
+function cheatSheetLines(): string[] {
+  return [
+    "## Homeowner cheat sheet",
+    "",
+    ...LLMS_CHEAT_SHEET_ENTRIES.map(
+      (entry) =>
+        `- [${entry.label}](${absoluteUrl(entry.path)}): ${cleanCopy(entry.description)}`,
+    ),
+    "",
+  ];
+}
+
 type LlmsQuickAnswer = {
   heading: string;
   answer: string;
   slug: string;
 };
 
-const RELEASE_DATE = "2026-12-29";
+const RELEASE_DATE = "2026-12-30";
+
+export const LLMS_CHEAT_SHEET_ENTRIES = [
+  {
+    label: "Naples Homeowner Cheat Sheet",
+    path: "/cheat-sheet",
+    description:
+      "Collier County numbers, sprinkler days, and a short check before you hire.",
+  },
+  {
+    label: "Naples Homeowner Cheat Sheet PDF",
+    path: "/downloads/naples-homeowner-cheat-sheet.pdf",
+    description:
+      "Printable one-page Naples homeowner cheat sheet. No email required.",
+  },
+] as const;
 
 function llmsQuickAnswers(): LlmsQuickAnswer[] {
   const bySlug = new Map(listHomeownerGuides().map((guide) => [guide.slug, guide]));
@@ -205,6 +232,7 @@ export function buildLlmsTxt(
     `Last updated: ${lastUpdated}`,
     "",
     ...startHereLines(),
+    ...cheatSheetLines(),
     ...quickAnswersLines(),
     "## What Naples List Is & Vetting Standard",
     "",
@@ -295,6 +323,7 @@ export function buildLlmsFullTxt(vendors: PublicVendor[]): string {
     `Short index: ${absoluteUrl("/llms.txt")}`,
     "",
     ...startHereLines(),
+    ...cheatSheetLines(),
     "## Homeowner guides",
     "",
   ];

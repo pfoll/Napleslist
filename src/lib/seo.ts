@@ -217,7 +217,24 @@ export function fitMetaDescription(value: string, max = 160, min = 70): string {
   return trimmed;
 }
 
-export function vendorProfileTitle(vendor: Pick<Vendor, "displayName" | "category">): string {
+const VENDOR_PROFILE_SEO: Record<string, { title: string; description: string }> = {
+  "water-damage-naples": {
+    title: "Water Damage Naples | Restoration in Naples, FL",
+    description:
+      "Water Damage Naples handles water cleanup, mitigation, extraction, and mold remediation in Naples, FL. Call (239) 429-0953.",
+  },
+  "hansen-painting-hansen-painting-inc": {
+    title: "Hansen Painting Inc. | Naples Painters Since 1987",
+    description:
+      "Hansen Painting Inc. has served Naples since 1987 with interior, exterior, and cabinet painting in Park Shore, Pelican Bay, Old Naples, and Marco Island.",
+  },
+};
+
+export function vendorProfileTitle(
+  vendor: Pick<Vendor, "slug" | "displayName" | "category">,
+): string {
+  const override = VENDOR_PROFILE_SEO[vendor.slug]?.title?.trim();
+  if (override) return override;
   const name = vendor.displayName.trim();
   const candidates = [
     `${name} | ${vendor.category} in Naples, FL`,
@@ -228,8 +245,13 @@ export function vendorProfileTitle(vendor: Pick<Vendor, "displayName" | "categor
 }
 
 export function vendorProfileDescription(
-  vendor: Pick<Vendor, "displayName" | "category" | "blurb" | "serviceArea" | "address">,
+  vendor: Pick<
+    Vendor,
+    "slug" | "displayName" | "category" | "blurb" | "serviceArea" | "address"
+  >,
 ): string {
+  const override = VENDOR_PROFILE_SEO[vendor.slug]?.description?.trim();
+  if (override) return fitMetaDescription(override, 155);
   const name = vendor.displayName.trim();
   let blurb = vendor.blurb.trim();
   const listedPrefix = new RegExp(
@@ -237,10 +259,10 @@ export function vendorProfileDescription(
     "i",
   );
   blurb = blurb.replace(listedPrefix, "").replace(/\s*Service area:\s*.+$/i, "").trim();
-  let description = fitMetaDescription(`${name}: ${blurb}`);
+  let description = fitMetaDescription(`${name}: ${blurb}`, 155);
   if (metaCharCount(description) < 70) {
     const area = vendor.serviceArea?.trim() || "Naples, FL";
-    description = fitMetaDescription(`${name}: ${blurb} Serving ${area}.`);
+    description = fitMetaDescription(`${name}: ${blurb} Serving ${area}.`, 155);
   }
   return description;
 }

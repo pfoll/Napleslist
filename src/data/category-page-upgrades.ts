@@ -3,6 +3,8 @@ export type CategoryPageUpgrade = {
   title: string;
   description: string;
   intro: string;
+  /** Optional H1 override. When omitted, the page uses the default category heading. */
+  h1?: string;
   quickAnswer: string;
   faqs: Array<{ question: string; answer: string }>;
   relatedGuides: Array<{ label: string; href: string }>;
@@ -16,6 +18,54 @@ export type CategoryPageUpgrade = {
 };
 
 export const CATEGORY_PAGE_UPGRADES: Record<string, CategoryPageUpgrade> = {
+  pool: {
+    slug: "pool",
+    title: "Pool Repairs & Maintenance in Naples, FL | Naples List",
+    description:
+      "Find Naples pool repairs and pool maintenance listings. Compare weekly service, green-to-clean recovery, and equipment repairs for Collier County homes.",
+    h1: "Pool Repairs and Maintenance in Naples, FL",
+    intro:
+      "Naples pool repairs and pool maintenance keep heat, afternoon storms, and summer vacancy from turning a weekly route into a green recovery. Compare weekly service separately from equipment repairs, heater work, and cage issues. Ask what a visit includes, whether chemicals are billed separately, and keep a written summer schedule if the house sits empty.",
+    quickAnswer:
+      "Weekly residential pool service in Naples often lands around $90 to $160 per month, depending on pool size, screen enclosure, and whether chemicals are included. A green-to-clean recovery commonly runs about $250 to $600, and pump, filter, or salt-cell repair is listed at $180 to $1,200. Keep summer service running if the house sits empty.",
+    faqs: [
+      {
+        question: "How much does weekly pool service typically cost in Naples?",
+        answer:
+          "Many residential weekly routes land around $90 to $160 per month, depending on pool size, screen enclosure, and whether chemicals are included.",
+      },
+      {
+        question: "What does it cost to recover a green Naples pool?",
+        answer:
+          "A green-to-clean recovery often runs about $250 to $600, and more if the filter, pump, or surface needs work.",
+      },
+      {
+        question: "Should a snowbird pause pool service for the summer?",
+        answer:
+          "No. Keep a written summer schedule, confirm the pump run time, and ask the tech to check the water after heavy rain. Restarting a neglected pool costs more than keeping it on route.",
+      },
+    ],
+    relatedGuides: [
+      {
+        label: "pool service and repair cost",
+        href: "/guides/pool-service-repair-cost",
+      },
+      {
+        label: "Snowbird house-closing checklist",
+        href: "/guides/snowbird-house-closing-checklist",
+      },
+      {
+        label: "Naples hurricane-season prep checklist",
+        href: "/guides/naples-hurricane-season-prep-checklist",
+      },
+    ],
+    neighborhoods: [
+      { label: "Pelican Bay", href: "/neighborhoods/pelican-bay" },
+      { label: "Park Shore", href: "/neighborhoods/park-shore" },
+      { label: "North Naples", href: "/neighborhoods/north-naples" },
+      { label: "Marco Island", href: "/neighborhoods/marco-island" },
+    ],
+  },
   "plumbing": {
     "slug": "plumbing",
     "title": "Plumbers in Naples, FL: Costs & Licenses | Naples List",
