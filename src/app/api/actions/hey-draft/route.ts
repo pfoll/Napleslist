@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import { emailRecipientAddress } from "@/lib/outreach-channel";
 import { getRelationship } from "@/lib/relationships";
 import { getVendorById } from "@/lib/store";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
@@ -33,6 +34,12 @@ export async function POST(request: Request) {
     ? await getVendorById(parsed.data.vendorId)
     : undefined;
   const to = (parsed.data.to ?? contact?.email ?? vendor?.email ?? "").trim();
+  if (to && !emailRecipientAddress(to)) {
+    return NextResponse.json(
+      { error: "Email drafts need a valid email address" },
+      { status: 400 },
+    );
+  }
 
   const webhook = await sendGrokWebhook({
     eventType: "save_hey_draft",
