@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: napleslist-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # No production Blob, Redis, Stripe, or cron secrets. Unset storage falls back to memory.
+      ADMIN_ACCESS_KEY: ci-dummy-admin-key
+      NEXT_PUBLIC_STRIPE_LINK_FOUNDING_MONTHLY: https://example.test/founding-monthly
+      NEXT_PUBLIC_STRIPE_LINK_FOUNDING_ANNUAL: https://example.test/founding-annual
+      NEXT_PUBLIC_STRIPE_LINK_PREFERRED_MONTHLY: https://example.test/preferred-monthly
+      NEXT_PUBLIC_STRIPE_LINK_ANCHOR_MONTHLY: https://example.test/anchor-monthly
+      NEXT_PUBLIC_STRIPE_LINK_ANCHOR_STANDARD_MONTHLY: https://example.test/anchor-standard-monthly
+      NEXT_PUBLIC_STRIPE_LINK_SPONSOR_MONTHLY: https://example.test/sponsor-monthly
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Pin past 22.21.0 (studio-dates child import fails there). Engines require >=22.21.
+          node-version: "22.24.0"
+          cache: npm
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.{ts,tsx,js,jsx}', 'app/**/*.{ts,tsx,js,jsx}', 'next.config.*', 'tsconfig*.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            nextjs-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Run unit tests
+        # After build so App Router first-load JS budget can read .next manifests.
+        # scripts/run-tests.mjs strips storage credentials and forces in-memory mode.
+        run: npm test
