@@ -195,7 +195,7 @@ export function buildNewsletterWelcomeText(): string {
     "Patrick",
     "Founder, Naples List, Naples, FL",
     "",
-    "Need a trade vetted right now? Just reply, or write to hello@napleslist.com.",
+    "Need a trade recommendation right now? Just reply, or write to hello@napleslist.com.",
     "",
     "You're receiving this because you joined the Naples List Wednesday Brief.",
     `Unsubscribe: ${NEWSLETTER_UNSUBSCRIBE_URL}`,
