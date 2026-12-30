@@ -121,7 +121,14 @@ describe("sitemap and robots", () => {
     }
     for (const rule of rules) {
       assert.equal(rule.allow, "/");
-      assert.deepEqual(rule.disallow, ["/admin", "/api/", "/vendor-terms"]);
+      assert.deepEqual(rule.disallow, [
+        "/admin",
+        "/api/",
+        "/vendor-terms",
+        "/hoa",
+        "/hoa/sample",
+        "/hoa/sample/print",
+      ]);
     }
     assert.equal(config.sitemap, "https://napleslist.com/sitemap.xml");
   });

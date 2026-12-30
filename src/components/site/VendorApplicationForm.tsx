@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
+import { readPersistedPartnerRef } from "@/lib/partner-ref-client";
 
 export function VendorApplicationForm({
   claimSlug,
@@ -43,6 +44,7 @@ export function VendorApplicationForm({
         company_website: form.get("company_website"),
         smsConsent: form.get("smsConsent") === "on",
         smsConsentForm: claimSlug ? "claim-listing" : "vendor-application",
+        partnerRef: readPersistedPartnerRef() ?? undefined,
       }),
     });
     setStatus(response.ok ? "ok" : "error");

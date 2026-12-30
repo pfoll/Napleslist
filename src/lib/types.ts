@@ -257,6 +257,8 @@ export type Application = {
   smsConsent?: boolean;
   smsConsentForm?: string | null;
   smsConsentAt?: string | null;
+  /** HOA / community partner attribution code from ?ref=. */
+  partnerRef?: string | null;
 };
 
 export type Subscriber = {

@@ -232,13 +232,32 @@ function disableCapturing(client: PostHogCaptureClient | null): void {
   client?.opt_out_capturing?.();
 }
 
+function partnerRefProperty(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const match = document.cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith("nl_partner_ref="));
+    if (match) {
+      const value = decodeURIComponent(match.slice("nl_partner_ref=".length));
+      if (value) return { partnerRef: value };
+    }
+    const stored = sessionStorage.getItem("nl_partner_ref");
+    if (stored) return { partnerRef: stored };
+  } catch {
+    return {};
+  }
+  return {};
+}
+
 export function capturePostHogEvent(
   event: string,
   properties?: Record<string, unknown>,
   pathname?: string | null,
 ): boolean {
   if (!canCapture(pathname)) return false;
-  runtime.client?.capture(event, properties);
+  runtime.client?.capture(event, { ...partnerRefProperty(), ...properties });
   return true;
 }
 

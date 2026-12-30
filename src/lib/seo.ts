@@ -15,6 +15,11 @@ import {
   vendorsInCategory,
 } from "@/lib/category-slug";
 import { HOME_WATCH_CATEGORY, PEST_CONTROL_CATEGORY } from "@/lib/types";
+import {
+  hoaPartnerPath,
+  listApprovedHoaPartners,
+  listDraftHoaPartnerPaths,
+} from "@/data/hoa-partners";
 import { listHomeownerGuides } from "@/lib/guides";
 import {
   areaServedFromServiceArea,
@@ -409,6 +414,12 @@ export function buildSitemapEntries(
     },
     { url: absoluteUrl("/cheat-sheet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/price-index"), lastModified: "2026-12-30", changeFrequency: "monthly", priority: 0.8 },
+    ...listApprovedHoaPartners().map((partner) => ({
+      url: absoluteUrl(hoaPartnerPath(partner.slug)),
+      lastModified: CONTENT_BASELINE_DATE,
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    })),
     { url: absoluteUrl("/privacy"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/terms"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/how-we-vet"), lastModified: CONTENT_BASELINE_DATE, changeFrequency: "monthly", priority: 0.5 },
@@ -488,9 +499,10 @@ export const AI_CRAWLER_USER_AGENTS = [
 ] as const;
 
 export function robotsConfig() {
+  const hoaDisallow = listDraftHoaPartnerPaths();
   const publicAccess = {
     allow: "/",
-    disallow: ["/admin", "/api/", "/vendor-terms"],
+    disallow: ["/admin", "/api/", "/vendor-terms", ...hoaDisallow],
   };
   return {
     rules: [
