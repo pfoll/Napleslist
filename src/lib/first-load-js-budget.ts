@@ -77,3 +77,10 @@ export function isCiEnvironment(
 ): boolean {
   return env.CI === "true" || env.CI === "1";
 }
+
+/** Only the prebuild script may skip missing App Router manifests. */
+export function allowMissingFirstLoadManifests(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return env.FIRST_LOAD_JS_PREBUILD === "1";
+}

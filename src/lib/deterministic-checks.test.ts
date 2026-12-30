@@ -16,6 +16,7 @@ import {
 import { findOldCpcRange } from "@/lib/cpc-range-guard";
 import {
   FIRST_LOAD_JS_BASELINE_BYTES,
+  allowMissingFirstLoadManifests,
   firstLoadJsBudgetCap,
   isCiEnvironment,
   measureAppRouterFirstLoadBytes,
@@ -382,12 +383,10 @@ describe("deterministic Collier CPC range", () => {
 
 describe("deterministic first-load JS budget", () => {
   it("keeps / and /services App Router first-load JS within +10% of baseline", () => {
-    // prebuild (and Vercel `bun run build`) sets CI before .next exists. Only
-    // fail-closed when App Router manifests are already on disk (post-build CI).
-    const manifestsPresent = existsSync(
-      join(ROOT, ".next", "app-build-manifest.json"),
-    );
-    const requireMeasurements = isCiEnvironment() && manifestsPresent;
+    // CI must fail when manifests are missing. Only prebuild sets
+    // FIRST_LOAD_JS_PREBUILD=1, and that flag alone allows the skip.
+    const requireMeasurements =
+      isCiEnvironment() && !allowMissingFirstLoadManifests();
     for (const route of ["/", "/services"] as const) {
       const { bytes, files, missingFiles } = measureAppRouterFirstLoadBytes(
         ROOT,

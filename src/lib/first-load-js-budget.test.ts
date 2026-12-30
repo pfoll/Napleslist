@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   FIRST_LOAD_JS_BASELINE_BYTES,
   appRouterManifestKey,
+  allowMissingFirstLoadManifests,
   firstLoadJsBudgetCap,
   isCiEnvironment,
   measureAppRouterFirstLoadBytes,
@@ -24,6 +25,20 @@ describe("first-load JS budget helpers", () => {
       firstLoadJsBudgetCap("/"),
       Math.ceil(FIRST_LOAD_JS_BASELINE_BYTES["/"] * 1.1),
     );
+  });
+
+  it("allows missing first-load manifests only when the prebuild flag is set", () => {
+    assert.equal(
+      allowMissingFirstLoadManifests({
+        ...process.env,
+        FIRST_LOAD_JS_PREBUILD: "1",
+      }),
+      true,
+    );
+    assert.equal(allowMissingFirstLoadManifests({ ...process.env, CI: "true" }), false);
+    const withoutFlag = { ...process.env };
+    delete withoutFlag.FIRST_LOAD_JS_PREBUILD;
+    assert.equal(allowMissingFirstLoadManifests(withoutFlag), false);
   });
 
   it("treats CI=true and CI=1 as CI environments", () => {
