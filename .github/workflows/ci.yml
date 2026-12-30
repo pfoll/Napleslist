@@ -71,6 +71,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Rendered copy rules
+        # Post-build crawl of local next start. Briarwood and privacy rules gate.
+        # Unearned vetted stays report-only until the vetted copy cleanup lands.
+        env:
+          RENDERED_COPY_GATE_VETTED: "0"
+        run: npm run test:e2e:copy-rules
+
       - name: Run unit tests
         # After build so App Router first-load JS budget can read .next manifests.
         # scripts/run-tests.mjs strips storage credentials and forces in-memory mode.
