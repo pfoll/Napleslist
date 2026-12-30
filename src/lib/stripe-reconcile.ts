@@ -213,7 +213,10 @@ export async function runStripeReconcile(
       jobs.push({ type: "refund.updated", object });
     }
   }
-  if (charges.ok) {
+  // Synthesize charge.refunded only when the refunds list succeeded. If the
+  // refund fetch failed we cannot know whether a real re_ row already exists,
+  // and synthesizing for a fully refunded charge would invent a second refund.
+  if (charges.ok && refunds.ok) {
     for (const object of charges.items) {
       // Replay fully refunded charges only when Stripe has no real refund row
       // for that charge (otherwise charge-refunded:* would double-count).
