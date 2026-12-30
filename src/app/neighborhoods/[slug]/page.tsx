@@ -26,10 +26,11 @@ import {
   neighborhoodFaqJsonLd,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return listNeighborhoods().map((neighborhood) => ({ slug: neighborhood.slug }));
@@ -61,7 +62,7 @@ export default async function NeighborhoodPage({
   const neighborhood = getNeighborhood(slug);
   if (!neighborhood) notFound();
 
-  const publicVendors = (await getCachedPublicVendors()) as Vendor[];
+  const publicVendors = publishedSeedPublicVendors() as Vendor[];
   const vendors = selectNeighborhoodVendors(publicVendors, neighborhood, 10);
   const categoryFallback = neighborhoodCategoryFallback(publicVendors, neighborhood, vendors);
   const relatedGuides = neighborhood.relatedGuideSlugs

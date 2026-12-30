@@ -71,6 +71,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check static crawled routes
+        # Manifest gate: daily ISR + fallback false on crawled detail pages.
+        run: node scripts/check-static-routes.mjs
+
       - name: Rendered copy rules
         # Post-build crawl of local next start. Briarwood, privacy, and unearned
         # vetted all fail the job now that the vetted copy cleanup is on main.

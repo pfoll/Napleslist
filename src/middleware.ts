@@ -5,6 +5,7 @@ import {
   configuredAdminAccessKey,
   missingAdminKeyAllowsAccess,
 } from "@/lib/admin-key";
+import { normalizeCategoryPathSlug } from "@/lib/category-path-slug";
 
 const APEX_HOST = "napleslist.com";
 const REDIRECT_HOSTS = new Set([
@@ -79,17 +80,38 @@ function gateAdmin(request: NextRequest): NextResponse {
   return NextResponse.rewrite(lockUrl);
 }
 
+function redirectCategoryAlias(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  const match = /^\/services\/category\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return null;
+  const requested = match[1] ?? "";
+  const normalized = normalizeCategoryPathSlug(requested);
+  if (!normalized || normalized === requested) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = `/services/category/${normalized}`;
+  return NextResponse.redirect(url, 308);
+}
+
 /**
  * Host canonicalization + Studio gate.
  * - v0-naples-list.vercel.app (and www.) permanently redirect to the apex.
  * - Other non-apex hosts (preview deployments) stay reachable for QA with noindex.
  * - Apex /api routes (including Stripe webhook) are untouched.
+ * - /services/category/<alias> permanently redirects to the normalized slug.
  */
 export function middleware(request: NextRequest) {
   const host = requestHost(request);
 
   if (REDIRECT_HOSTS.has(host)) {
     return redirectToApex(request);
+  }
+
+  const categoryAlias = redirectCategoryAlias(request);
+  if (categoryAlias) {
+    if (!isApexHost(host) && !isLocalDevHost(host)) {
+      return withNoIndex(categoryAlias);
+    }
+    return categoryAlias;
   }
 
   const isAdminPath =
