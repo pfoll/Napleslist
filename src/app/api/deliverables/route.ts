@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { sendGrokWebhook } from "@/lib/grok-webhook";
+import {
+  emailRecipientAddress,
+  isPhoneLike,
+} from "@/lib/outreach-channel";
 import { STUDIO_FOUNDER_FROM } from "@/lib/studio-outreach";
 import {
   addInteraction,
@@ -35,6 +39,35 @@ export async function POST(request: Request) {
   const exception = await getException(parsed.data.exceptionId);
   if (!exception) {
     return NextResponse.json({ error: "Exception not found" }, { status: 404 });
+  }
+
+  const deliverable = parsed.data.deliverable;
+  const recipient = deliverable.to.trim();
+  if (parsed.data.action === "save_hey_draft" && deliverable.channel !== "email") {
+    return NextResponse.json(
+      { error: "Only email drafts can be saved to HEY" },
+      { status: 400 },
+    );
+  }
+  const emailChannel =
+    deliverable.channel === "email" || parsed.data.action === "save_hey_draft";
+  if (emailChannel && recipient && !emailRecipientAddress(recipient)) {
+    return NextResponse.json(
+      { error: "Email drafts need a valid email address" },
+      { status: 400 },
+    );
+  }
+  if (
+    (deliverable.channel === "sms" ||
+      deliverable.channel === "call" ||
+      deliverable.channel === "sms_call") &&
+    recipient &&
+    !isPhoneLike(recipient)
+  ) {
+    return NextResponse.json(
+      { error: "SMS and call drafts need a phone number" },
+      { status: 400 },
+    );
   }
 
   try {
