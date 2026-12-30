@@ -13,9 +13,14 @@ export type BillingEventRecord = {
   livemode: boolean | null;
   state: "pending" | "processed";
   receivedAt: string;
-  /** Opaque owner token used for compare-and-set stale reclaim. */
+  /** Opaque owner token used for compare-and-set reclaim / mark / release. */
   claimToken?: string;
 };
+
+export type ClaimEventResult =
+  | { status: "claimed"; claimToken: string }
+  | { status: "duplicate" }
+  | { status: "unavailable" };
 
 /** Minimal Redis surface used by the Upstash billing dedupe store. */
 export type BillingRedisLike = {
@@ -57,12 +62,64 @@ redis.call('SET', KEYS[1], ARGV[3], 'EX', tonumber(ARGV[4]))
 return 1
 `;
 
+/**
+ * Mark processed only when the caller still owns the pending claimToken.
+ * Returns 1 on success, 0 when the token no longer matches (stale worker).
+ */
+export const MARK_PROCESSED_CAS_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then
+  return 0
+end
+local ok, decoded = pcall(cjson.decode, raw)
+if not ok or type(decoded) ~= 'table' then
+  return 0
+end
+if decoded['state'] ~= 'pending' then
+  return 0
+end
+local token = decoded['claimToken']
+if token == nil then token = '' end
+if tostring(token) ~= ARGV[1] then
+  return 0
+end
+decoded['state'] = 'processed'
+redis.call('SET', KEYS[1], cjson.encode(decoded), 'EX', tonumber(ARGV[2]))
+return 1
+`;
+
+/**
+ * Release (delete) a pending claim only when claimToken still matches.
+ * Returns 1 on delete, 0 when the token no longer matches (stale worker).
+ */
+export const RELEASE_EVENT_CAS_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then
+  return 0
+end
+local ok, decoded = pcall(cjson.decode, raw)
+if not ok or type(decoded) ~= 'table' then
+  return 0
+end
+if decoded['state'] ~= 'pending' then
+  return 0
+end
+local token = decoded['claimToken']
+if token == nil then token = '' end
+if tostring(token) ~= ARGV[1] then
+  return 0
+end
+redis.call('DEL', KEYS[1])
+return 1
+`;
+
 export type BillingDedupeStore = {
-  /** SETNX-style claim. Returns true if this caller owns the event. */
-  claimEvent(eventId: string, record: BillingEventRecord): Promise<"claimed" | "duplicate" | "unavailable">;
-  markProcessed(eventId: string): Promise<void>;
+  /** SETNX-style claim. On success returns the ownership token that was written. */
+  claimEvent(eventId: string, record: BillingEventRecord): Promise<ClaimEventResult>;
+  /** Mark processed only if claimToken still owns the pending record. */
+  markProcessed(eventId: string, claimToken: string): Promise<boolean>;
   /** Drop a pending claim after processing fails so Stripe can retry. */
-  releaseEvent(eventId: string): Promise<void>;
+  releaseEvent(eventId: string, claimToken: string): Promise<boolean>;
   getEvent(eventId: string): Promise<BillingEventRecord | null>;
 };
 
@@ -96,33 +153,30 @@ export function createMemoryBillingDedupeStore(): BillingDedupeStore {
     async claimEvent(eventId, record) {
       const map = memoryMap();
       const existing = map.get(eventId);
-      if (existing?.state === "processed") return "duplicate";
-      if (existing?.state === "pending" && !pendingIsStale(existing)) return "duplicate";
-      if (existing?.state === "pending" && pendingIsStale(existing)) {
-        const observedToken = existing.claimToken ?? "";
-        const observedReceived = existing.receivedAt ?? "";
-        const current = map.get(eventId);
-        if (
-          !current ||
-          current.state !== "pending" ||
-          (current.claimToken ?? "") !== observedToken ||
-          (current.receivedAt ?? "") !== observedReceived
-        ) {
-          return "duplicate";
-        }
+      if (existing?.state === "processed") return { status: "duplicate" };
+      if (existing?.state === "pending" && !pendingIsStale(existing)) {
+        return { status: "duplicate" };
       }
-      map.set(eventId, withClaimToken(record));
-      return "claimed";
+      // Single-threaded Map set is atomic for this process; no dead observe/re-get CAS.
+      const owned = withClaimToken(record);
+      map.set(eventId, owned);
+      return { status: "claimed", claimToken: owned.claimToken! };
     },
-    async markProcessed(eventId) {
+    async markProcessed(eventId, claimToken) {
       const map = memoryMap();
       const existing = map.get(eventId);
-      if (existing) map.set(eventId, { ...existing, state: "processed" });
+      if (!existing || existing.state !== "pending") return false;
+      if ((existing.claimToken ?? "") !== claimToken) return false;
+      map.set(eventId, { ...existing, state: "processed" });
+      return true;
     },
-    async releaseEvent(eventId) {
+    async releaseEvent(eventId, claimToken) {
       const map = memoryMap();
       const existing = map.get(eventId);
-      if (existing?.state === "pending") map.delete(eventId);
+      if (!existing || existing.state !== "pending") return false;
+      if ((existing.claimToken ?? "") !== claimToken) return false;
+      map.delete(eventId);
+      return true;
     },
     async getEvent(eventId) {
       return memoryMap().get(eventId) ?? null;
@@ -169,7 +223,7 @@ export function createUpstashBillingDedupeStore(
           nx: true,
           ex: PENDING_EVENT_TTL_SECONDS,
         });
-        if (ok) return "claimed";
+        if (ok) return { status: "claimed", claimToken: owned.claimToken! };
         recordOpsCommand("get");
         const existing = parseRecord(await redis.get<string>(key));
         if (!existing) {
@@ -178,9 +232,11 @@ export function createUpstashBillingDedupeStore(
             nx: true,
             ex: PENDING_EVENT_TTL_SECONDS,
           });
-          return retry ? "claimed" : "duplicate";
+          return retry
+            ? { status: "claimed", claimToken: retryOwned.claimToken! }
+            : { status: "duplicate" };
         }
-        if (existing.state === "processed") return "duplicate";
+        if (existing.state === "processed") return { status: "duplicate" };
         if (existing.state === "pending" && pendingIsStale(existing)) {
           recordOpsCommand("eval");
           const swapped = await redis.eval(
@@ -193,32 +249,42 @@ export function createUpstashBillingDedupeStore(
               String(PENDING_EVENT_TTL_SECONDS),
             ],
           );
-          return Number(swapped) === 1 ? "claimed" : "duplicate";
+          return Number(swapped) === 1
+            ? { status: "claimed", claimToken: owned.claimToken! }
+            : { status: "duplicate" };
         }
-        return "duplicate";
+        return { status: "duplicate" };
       } catch {
-        return "unavailable";
+        return { status: "unavailable" };
       }
     },
-    async markProcessed(eventId) {
-      recordOpsCommand("get");
-      const key = `${EVENT_PREFIX}${eventId}`;
-      const parsed = parseRecord(await redis.get<string>(key));
-      if (!parsed) return;
-      recordOpsCommand("set");
-      await redis.set(
-        key,
-        JSON.stringify({ ...parsed, state: "processed" }),
-        { ex: EVENT_TTL_SECONDS },
-      );
+    async markProcessed(eventId, claimToken) {
+      try {
+        recordOpsCommand("eval");
+        const key = `${EVENT_PREFIX}${eventId}`;
+        const swapped = await redis.eval(
+          MARK_PROCESSED_CAS_SCRIPT,
+          [key],
+          [claimToken, String(EVENT_TTL_SECONDS)],
+        );
+        return Number(swapped) === 1;
+      } catch {
+        return false;
+      }
     },
-    async releaseEvent(eventId) {
-      recordOpsCommand("get");
-      const key = `${EVENT_PREFIX}${eventId}`;
-      const parsed = parseRecord(await redis.get<string>(key));
-      if (parsed?.state !== "pending") return;
-      recordOpsCommand("del");
-      await redis.del(key);
+    async releaseEvent(eventId, claimToken) {
+      try {
+        recordOpsCommand("eval");
+        const key = `${EVENT_PREFIX}${eventId}`;
+        const swapped = await redis.eval(
+          RELEASE_EVENT_CAS_SCRIPT,
+          [key],
+          [claimToken],
+        );
+        return Number(swapped) === 1;
+      } catch {
+        return false;
+      }
     },
     async getEvent(eventId) {
       recordOpsCommand("get");
@@ -250,4 +316,8 @@ export function billingStorageConfigured(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   return Boolean(getBillingDedupeStore(env));
+}
+
+export function billingEventKey(eventId: string): string {
+  return `${EVENT_PREFIX}${eventId}`;
 }

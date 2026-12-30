@@ -270,8 +270,10 @@ export async function runStripeReconcile(
     state: "processed",
     receivedAt: checkedAt,
   };
-  await dedupe.claimEvent(checkpoint.id, checkpoint);
-  await dedupe.markProcessed(checkpoint.id);
+  const claimed = await dedupe.claimEvent(checkpoint.id, checkpoint);
+  if (claimed.status === "claimed") {
+    await dedupe.markProcessed(checkpoint.id, claimed.claimToken);
+  }
 
   return {
     configured: true,
