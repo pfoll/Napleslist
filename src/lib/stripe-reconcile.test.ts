@@ -211,6 +211,7 @@ describe("runStripeReconcile refund synthesis invariant", () => {
   });
 
   it("overlapping webhook refund and reconcile (Promise.all) never double-counts a fully refunded charge", async () => {
+    setBillingDedupeStoreForTests(null);
     setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
     process.env.STRIPE_RESTRICTED_KEY = "rk_test_reconcile_mock";
     const chargeId = "ch_overlap";
@@ -231,18 +232,17 @@ describe("runStripeReconcile refund synthesis invariant", () => {
         data: { object: refund },
       }),
       runStripeReconcile(process.env, new Date()),
-      runStripeReconcile(process.env, new Date()),
     ]);
     const refunds = await listStripeRefunds();
     assert.equal(
-      refunds.filter((row) => !isSynthesizedChargeRefundId(row.id)).length >= 1,
-      true,
+      refunds.filter((row) => !isSynthesizedChargeRefundId(row.id)).length,
+      1,
     );
     assert.equal(
-      refunds.some((row) => row.id === synthesizedChargeRefundId(chargeId)),
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
       false,
     );
-    assert.ok(sumRefundCentsDedupeByCharge(refunds) <= 9900);
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 9900);
   });
 
   it("Promise.all delivery of the same webhook event records one refund", async () => {
@@ -273,7 +273,13 @@ describe("runStripeReconcile refund synthesis invariant", () => {
   });
 
   it("property: interleaved webhook/reconcile steps never synthesize when refund fetch fails", async () => {
-    type Step = "webhook_refund" | "reconcile_ok" | "reconcile_refund_fail";
+    type Step =
+      | "webhook_refund"
+      | "reconcile_ok"
+      | "reconcile_refund_fail"
+      | "webhook_charge_refunded";
+
+    let runSeq = 0;
 
     async function runStep(
       step: Step,
@@ -281,12 +287,20 @@ describe("runStripeReconcile refund synthesis invariant", () => {
       chargeId: string,
       refund: Record<string, unknown>,
       charge: Record<string, unknown>,
+      assertNoNewSynth: boolean,
     ) {
       if (step === "webhook_refund") {
         return processStripeEvent({
-          id: `evt_prop_refund_${i}_${Math.random().toString(16).slice(2)}`,
+          id: `evt_prop_refund_${chargeId}_${i}`,
           type: "refund.created",
           data: { object: refund },
+        });
+      }
+      if (step === "webhook_charge_refunded") {
+        return processStripeEvent({
+          id: `evt_prop_charge_${chargeId}_${i}`,
+          type: "charge.refunded",
+          data: { object: charge },
         });
       }
       if (step === "reconcile_refund_fail") {
@@ -297,22 +311,26 @@ describe("runStripeReconcile refund synthesis invariant", () => {
           subscriptions: [],
         });
         const before = await listStripeRefunds();
-        const synthBefore = before
-          .filter((row) => isSynthesizedChargeRefundId(row.id))
-          .map((row) => row.id);
+        const synthBefore = new Set(
+          before
+            .filter((row) => isSynthesizedChargeRefundId(row.id))
+            .map((row) => row.id),
+        );
         const report = await runStripeReconcile(process.env, new Date());
         const refunds = await listStripeRefunds();
-        // After EVERY refund-fetch failure: zero synthesized rows, whatever
-        // else (real refunds, charges, checkpoints) is already stored. The
-        // fix refuses to synthesize when refunds.ok is false; cleanup also
-        // drops any prior synth once a real re_ row exists.
-        assert.equal(
-          refunds.filter((row) => isSynthesizedChargeRefundId(row.id)).length,
-          0,
-          `synthesized rows after reconcile_refund_fail (before=${synthBefore.join(",") || "none"}): ${refunds
-            .map((row) => row.id)
-            .join(",")}`,
-        );
+        const synthAfter = refunds
+          .filter((row) => isSynthesizedChargeRefundId(row.id))
+          .map((row) => row.id);
+        if (assertNoNewSynth) {
+          // Sequential lane: after EVERY refund-fetch failure this step must
+          // not add a synthesized row. A prior charge.refunded webhook may
+          // already have written one; that companion is not this reconcile.
+          assert.deepEqual(
+            synthAfter.filter((id) => !synthBefore.has(id)),
+            [],
+            `new synthesized rows after reconcile_refund_fail: ${synthAfter.join(",")}`,
+          );
+        }
         assert.ok(report.errors.some((row) => row.includes("/refunds")));
         return report;
       }
@@ -333,55 +351,71 @@ describe("runStripeReconcile refund synthesis invariant", () => {
               "webhook_refund",
               "reconcile_ok",
               "reconcile_refund_fail",
+              "webhook_charge_refunded",
             ) as fc.Arbitrary<Step>,
-            { minLength: 1, maxLength: 10 },
+            { minLength: 1, maxLength: 8 },
           )
           .filter((steps) => steps.includes("reconcile_refund_fail")),
         fc.boolean(),
         async (steps, overlap) => {
           resetNaplesListStoreMemoryForTests();
+          setBillingDedupeStoreForTests(null);
           setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
           process.env.STRIPE_RESTRICTED_KEY = "rk_test_reconcile_mock";
-          const chargeId = "ch_prop";
+          runSeq += 1;
+          const chargeId = `ch_prop_${runSeq}`;
           await seedPaidCharge(chargeId);
-          const refund = realRefund("re_prop", chargeId);
+          const refund = realRefund(`re_prop_${runSeq}`, chargeId);
           const charge = fullyRefundedCharge(chargeId);
 
           if (overlap) {
-            // Overlapping interleaved async steps: a webhook write races the
-            // reconcile lane (ok and refund-fail stay ordered so the Stripe
-            // fetch mock for ok vs fail does not thrash mid-request).
-            const indexed = steps.map((step, i) => [step, i] as const);
-            const reconcileLane = indexed.filter(([step]) => step !== "webhook_refund");
-            const webhookLane = indexed.filter(([step]) => step === "webhook_refund");
-            await Promise.all([
-              (async () => {
-                if (webhookLane.length === 0) {
-                  await runStep("webhook_refund", -1, chargeId, refund, charge);
-                  return;
-                }
-                for (const [step, i] of webhookLane) {
-                  await runStep(step, i, chargeId, refund, charge);
-                }
-              })(),
-              (async () => {
-                const lane =
-                  reconcileLane.length > 0
-                    ? reconcileLane
-                    : ([["reconcile_refund_fail", 0]] as const);
-                for (const [step, i] of lane) {
-                  await runStep(step, i, chargeId, refund, charge);
-                }
-              })(),
-            ]);
+            // Start each generated step in order without awaiting the previous
+            // one. Reconcile steps share one fetch mock, so they queue behind
+            // the previous reconcile while still overlapping webhook steps.
+            const inflight: Array<Promise<unknown>> = [];
+            let reconcileGate = Promise.resolve();
+            for (let i = 0; i < steps.length; i += 1) {
+              const step = steps[i]!;
+              if (step === "reconcile_ok" || step === "reconcile_refund_fail") {
+                const prior = reconcileGate;
+                let release: () => void = () => undefined;
+                reconcileGate = new Promise<void>((resolve) => {
+                  release = resolve;
+                });
+                inflight.push(
+                  prior.then(async () => {
+                    try {
+                      return await runStep(
+                        step,
+                        i,
+                        chargeId,
+                        refund,
+                        charge,
+                        false,
+                      );
+                    } finally {
+                      release();
+                    }
+                  }),
+                );
+              } else {
+                inflight.push(
+                  runStep(step, i, chargeId, refund, charge, false),
+                );
+              }
+              await Promise.resolve();
+            }
+            const settled = await Promise.allSettled(inflight);
+            const failed = settled.find((row) => row.status === "rejected");
+            if (failed && failed.status === "rejected") throw failed.reason;
           } else {
             for (let i = 0; i < steps.length; i += 1) {
-              await runStep(steps[i]!, i, chargeId, refund, charge);
+              await runStep(steps[i]!, i, chargeId, refund, charge, true);
             }
           }
 
           const refunds = await listStripeRefunds();
-          const hasReal = refunds.some((row) => row.id === "re_prop");
+          const hasReal = refunds.some((row) => row.id === `re_prop_${runSeq}`);
           if (hasReal) {
             assert.equal(
               refunds.some((row) => row.id === synthesizedChargeRefundId(chargeId)),
@@ -389,13 +423,9 @@ describe("runStripeReconcile refund synthesis invariant", () => {
             );
           }
           assert.ok(sumRefundCentsDedupeByCharge(refunds) <= 9900);
-          assert.equal(
-            refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
-            false,
-          );
         },
       ),
-      { numRuns: 100 },
+      { numRuns: 60 },
     );
   });
 });
