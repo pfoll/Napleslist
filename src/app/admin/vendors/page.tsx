@@ -6,6 +6,7 @@ import { reportingMonthLabel } from "@/lib/studio-dates";
 import { loadStudioTodayBatch } from "@/lib/studio-ops-batch";
 import {
   listExceptions,
+  listInteractions,
   listMetrics,
   listVendorEvents,
   ready,
@@ -48,7 +49,7 @@ export default async function AdminVendorsPage({
       metrics={metrics}
       events={events}
       exceptions={exceptions}
-      interactions={state.interactions}
+      interactions={await listInteractions()}
       decisions={state.decisions}
       applications={state.applications}
       stripePayments={state.stripePayments}

@@ -11,6 +11,7 @@ import {
   writePrivateBlobText,
   StorageUnavailableError,
 } from "@/lib/blob-access";
+import { redactForbiddenPrivacyText } from "@/lib/privacy-hash";
 import {
   addCalendarDays,
   isCalendarDate,
@@ -119,7 +120,13 @@ export function addDaysIso(isoDate: string, days: number): string {
 }
 
 export function oneLineNote(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, 240);
+  return redactForbiddenPrivacyText(value).replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+function redactRelationshipContact(
+  contact: RelationshipContact,
+): RelationshipContact {
+  return { ...contact, lastNote: oneLineNote(contact.lastNote) };
 }
 
 export function seedRelationshipContacts(): RelationshipContact[] {
@@ -362,7 +369,7 @@ export function relationshipHeyDraft(contact: RelationshipContact): {
   const subject = org
     ? `Checking in with ${org}`
     : `Checking in with ${greeting}`;
-  const note = contact.lastNote.trim();
+  const note = oneLineNote(contact.lastNote);
   const body = [
     `Hi ${greeting},`,
     "",
@@ -484,16 +491,27 @@ export function resetRelationshipsMemoryForTests(): void {
   globalRelationships.__naplesRelationships = undefined;
 }
 
+/** Test seam: plant a stored note without running the write sanitizer. */
+export function plantRelationshipNoteForTests(id: string, lastNote: string): void {
+  const state = globalRelationships.__naplesRelationships;
+  const contact = state?.contacts.find((item) => item.id === id);
+  if (!contact) throw new Error("Relationship not found");
+  contact.lastNote = lastNote;
+}
+
 export async function listRelationships(
   today = todayIsoDate(),
 ): Promise<RelationshipContact[]> {
-  return sortRelationships((await ready()).contacts, today);
+  return sortRelationships((await ready()).contacts, today).map(
+    redactRelationshipContact,
+  );
 }
 
 export async function getRelationship(
   id: string,
 ): Promise<RelationshipContact | undefined> {
-  return (await ready()).contacts.find((contact) => contact.id === id);
+  const contact = (await ready()).contacts.find((item) => item.id === id);
+  return contact ? redactRelationshipContact(contact) : undefined;
 }
 
 export async function addRelationship(
