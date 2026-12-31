@@ -265,6 +265,14 @@ export type Application = {
    * re-notifying.
    */
   clientSubmissionId?: string | null;
+  /**
+   * Durable Grok webhook delivery state. Written pending on create (same CAS
+   * as the row insert); flipped to sent after a successful dispatch.
+   * Recovery may re-send only while state !== "sent" - key expiry/repair alone
+   * must not trigger another webhook.
+   */
+  webhookState?: "pending" | "sent" | null;
+  webhookSentAt?: string | null;
 };
 
 export type Subscriber = {

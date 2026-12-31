@@ -6,6 +6,7 @@ import {
   addSubscriber,
   getVendorBySlug,
   listSubscribers,
+  markApplicationWebhookSent,
 } from "@/lib/store";
 import type { Application, ApplicationKind, GrokEventType, Subscriber } from "@/lib/types";
 
@@ -77,19 +78,33 @@ export async function submitApplication(
     note: application.message,
   });
 
-  if (created) {
+  let delivered = application;
+  if (webhook.ok) {
     try {
-      await notifyLeadSubmission(application);
+      const marked = await markApplicationWebhookSent(application.id);
+      if (marked) delivered = marked;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Lead alert failed";
-      console.error("[napleslist] Lead notification threw", {
+      const reason = error instanceof Error ? error.message : "Webhook state persist failed";
+      console.error("[napleslist] Failed to mark application webhook sent", {
         applicationId: application.id,
         reason,
       });
     }
   }
 
-  return { application, created, webhook };
+  if (created) {
+    try {
+      await notifyLeadSubmission(delivered);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Lead alert failed";
+      console.error("[napleslist] Lead notification threw", {
+        applicationId: delivered.id,
+        reason,
+      });
+    }
+  }
+
+  return { application: delivered, created, webhook };
 }
 
 export async function submitNewsletterSignup(input: {

@@ -20,6 +20,7 @@ import {
   resetNaplesListStoreMemoryForTests,
   runWithStoreInstanceForTests,
   setMutateCasRetryForTests,
+  setWebhookStateGateForTests,
 } from "./store";
 import { createMemoryOpsStore } from "./ops-backend-memory";
 import { setOpsStoreForTests } from "./ops-backend";
@@ -43,6 +44,7 @@ afterEach(() => {
   setSubmissionIdempotencyNowForTests(null);
   setOpsStoreForTests(null);
   setMutateCasRetryForTests(true);
+  setWebhookStateGateForTests(true);
   delete process.env.RESEND_API_KEY;
   delete process.env.LEAD_SUBMITTER_EMAIL_ENABLED;
 });
@@ -182,7 +184,7 @@ describe("application submission idempotency", () => {
     }
   });
 
-  it("re-sends the webhook when retry recovers after an idempotency key write failure", async () => {
+  it("sends exactly one webhook when retry recovers after an idempotency key write failure", async () => {
     const clientSubmissionId = crypto.randomUUID();
     const inner = createMemorySubmissionIdempotencyStore();
     let setNxCalls = 0;
@@ -224,18 +226,108 @@ describe("application submission idempotency", () => {
       assert.equal(secondPayload.id, firstPayload.id);
     });
 
-    assert.equal(received.length, 2);
+    assert.equal(received.length, 1);
     assert.equal(
-      (received as Array<{ clientSubmissionId?: string }>).every(
-        (payload) => payload.clientSubmissionId === clientSubmissionId,
-      ),
-      true,
+      (received[0] as { clientSubmissionId?: string }).clientSubmissionId,
+      clientSubmissionId,
     );
+    const matches = (await listApplications()).filter(
+      (item) => item.clientSubmissionId === clientSubmissionId,
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.webhookState, "sent");
+    assert.equal(typeof matches[0]?.webhookSentAt, "string");
+  });
+
+  it("does not send a second webhook on replay after the idempotency key TTL expires", async () => {
+    let now = 1_000_000;
+    setSubmissionIdempotencyNowForTests(() => now);
+    const store = createMemorySubmissionIdempotencyStore(60);
+    setSubmissionIdempotencyStoreForTests(store);
+    const clientSubmissionId = crypto.randomUUID();
+
+    const received = await withWebhookServer(async () => {
+      const first = await postApplication(
+        new Request("http://napleslist.test/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(quoteBody(clientSubmissionId)),
+        }),
+      );
+      assert.equal(first.status, 200);
+      const firstPayload = await first.json();
+      assert.equal(firstPayload.ok, true);
+      assert.equal(firstPayload.created, true);
+      assert.equal(await store.get(clientSubmissionId), firstPayload.id);
+
+      now += 61_000;
+      assert.equal(await store.get(clientSubmissionId), null);
+
+      const second = await postApplication(
+        new Request("http://napleslist.test/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(quoteBody(clientSubmissionId)),
+        }),
+      );
+      assert.equal(second.status, 200);
+      const secondPayload = await second.json();
+      assert.equal(secondPayload.ok, true);
+      assert.equal(secondPayload.created, false);
+      assert.equal(secondPayload.id, firstPayload.id);
+      assert.equal(await store.get(clientSubmissionId), firstPayload.id);
+    });
+
+    assert.equal(received.length, 1);
+    const matches = (await listApplications()).filter(
+      (item) => item.clientSubmissionId === clientSubmissionId,
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.webhookState, "sent");
+  });
+
+  it("mutation: dropping the webhookState gate re-sends after key-write recovery", async () => {
+    setWebhookStateGateForTests(false);
+    const clientSubmissionId = crypto.randomUUID();
+    const inner = createMemorySubmissionIdempotencyStore();
+    let setNxCalls = 0;
+    setSubmissionIdempotencyStoreForTests({
+      get: (id) => inner.get(id),
+      setNx: async (id, applicationId) => {
+        setNxCalls += 1;
+        if (setNxCalls === 1) {
+          throw new Error("forced key write failure");
+        }
+        return inner.setNx(id, applicationId);
+      },
+    });
+
+    const received = await withWebhookServer(async () => {
+      const first = await postApplication(
+        new Request("http://napleslist.test/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(quoteBody(clientSubmissionId)),
+        }),
+      );
+      assert.equal(first.status, 200);
+      assert.equal((await first.json()).created, true);
+
+      const second = await postApplication(
+        new Request("http://napleslist.test/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(quoteBody(clientSubmissionId)),
+        }),
+      );
+      assert.equal(second.status, 200);
+      assert.equal((await second.json()).created, false);
+    });
+
     assert.equal(
-      (await listApplications()).filter(
-        (item) => item.clientSubmissionId === clientSubmissionId,
-      ).length,
-      1,
+      received.length,
+      2,
+      "without the webhookState gate, key-repair recovery must send a duplicate",
     );
   });
 

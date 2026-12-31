@@ -623,6 +623,15 @@ export function setMutateCasRetryForTests(enabled: boolean): void {
 }
 
 /**
+ * Mutation seam: when false, key-repair recovery re-sends even if webhookState
+ * is already "sent" (must make the exactly-one-webhook assertion fail).
+ */
+let webhookStateGateEnabled = true;
+export function setWebhookStateGateForTests(enabled: boolean): void {
+  webhookStateGateEnabled = enabled;
+}
+
+/**
  * Apply a store mutation and persist with loaded-revision CAS.
  * On conflict, drop the snapshot and retry so the next apply sees the winner.
  */
@@ -653,6 +662,7 @@ export function resetNaplesListStoreMemoryForTests(): void {
   storeSlot().__naplesListHydrate = undefined;
   storeSlot().__naplesListRevision = undefined;
   mutateCasRetryEnabled = true;
+  webhookStateGateEnabled = true;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -803,7 +813,7 @@ export async function addApplication(
 
   const result = await mutateNaplesListState((state) => {
     if (clientSubmissionId) {
-      // O(n) scan of applications — follow-up: submission-id index (~1.3 ms at 100k).
+      // O(n) scan of applications - follow-up: submission-id index (~1.3 ms at 100k).
       const existing = state.applications.find(
         (item) => item.clientSubmissionId === clientSubmissionId,
       );
@@ -815,6 +825,8 @@ export async function addApplication(
     const stored: Application = {
       ...application,
       clientSubmissionId: clientSubmissionId || application.clientSubmissionId || null,
+      webhookState: application.webhookState ?? "pending",
+      webhookSentAt: application.webhookSentAt ?? null,
     };
     state.applications.unshift(stored);
     if (stored.kind === "quote-request") {
@@ -856,8 +868,8 @@ export async function addApplication(
         }
       }
     } catch (error) {
-      // Record persisted; key write failed. Retry recovers via the applications
-      // scan and re-sends the webhook (idempotent by clientSubmissionId).
+      // Record persisted; key write failed. A later retry repairs the key and
+      // may recover delivery only when webhookState !== "sent".
       console.error("[napleslist] submission idempotency key write failed", {
         clientSubmissionId,
         applicationId: result.application.id,
@@ -867,16 +879,15 @@ export async function addApplication(
     return result;
   }
 
-  // Scan found an existing row (key miss). Repair the key; if this caller wins
-  // the repair SET NX, the prior create lost its key write — re-send webhook.
+  // Scan found an existing row (key miss). Repair the key for future lookups.
+  // Key repair/expiry must not trigger a send on their own: only a durable
+  // webhookState !== "sent" on the repaired row authorizes recovery dispatch.
+  let repaired = false;
   try {
-    const repaired = await idempotency.setNx(
+    repaired = await idempotency.setNx(
       clientSubmissionId,
       result.application.id,
     );
-    if (repaired) {
-      return { ...result, resendWebhook: true };
-    }
   } catch (error) {
     console.error("[napleslist] submission idempotency key repair failed", {
       clientSubmissionId,
@@ -885,7 +896,41 @@ export async function addApplication(
     });
   }
 
-  return result;
+  await ready();
+  const latest = storeSlot().__naplesListStore!.applications.find(
+    (item) => item.id === result.application.id,
+  );
+  const resolved = latest ?? result.application;
+  const allowResend =
+    repaired &&
+    (!webhookStateGateEnabled || resolved.webhookState !== "sent");
+  if (allowResend) {
+    return { application: resolved, created: false, resendWebhook: true };
+  }
+
+  return { application: resolved, created: false };
+}
+
+/** Mark Grok webhook delivery as sent via loaded-revision CAS. */
+export async function markApplicationWebhookSent(
+  applicationId: string,
+  sentAt: string = new Date().toISOString(),
+): Promise<Application | null> {
+  return mutateNaplesListState((state) => {
+    const index = state.applications.findIndex((item) => item.id === applicationId);
+    if (index < 0) return null;
+    const current = state.applications[index]!;
+    if (current.webhookState === "sent") {
+      return current;
+    }
+    const next: Application = {
+      ...current,
+      webhookState: "sent",
+      webhookSentAt: sentAt,
+    };
+    state.applications[index] = next;
+    return next;
+  });
 }
 
 export async function listQuoteRequests(): Promise<Record<string, number>> {
