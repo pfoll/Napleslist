@@ -11,6 +11,7 @@ import {
   listRelationships,
   logRelationshipTouch,
   oneLineNote,
+  RelationshipsCompareAndSetConflictError,
   todayIsoDate,
   updateRelationship,
 } from "@/lib/relationships";
@@ -107,6 +108,9 @@ export async function POST(request: Request) {
       const webhook = await emit("contact_added", contact);
       return NextResponse.json({ contact, webhook });
     } catch (error) {
+      if (error instanceof RelationshipsCompareAndSetConflictError) {
+        return NextResponse.json({ error: "Conflict" }, { status: 409 });
+      }
       if (error && typeof error === "object" && "status" in error) throw error;
       return NextResponse.json(
         { error: error instanceof Error ? error.message : "Could not save contact" },
@@ -175,6 +179,9 @@ export async function PATCH(request: Request) {
       }
       return NextResponse.json({ contact });
     } catch (error) {
+      if (error instanceof RelationshipsCompareAndSetConflictError) {
+        return NextResponse.json({ error: "Conflict" }, { status: 409 });
+      }
       if (error && typeof error === "object" && "status" in error) throw error;
       return NextResponse.json(
         {
