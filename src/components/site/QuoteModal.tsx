@@ -22,6 +22,7 @@ export function QuoteModal({
 }: QuoteModalProps) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
+  const [clientSubmissionId] = useState(() => crypto.randomUUID());
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +41,7 @@ export function QuoteModal({
         smsConsent: form.get("smsConsent") === "on",
         smsConsentForm: "quote-request",
         partnerRef: readPersistedPartnerRef() ?? undefined,
+        clientSubmissionId,
       }),
     });
     setStatus(response.ok ? "ok" : "error");
