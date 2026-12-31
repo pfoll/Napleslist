@@ -23,7 +23,7 @@ export function HomeWatchCategoryHub({ vendorCount }: { vendorCount: number }) {
           </h3>
           <p className="mt-3 max-w-3xl text-[var(--muted)]">
             The current Naples List catalog has zero active Home Watch vendors.
-            When a Collier County Home Watch business is vetted, the public card
+            When a Collier County Home Watch business is listed, the public card
             will appear here. Until then, use the hiring checks below and the
             cost guide before you hand over keys.
           </p>

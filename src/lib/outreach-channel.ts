@@ -92,6 +92,23 @@ export function isValidEmail(value: string | null | undefined): boolean {
   return EMAIL_RE.test(trimmed);
 }
 
+const DISPLAY_MAILBOX_RE = /<([^<>\s]+)>\s*$/;
+
+/**
+ * Bare mailbox, or a display-name recipient such as `Front Desk <desk@example.com>`.
+ * Phone numbers and other non-mailboxes return null.
+ */
+export function emailRecipientAddress(
+  value: string | null | undefined,
+): string | null {
+  const trimmed = trimOrNull(value);
+  if (!trimmed) return null;
+  if (isValidEmail(trimmed)) return trimmed;
+  const display = trimmed.match(DISPLAY_MAILBOX_RE);
+  const mailbox = display?.[1]?.trim() ?? "";
+  return isValidEmail(mailbox) ? mailbox : null;
+}
+
 /** Phone-like values: enough digits, no @. */
 export function isPhoneLike(value: string | null | undefined): boolean {
   const trimmed = trimOrNull(value);
