@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { spawn, type ChildProcess } from "node:child_process";
+import net from "node:net";
+import { after, afterEach, describe, it } from "node:test";
 import Stripe from "stripe";
 import {
   createMemoryBillingDedupeStore,
@@ -8,6 +10,7 @@ import {
 import { LIVE_STRIPE_PRICE_MAP } from "@/lib/stripe-price-map";
 import { cleanupSupersededSynthesizedRefunds } from "@/lib/stripe-reconcile";
 import {
+  isSynthesizedChargeRefundId,
   sumRefundCentsDedupeByCharge,
   synthesizedChargeRefundId,
 } from "@/lib/stripe-refund-dedupe";
@@ -23,15 +26,31 @@ import {
 import { signStripePayload, verifyStripeSignature } from "@/lib/stripe-signature";
 import {
   commitStripeProcessing,
+  createStoreInstanceForTests,
   listExceptions,
   listStripePayments,
   listStripeRefunds,
   listStripeSubscriptions,
   listVendors,
+  mutateNaplesListState,
+  ready,
   resetNaplesListStoreMemoryForTests,
   revenueSummary,
+  runWithStoreInstanceForTests,
+  setAfterClaimRealRefundHookForTests,
+  setStripeCommitCasRetryForTests,
   upsertVendor,
 } from "@/lib/store";
+import { createMemoryOpsStore } from "@/lib/ops-backend-memory";
+import { setOpsStoreForTests } from "@/lib/ops-backend";
+import {
+  createMemoryStripeRefundGate,
+  createRedisStripeRefundGate,
+  resetStripeRefundGateMemoryForTests,
+  setStripeRefundGateForTests,
+  wrapStripeRefundGateForMutation,
+  type RefundGateRedis,
+} from "@/lib/stripe-refund-gate";
 import { resetBlobAccessForTests } from "@/lib/blob-access";
 import type { Vendor } from "@/lib/types";
 
@@ -41,6 +60,11 @@ const originalEnv = { ...process.env };
 afterEach(() => {
   resetBlobAccessForTests();
   resetNaplesListStoreMemoryForTests();
+  setOpsStoreForTests(null);
+  setStripeRefundGateForTests(null);
+  resetStripeRefundGateMemoryForTests();
+  setStripeCommitCasRetryForTests(true);
+  setAfterClaimRealRefundHookForTests(null);
   setBillingDedupeStoreForTests(null);
   setStripeProcessFaultForTests(null);
   resetLeadAlertsForTests();
@@ -1004,7 +1028,7 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal((await revenueSummary()).oneTimeNet, 0);
   });
 
-  it("reconcile cleanup drops synthesized rows superseded by a real refund", async () => {
+  it("commitStripeProcessing drops synthesized rows when a real refund lands", async () => {
     setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
     await commitStripeProcessing({
       eventId: "evt_seed_synth",
@@ -1030,6 +1054,38 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
         updatedAt: new Date().toISOString(),
       },
     });
+    // Atomic charge-level dedupe: the real write removes any synthesized companion
+    // in the same commit, so both rows never remain.
+    const refunds = await listStripeRefunds();
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0]?.id, "re_cleanup");
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
+  });
+
+  it("reconcile cleanup drops legacy synthesized rows that still sit beside a real refund", async () => {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    await mutateNaplesListState((state) => {
+      state.stripeRefunds = [
+        {
+          id: synthesizedChargeRefundId("ch_cleanup_legacy"),
+          paymentId: "pay:cs:cleanup_legacy",
+          chargeId: "ch_cleanup_legacy",
+          paymentIntentId: "pi_cleanup_legacy",
+          amountCents: 100,
+          status: "succeeded",
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: "re_cleanup_legacy",
+          paymentId: "pay:cs:cleanup_legacy",
+          chargeId: "ch_cleanup_legacy",
+          paymentIntentId: "pi_cleanup_legacy",
+          amountCents: 100,
+          status: "succeeded",
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    });
     let refunds = await listStripeRefunds();
     assert.equal(refunds.length, 2);
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 100);
@@ -1038,7 +1094,790 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal(removed, 1);
     refunds = await listStripeRefunds();
     assert.equal(refunds.length, 1);
-    assert.equal(refunds[0]?.id, "re_cleanup");
+    assert.equal(refunds[0]?.id, "re_cleanup_legacy");
     assert.equal(await cleanupSupersededSynthesizedRefunds(), 0);
+  });
+
+  it("property: interleaved charge.refunded and refund.created never leave both rows", async () => {
+    // Deterministic schedules plus Promise.all races for the same charge with
+    // distinct Stripe event IDs (the read-then-write race at priorRefunds).
+    const schedules: Array<Array<"charge" | "refund">> = [
+      ["charge", "refund"],
+      ["refund", "charge"],
+      ["charge", "refund", "charge", "refund"],
+      ["refund", "charge", "refund", "charge"],
+      ["charge", "charge", "refund"],
+      ["refund", "refund", "charge"],
+    ];
+
+    for (let run = 0; run < schedules.length + 40; run += 1) {
+      resetNaplesListStoreMemoryForTests();
+      setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+      const chargeId = `ch_race_${run}`;
+      const pi = `pi_race_${run}`;
+      await processStripeEvent({
+        id: `evt_pay_race_${run}`,
+        type: "checkout.session.completed",
+        livemode: false,
+        data: {
+          object: {
+            id: `cs_race_${run}`,
+            mode: "payment",
+            payment_status: "paid",
+            amount_total: 2500,
+            payment_intent: pi,
+          },
+        },
+      });
+
+      const chargeEvent = (n: number) => ({
+        id: `evt_charge_race_${run}_${n}`,
+        type: "charge.refunded" as const,
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      });
+      const refundEvent = (n: number) => ({
+        id: `evt_re_race_${run}_${n}`,
+        type: "refund.created" as const,
+        livemode: false,
+        data: {
+          object: {
+            id: `re_race_${run}`,
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      });
+
+      if (run < schedules.length) {
+        for (let i = 0; i < schedules[run]!.length; i += 1) {
+          const step = schedules[run]![i]!;
+          await processStripeEvent(
+            step === "charge" ? chargeEvent(i) : refundEvent(i),
+          );
+        }
+      } else {
+        // Overlapping interleaved delivery of both event types.
+        await Promise.all([
+          processStripeEvent(chargeEvent(0)),
+          processStripeEvent(refundEvent(0)),
+          processStripeEvent(chargeEvent(1)),
+          processStripeEvent(refundEvent(1)),
+        ]);
+      }
+
+      const refunds = await listStripeRefunds();
+      const hasReal = refunds.some((row) => row.id === `re_race_${run}`);
+      const hasSynth = refunds.some((row) =>
+        isSynthesizedChargeRefundId(row.id),
+      );
+      assert.equal(
+        hasReal && hasSynth,
+        false,
+        `run ${run} left both real and synth: ${refunds.map((r) => r.id).join(",")}`,
+      );
+      assert.ok(sumRefundCentsDedupeByCharge(refunds) <= 2500);
+      if (hasReal) {
+        assert.equal(refunds.filter((row) => !isSynthesizedChargeRefundId(row.id)).length, 1);
+      }
+    }
+  });
+
+  it("two store instances keep the real refund when charge.refunded overlaps refund.created", async () => {
+    const seeded = await ready();
+    const inner = createMemoryOpsStore();
+    await inner.put("ops/napleslist-state.json", JSON.stringify(seeded));
+
+    let releaseStaleWrite!: () => void;
+    const staleWriteHeld = new Promise<void>((resolve) => {
+      releaseStaleWrite = resolve;
+    });
+    let staleWriteEntered = false;
+    let holdNextCompareAndSet = false;
+    const compareAndSet = inner.compareAndSet.bind(inner);
+    setOpsStoreForTests({
+      ...inner,
+      id: "memory-test",
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+      compareAndSet: async (key, expectedRevision, text) => {
+        if (holdNextCompareAndSet) {
+          holdNextCompareAndSet = false;
+          staleWriteEntered = true;
+          await staleWriteHeld;
+        }
+        return compareAndSet(key, expectedRevision, text);
+      },
+    });
+    resetNaplesListStoreMemoryForTests();
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    resetStripeRefundGateMemoryForTests();
+
+    const chargeId = "ch_two_instance";
+    const pi = "pi_two_instance";
+    const paid = await processStripeEvent({
+      id: "evt_pay_two_instance",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_two_instance",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 2500,
+          payment_intent: pi,
+        },
+      },
+    });
+    assert.equal(paid.handled, true);
+    await mutateNaplesListState((state) => {
+      const payment = state.stripePayments[0];
+      if (payment) payment.chargeId = chargeId;
+    });
+
+    const stale = createStoreInstanceForTests();
+    const writer = createStoreInstanceForTests();
+    await runWithStoreInstanceForTests(stale, () => ready());
+
+    holdNextCompareAndSet = true;
+    const staleRun = runWithStoreInstanceForTests(stale, () =>
+      processStripeEvent({
+        id: "evt_charge_two_instance",
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+    const started = Date.now();
+    while (!staleWriteEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error("stale charge.refunded did not reach persist");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const writerResult = await runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: "evt_re_two_instance",
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "re_two_instance",
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+    releaseStaleWrite();
+    const staleResult = await staleRun;
+
+    assert.equal(writerResult.handled, true);
+    assert.equal(staleResult.handled, true);
+
+    const reader = createStoreInstanceForTests();
+    const refunds = await runWithStoreInstanceForTests(reader, () => listStripeRefunds());
+    assert.equal(
+      refunds.some((row) => row.id === "re_two_instance"),
+      true,
+    );
+    assert.equal(
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
+  });
+
+  async function seedPaidCharge(input: {
+    chargeId: string;
+    paymentIntentId: string;
+    eventPrefix: string;
+  }) {
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+    const paid = await processStripeEvent({
+      id: `${input.eventPrefix}_pay`,
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: `${input.eventPrefix}_cs`,
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 2500,
+          payment_intent: input.paymentIntentId,
+        },
+      },
+    });
+    assert.equal(paid.handled, true);
+    await mutateNaplesListState((state) => {
+      const payment = state.stripePayments[0];
+      if (payment) payment.chargeId = input.chargeId;
+    });
+  }
+
+  async function raceClaimInFlight(input: {
+    label: string;
+    mutation: { claimRealRefund?: boolean; chargeHasRealRefund?: boolean };
+  }) {
+    resetStripeRefundGateMemoryForTests();
+    setStripeRefundGateForTests(
+      wrapStripeRefundGateForMutation(createMemoryStripeRefundGate(), input.mutation),
+    );
+    const chargeId = `ch_${input.label}`;
+    const pi = `pi_${input.label}`;
+    await seedPaidCharge({
+      chargeId,
+      paymentIntentId: pi,
+      eventPrefix: `evt_${input.label}`,
+    });
+
+    let releaseClaim!: () => void;
+    const claimHeld = new Promise<void>((resolve) => {
+      releaseClaim = resolve;
+    });
+    let claimEntered = false;
+    setAfterClaimRealRefundHookForTests(async () => {
+      claimEntered = true;
+      await claimHeld;
+    });
+
+    const writer = createStoreInstanceForTests();
+    const synth = createStoreInstanceForTests();
+    const writerRun = runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: `evt_${input.label}_re`,
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: `re_${input.label}`,
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+
+    const started = Date.now();
+    while (!claimEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error(`${input.label}: claim hook did not run`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    await runWithStoreInstanceForTests(synth, () =>
+      processStripeEvent({
+        id: `evt_${input.label}_charge`,
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+
+    const midFlight = await runWithStoreInstanceForTests(synth, () =>
+      listStripeRefunds(),
+    );
+    releaseClaim();
+    await writerRun;
+    return midFlight;
+  }
+
+  it("mutation: without claimRealRefund, charge.refunded inserts synth while real is in flight", async () => {
+    const midFlight = await raceClaimInFlight({
+      label: "no_claim",
+      mutation: { claimRealRefund: false, chargeHasRealRefund: true },
+    });
+    assert.equal(
+      midFlight.some((row) => isSynthesizedChargeRefundId(row.id)),
+      true,
+      "disabling claimRealRefund must let synth land before the real persist",
+    );
+  });
+
+  it("mutation: without chargeHasRealRefund, charge.refunded inserts synth after SETNX claim", async () => {
+    const midFlight = await raceClaimInFlight({
+      label: "no_charge_gate",
+      mutation: { claimRealRefund: true, chargeHasRealRefund: false },
+    });
+    assert.equal(
+      midFlight.some((row) => isSynthesizedChargeRefundId(row.id)),
+      true,
+      "disabling chargeHasRealRefund must ignore the SETNX charge key",
+    );
+  });
+
+  it("with claimRealRefund and chargeHasRealRefund, charge.refunded skips synth mid-flight", async () => {
+    resetStripeRefundGateMemoryForTests();
+    setStripeRefundGateForTests(
+      wrapStripeRefundGateForMutation(createMemoryStripeRefundGate(), {
+        claimRealRefund: true,
+        chargeHasRealRefund: true,
+      }),
+    );
+    const chargeId = "ch_guards_on";
+    const pi = "pi_guards_on";
+    await seedPaidCharge({
+      chargeId,
+      paymentIntentId: pi,
+      eventPrefix: "evt_guards_on",
+    });
+
+    let releaseClaim!: () => void;
+    const claimHeld = new Promise<void>((resolve) => {
+      releaseClaim = resolve;
+    });
+    let claimEntered = false;
+    setAfterClaimRealRefundHookForTests(async () => {
+      claimEntered = true;
+      await claimHeld;
+    });
+
+    const writer = createStoreInstanceForTests();
+    const synth = createStoreInstanceForTests();
+    const writerRun = runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: "evt_guards_on_re",
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "re_guards_on",
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+    const started = Date.now();
+    while (!claimEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error("guards_on: claim hook did not run");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    await runWithStoreInstanceForTests(synth, () =>
+      processStripeEvent({
+        id: "evt_guards_on_charge",
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+    const midFlight = await runWithStoreInstanceForTests(synth, () =>
+      listStripeRefunds(),
+    );
+    assert.equal(
+      midFlight.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+
+    releaseClaim();
+    await writerRun;
+    const refunds = await runWithStoreInstanceForTests(writer, () =>
+      listStripeRefunds(),
+    );
+    assert.equal(
+      refunds.some((row) => row.id === "re_guards_on"),
+      true,
+    );
+    assert.equal(
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+  });
+});
+
+type RespValue = string | number | null;
+
+/** Minimal RESP client. Same pattern as stripe-billing-claim.test.ts (#79). */
+class RedisTcpClient {
+  private socket: net.Socket;
+  private buffer = Buffer.alloc(0);
+  private pending: Array<{
+    resolve: (value: RespValue) => void;
+    reject: (error: Error) => void;
+  }> = [];
+
+  private constructor(socket: net.Socket) {
+    this.socket = socket;
+    socket.on("data", (chunk) => {
+      this.buffer = Buffer.concat([this.buffer, chunk]);
+      this.drain();
+    });
+    socket.on("error", (error) => {
+      const pending = this.pending.splice(0);
+      for (const waiter of pending) waiter.reject(error);
+    });
+  }
+
+  static connect(host: string, port: number, timeoutMs = 1500): Promise<RedisTcpClient> {
+    return new Promise((resolve, reject) => {
+      const socket = net.connect({ host, port });
+      const timer = setTimeout(() => {
+        socket.destroy();
+        reject(new Error(`Redis TCP connect timed out for ${host}:${port}`));
+      }, timeoutMs);
+      socket.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      socket.once("connect", () => {
+        clearTimeout(timer);
+        resolve(new RedisTcpClient(socket));
+      });
+    });
+  }
+
+  command(...args: string[]): Promise<RespValue> {
+    const parts = [`*${args.length}\r\n`];
+    for (const arg of args) {
+      const bytes = Buffer.byteLength(arg);
+      parts.push(`$${bytes}\r\n${arg}\r\n`);
+    }
+    return new Promise((resolve, reject) => {
+      this.pending.push({ resolve, reject });
+      this.socket.write(parts.join(""));
+    });
+  }
+
+  async close(): Promise<void> {
+    this.socket.end();
+  }
+
+  private drain(): void {
+    while (this.pending.length > 0) {
+      const parsed = parseResp(this.buffer);
+      if (!parsed) return;
+      this.buffer = this.buffer.subarray(parsed.offset);
+      const waiter = this.pending.shift()!;
+      if (parsed.error) waiter.reject(new Error(parsed.error));
+      else waiter.resolve(parsed.value);
+    }
+  }
+}
+
+function parseResp(
+  buffer: Buffer,
+): { value: RespValue; offset: number; error?: string } | null {
+  if (buffer.length === 0) return null;
+  const type = String.fromCharCode(buffer[0]!);
+  const lineEnd = buffer.indexOf("\r\n");
+  if (lineEnd < 0) return null;
+  const line = buffer.subarray(1, lineEnd).toString("utf8");
+  if (type === "+") return { value: line, offset: lineEnd + 2 };
+  if (type === "-") return { value: null, offset: lineEnd + 2, error: line };
+  if (type === ":") return { value: Number(line), offset: lineEnd + 2 };
+  if (type === "$") {
+    const len = Number(line);
+    if (len < 0) return { value: null, offset: lineEnd + 2 };
+    const start = lineEnd + 2;
+    const end = start + len;
+    if (buffer.length < end + 2) return null;
+    return {
+      value: buffer.subarray(start, end).toString("utf8"),
+      offset: end + 2,
+    };
+  }
+  throw new Error(`Unsupported RESP type ${type}`);
+}
+
+function redisEndpointFromEnv(): { host: string; port: number } | null {
+  const raw = process.env.BILLING_LUA_REDIS_URL?.trim();
+  if (!raw) return null;
+  const url = new URL(raw);
+  return { host: url.hostname || "127.0.0.1", port: Number(url.port || 6379) };
+}
+
+function refundGateRedisFromTcp(client: RedisTcpClient): RefundGateRedis {
+  return {
+    async setNxEx(key, value, exSeconds) {
+      const result = await client.command(
+        "SET",
+        key,
+        value,
+        "EX",
+        String(exSeconds),
+        "NX",
+      );
+      return result === "OK";
+    },
+    async get(key) {
+      const value = await client.command("GET", key);
+      return value == null ? null : String(value);
+    },
+  };
+}
+
+describe("two-instance refund gate against local redis-server", () => {
+  let redisProc: ChildProcess | null = null;
+  let client: RedisTcpClient | null = null;
+  const ciExpectsRedis = Boolean(process.env.BILLING_LUA_REDIS_URL?.trim());
+
+  async function ping(target: RedisTcpClient): Promise<boolean> {
+    try {
+      return (await target.command("PING")) === "PONG";
+    } catch {
+      return false;
+    }
+  }
+
+  async function connectRequired(): Promise<RedisTcpClient> {
+    const endpoint = redisEndpointFromEnv();
+    if (!endpoint) {
+      throw new Error("BILLING_LUA_REDIS_URL is set but could not be parsed");
+    }
+    const connected = await RedisTcpClient.connect(endpoint.host, endpoint.port);
+    if (!(await ping(connected))) {
+      await connected.close();
+      throw new Error(
+        `BILLING_LUA_REDIS_URL is set but Redis at ${endpoint.host}:${endpoint.port} did not answer PING`,
+      );
+    }
+    return connected;
+  }
+
+  async function connectOptionalLocal(): Promise<RedisTcpClient | null> {
+    try {
+      const existing = await RedisTcpClient.connect("127.0.0.1", 6379, 400);
+      if (await ping(existing)) return existing;
+      await existing.close();
+    } catch {
+      // No listener on the default port.
+    }
+
+    const port = 6400 + Math.floor(Math.random() * 200);
+    redisProc = spawn(
+      "redis-server",
+      [
+        "--port",
+        String(port),
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--dir",
+        "/tmp",
+        "--dbfilename",
+        `naples-refund-gate-${port}.rdb`,
+      ],
+      { stdio: "ignore" },
+    );
+    redisProc.on("error", () => {
+      redisProc = null;
+    });
+    for (let i = 0; i < 40; i += 1) {
+      try {
+        const candidate = await RedisTcpClient.connect("127.0.0.1", port, 200);
+        if (await ping(candidate)) return candidate;
+        await candidate.close();
+      } catch {
+        // redis-server may still be starting, or may be absent.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (redisProc) {
+      redisProc.kill("SIGTERM");
+      redisProc = null;
+    }
+    return null;
+  }
+
+  after(async () => {
+    if (client) {
+      if (redisProc) {
+        try {
+          await client.command("SHUTDOWN", "NOSAVE");
+        } catch {
+          // Server may already be gone.
+        }
+      }
+      await client.close();
+      client = null;
+    }
+    if (redisProc) {
+      redisProc.kill("SIGTERM");
+      redisProc = null;
+    }
+  });
+
+  it("two store instances keep the real refund when Redis SETNX gates the charge", async (t) => {
+    if (ciExpectsRedis) {
+      client = await connectRequired();
+    } else {
+      client = await connectOptionalLocal();
+      if (!client) {
+        t.skip("local redis-server not available");
+        return;
+      }
+    }
+
+    await client.command("FLUSHDB");
+    setStripeRefundGateForTests(
+      createRedisStripeRefundGate(refundGateRedisFromTcp(client)),
+    );
+
+    const seeded = await ready();
+    const inner = createMemoryOpsStore();
+    await inner.put("ops/napleslist-state.json", JSON.stringify(seeded));
+
+    let releaseStaleWrite!: () => void;
+    const staleWriteHeld = new Promise<void>((resolve) => {
+      releaseStaleWrite = resolve;
+    });
+    let staleWriteEntered = false;
+    let holdNextCompareAndSet = false;
+    const compareAndSet = inner.compareAndSet.bind(inner);
+    setOpsStoreForTests({
+      ...inner,
+      id: "memory-test",
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+      compareAndSet: async (key, expectedRevision, text) => {
+        if (holdNextCompareAndSet) {
+          holdNextCompareAndSet = false;
+          staleWriteEntered = true;
+          await staleWriteHeld;
+        }
+        return compareAndSet(key, expectedRevision, text);
+      },
+    });
+    resetNaplesListStoreMemoryForTests();
+    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+
+    const chargeId = "ch_redis_two_instance";
+    const pi = "pi_redis_two_instance";
+    const paid = await processStripeEvent({
+      id: "evt_pay_redis_two_instance",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          id: "cs_redis_two_instance",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 2500,
+          payment_intent: pi,
+        },
+      },
+    });
+    assert.equal(paid.handled, true);
+    await mutateNaplesListState((state) => {
+      const payment = state.stripePayments[0];
+      if (payment) payment.chargeId = chargeId;
+    });
+
+    const stale = createStoreInstanceForTests();
+    const writer = createStoreInstanceForTests();
+    await runWithStoreInstanceForTests(stale, () => ready());
+
+    holdNextCompareAndSet = true;
+    const staleRun = runWithStoreInstanceForTests(stale, () =>
+      processStripeEvent({
+        id: "evt_charge_redis_two_instance",
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+    const started = Date.now();
+    while (!staleWriteEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error("stale charge.refunded did not reach persist");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const writerResult = await runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: "evt_re_redis_two_instance",
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: "re_redis_two_instance",
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+    releaseStaleWrite();
+    const staleResult = await staleRun;
+
+    assert.equal(writerResult.handled, true);
+    assert.equal(staleResult.handled, true);
+
+    const chargeKey = await client.command(
+      "GET",
+      `ops:v1:billing:refund-charge:${chargeId}`,
+    );
+    assert.equal(chargeKey, "re_redis_two_instance");
+
+    const reader = createStoreInstanceForTests();
+    const refunds = await runWithStoreInstanceForTests(reader, () =>
+      listStripeRefunds(),
+    );
+    assert.equal(
+      refunds.some((row) => row.id === "re_redis_two_instance"),
+      true,
+    );
+    assert.equal(
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
   });
 });

@@ -533,8 +533,19 @@ export function listNeighborhoods(): Neighborhood[] {
   return NEIGHBORHOOD_SLUGS.map((slug) => NEIGHBORHOODS[slug]);
 }
 
+/** Hub slug kept on its own page and the neighborhoods index, not on shared cross-links. */
+export const CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG = "briarwood" as const;
+
+export function listCrossLinkNeighborhoods(): Neighborhood[] {
+  return listNeighborhoods().filter(
+    (neighborhood) => neighborhood.slug !== CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+  );
+}
+
 export function otherNeighborhoods(slug: NeighborhoodSlug): Neighborhood[] {
-  return listNeighborhoods().filter((neighborhood) => neighborhood.slug !== slug);
+  return listCrossLinkNeighborhoods().filter(
+    (neighborhood) => neighborhood.slug !== slug,
+  );
 }
 
 export function neighborhoodCopyText(neighborhood: Neighborhood): string {

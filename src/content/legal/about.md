@@ -2,7 +2,7 @@
 
 **Route:** /about
 **Page title:** About Naples List | Naples and Collier County Home Services
-**Meta description:** Naples List was founded by Patrick Follen, a Naples homeowner. Learn how our home services directory, homeowner guides, and Wednesday newsletter work.
+**Meta description:** Naples List was founded by Patrick Follen, a Naples homeowner. Learn how the home services directory, homeowner guides, and Wednesday newsletter work.
 
 ## Built by a Naples homeowner, for Naples homeowners
 

@@ -18,6 +18,7 @@ import {
   websiteJsonLd,
 } from "./seo";
 import { activeServiceCategories } from "./category-slug";
+import { OG_IMAGE_ALT } from "./social-metadata";
 import { sanitizePublicVendor } from "./vendor-sanitize";
 import { newsletterIssues } from "../data/newsletter";
 import { readFileSync } from "node:fs";
@@ -266,13 +267,21 @@ describe("homepage, newsletter, title, and categories redirect", () => {
   it("uses the home-services homepage title and a clean subpage template", () => {
     const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
     const homepage = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-    assert.equal(HOME_PAGE_TITLE, "Naples List | Vetted Naples Home Services & Newsletter");
+    assert.equal(HOME_PAGE_TITLE, "Naples List | Naples Home Services & Newsletter");
+    assert.equal(OG_IMAGE_ALT.toLowerCase().includes("vetted"), false);
+    assert.equal(
+      OG_IMAGE_ALT,
+      "Naples List: Naples Home Services and Wednesday Homeowner Letter",
+    );
     assert.equal(layout.includes("HOME_PAGE_TITLE"), true);
     assert.equal(layout.includes('template: "%s | Naples List"'), true);
     assert.equal(layout.includes("The locals' guide to Naples, Florida"), false);
     assert.equal(homepage.includes("HOME_PAGE_TITLE"), true);
     assert.equal(homepage.includes("organizationJsonLd"), true);
     assert.equal(homepage.includes("websiteJsonLd"), true);
+    assert.equal(homepage.includes('src="/images/naples-hero-editorial.jpg"'), true);
+    assert.equal(homepage.includes("priority"), true);
+    assert.equal(homepage.includes('fetchPriority="high"'), true);
     assert.equal(homepage.includes("—"), false);
     assert.equal(layout.includes("—"), false);
   });

@@ -105,7 +105,7 @@ for (const category of cats) {
     part.includes(`Canonical category: ${site}/services/category/${category}`),
   );
   const listed = new Set([...(section ?? "").matchAll(/^- Profile: (\S+)/gm)].map((m) => m[1]));
-  const emptyNote = (section ?? "").includes("No public vetted pros are listed in this category yet.");
+  const emptyNote = (section ?? "").includes("No public pros are listed in this category yet.");
   const ok =
     listed.size === liveProfiles.size &&
     [...listed].every((url) => liveProfiles.has(url)) &&

@@ -10,7 +10,7 @@ import { pageSocialMetadata } from "@/lib/social-metadata";
 
 const INDEX_TITLE = "Naples Neighborhood Home Services | Naples List";
 const INDEX_DESCRIPTION =
-  "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus vetted pros and homeowner cost guides.";
+  "Home services by Naples area neighborhood: local housing, salt air, flood zone, HOA, and permit notes, plus Naples List pros and homeowner cost guides.";
 
 export const metadata: Metadata = pageSocialMetadata({
   title: INDEX_TITLE,
@@ -55,7 +55,7 @@ export default function NeighborhoodsIndexPage() {
           </h1>
           <p className="mt-4 max-w-3xl text-lg text-[var(--muted)]">
             Pick a neighborhood to see the home-service issues that come up there, the trades
-            homeowners call most, related cost guides, and vetted Naples List pros.
+            homeowners call most, related cost guides, and Naples List pros.
           </p>
         </div>
       </section>
