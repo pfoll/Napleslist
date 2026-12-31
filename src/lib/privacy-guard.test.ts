@@ -4,11 +4,11 @@ import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 import {
-  findForbiddenPrivacyHash,
   listTrackedSourceFiles,
   readTextFileOrNull,
-} from "./privacy-hash";
+} from "./privacy-hash-scan";
 import {
   NEWSLETTER_WELCOME_PREHEADER,
   NEWSLETTER_WELCOME_SUBJECT,

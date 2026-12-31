@@ -3,7 +3,11 @@ import {
   throwIfUnavailable,
   type BlobReadOutcome,
 } from "@/lib/blob-access";
-import { RELATIONSHIPS_BLOB_PATH } from "@/lib/relationships";
+import {
+  oneLineNote,
+  RELATIONSHIPS_BLOB_PATH,
+} from "@/lib/relationships";
+import { redactForbiddenPrivacyText } from "@/lib/privacy-hash";
 import {
   parseVendorDecisionMakersPayload,
   VENDOR_DECISION_MAKERS_BLOB_PATH,
@@ -43,13 +47,26 @@ export const STUDIO_TODAY_BLOB_KEYS = [
 ] as const;
 
 function parseState(text: string): StudioBatchState {
-  return JSON.parse(text) as StudioBatchState;
+  const state = JSON.parse(text) as StudioBatchState;
+  if (!Array.isArray(state.interactions)) return state;
+  return {
+    ...state,
+    interactions: state.interactions.map((interaction) => ({
+      ...interaction,
+      summary: redactForbiddenPrivacyText(interaction.summary ?? ""),
+      lessonLearned: redactForbiddenPrivacyText(interaction.lessonLearned ?? ""),
+    })),
+  };
 }
 
 function parseRelationships(text: string): RelationshipsState {
   const raw = JSON.parse(text) as Partial<RelationshipsState>;
+  const contacts = Array.isArray(raw.contacts) ? raw.contacts : [];
   return {
-    contacts: Array.isArray(raw.contacts) ? raw.contacts : [],
+    contacts: contacts.map((contact) => ({
+      ...contact,
+      lastNote: oneLineNote(contact.lastNote ?? ""),
+    })),
     seeded: Boolean(raw.seeded),
   };
 }
