@@ -12,7 +12,7 @@ This is not a deployable copy of the site. It holds only what could be recovered
 | data/vendors.csv, vendors.json | All 28 rows, rebuilt from a full printout of napleslist_vendorlist_v2.xlsx (not the .xlsx file itself) |
 | Listings dataset (~150 picks) | No record found. The build notes list about 27 cards across Eat, Play, Stay, Shop, Live, described at launch as placeholders, not owner picks |
 | Newsletter issues 1-5, 7, 8 | Included. 7 and 8 come from the copy posted in the thread |
-| Newsletter issue 6 (July 1, 2026) | NOT recovered; check the pfollen@hey.com inbox |
+| Newsletter issue 6 (July 1, 2026) | NOT recovered; check Patrick's personal inbox (see FOUNDER_CONTACT_EMAIL) |
 
 ## Hosting and URL
 - App page: https://www.perplexity.ai/computer/a/naples-list-W20LfxPxRGy9LHHXDYRdEg (hosted by Perplexity; access depends on its sharing setting)

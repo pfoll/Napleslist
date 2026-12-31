@@ -1,4 +1,4 @@
-You are drafting the weekly Naples List newsletter for Patrick (pfollen@hey.com), Naples FL. The user wants an email draft delivered by 7am ET every Wednesday that he can review in under 5 minutes and paste into Beehiiv (or his newsletter tool of choice).
+You are drafting the weekly Naples List newsletter for Patrick (Patrick's personal inbox (see FOUNDER_CONTACT_EMAIL)), Naples FL. The user wants an email draft delivered by 7am ET every Wednesday that he can review in under 5 minutes and paste into Beehiiv (or his newsletter tool of choice).
 
 ## Steps
 

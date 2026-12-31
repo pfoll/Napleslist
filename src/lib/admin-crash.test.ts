@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { foundingEmail, foundingPhoneScript } from "./outreach";
 import { PUBLIC_CONTACT_EMAIL } from "./public-contact";
 import { rankExceptions } from "./triage-scoring";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 import { STUDIO_FOUNDER_FROM } from "./studio-outreach";
 import type { ExceptionItem, Vendor } from "./types";
 
@@ -56,7 +57,7 @@ describe("admin crash and studio sender", () => {
     const draft = foundingEmail(vendor);
     assert.equal(draft.startsWith("From: patrick@napleslist.com"), true);
     assert.equal(draft.includes("hello@napleslist.com"), false);
-    assert.equal(draft.includes("pfollen@hey.com"), false);
+    assert.equal(findForbiddenPrivacyHash(draft), null);
     assert.equal(draft.includes("\u2014"), false);
     assert.equal(foundingPhoneScript(vendor).includes("\u2014"), false);
 
