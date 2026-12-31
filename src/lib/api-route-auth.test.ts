@@ -3,6 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { founderContactEmail } from "./founder-contact";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 import { resetRateLimitForTests } from "./rate-limit";
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -75,7 +77,7 @@ const ROUTE_CLASSIFICATION: Record<
 };
 
 const PRIVATE_NEEDLES = [
-  "pfollen@hey.com",
+  founderContactEmail(),
   "patrick@napleslist.com",
   "courtney@",
   "@gmail.com",
@@ -194,6 +196,11 @@ function probeRequest(relativePath: string, method: HttpMethod): Request {
 
 function assertNoPrivateData(label: string, body: string) {
   const lower = body.toLowerCase();
+  assert.equal(
+    findForbiddenPrivacyHash(body),
+    null,
+    `${label} matches a forbidden privacy content hash`,
+  );
   for (const needle of PRIVATE_NEEDLES) {
     assert.equal(
       lower.includes(needle.toLowerCase()),

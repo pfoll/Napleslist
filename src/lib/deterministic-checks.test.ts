@@ -29,6 +29,7 @@ import {
 import { processStripeEvent } from "@/lib/stripe-sync";
 import { assertSafeTestCredentials } from "@/lib/test-env-guard";
 import { assertNoRealUpstashInTests } from "@/lib/ops-backend";
+import { findForbiddenPrivacyHash } from "@/lib/privacy-hash";
 import { resetNaplesListStoreMemoryForTests } from "@/lib/store";
 import { POST as stripeWebhookPost } from "@/app/api/stripe-webhook/route";
 import Stripe from "stripe";
@@ -267,7 +268,7 @@ describe("deterministic public-output lint", () => {
     }
   });
 
-  it("bans Vintage Lane and founder-Briarwood co-occurrence in public surfaces", () => {
+  it("bans forbidden home-street digests and founder-Briarwood co-occurrence in public surfaces", () => {
     const publicRoots = [
       join(SRC, "app"),
       join(SRC, "components/site"),
@@ -288,11 +289,6 @@ describe("deterministic public-output lint", () => {
       if (rel.startsWith("src/app/admin/")) continue;
       if (rel.includes(".test.")) continue;
       const source = readFileSync(file, "utf8");
-      assert.equal(
-        /vintage\s+lane/i.test(source),
-        false,
-        `${rel} contains Vintage Lane`,
-      );
       // Briarwood alone is allowed on neighborhood pages. Ban same-block ties
       // to Patrick / Follen / founder / "I live".
       if (/briarwood/i.test(source)) {
@@ -311,9 +307,9 @@ describe("deterministic public-output lint", () => {
         }
       }
       assert.equal(
-        /pfollen@gmail\.com/i.test(source),
-        false,
-        `${rel} contains personal Gmail`,
+        findForbiddenPrivacyHash(source),
+        null,
+        `${rel} matches a forbidden privacy content hash`,
       );
       assert.equal(
         /href=["']\/dining/i.test(source),
@@ -349,13 +345,13 @@ describe("deterministic public-output lint", () => {
       join(SRC, "app/neighborhoods/[slug]/page.tsx"),
       "utf8",
     );
-    assert.equal(/Vintage\s+Lane/i.test(page), false);
+    assert.equal(findForbiddenPrivacyHash(page), null);
     assert.equal(/\bPatrick\b/.test(page), false);
     assert.equal(/\bFollen\b/.test(page), false);
     // Page is a shared slug template; Briarwood data is neighborhood-safe.
     const blob = JSON.stringify(hub);
     assert.equal(/\bPatrick\b/.test(blob), false);
-    assert.equal(/Vintage\s+Lane/i.test(blob), false);
+    assert.equal(findForbiddenPrivacyHash(blob), null);
     assert.match(blob, /Briarwood/);
   });
 

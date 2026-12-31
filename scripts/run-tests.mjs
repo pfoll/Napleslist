@@ -9,8 +9,12 @@
  *
  * This wrapper strips durable storage/secret env vars, forces NODE_ENV=test, and
  * then runs tsx's test runner so every suite uses the in-memory OpsStore.
+ *
+ * When no file paths are passed, it discovers every *.test.ts file under the
+ * repo (excluding node_modules) so new suites are included automatically.
  */
 import { spawn } from "node:child_process";
+import { globSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const STRIP_KEYS = [
@@ -32,17 +36,38 @@ delete process.env.OPS_STORE_FORCE_UNAVAILABLE_CLASS;
 
 const require = createRequire(import.meta.url);
 const tsxCli = require.resolve("tsx/cli");
-const testArgs = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
 
-if (testArgs.length === 0) {
-  console.error("run-tests.mjs: pass tsx --test args (file globs / flags).");
+const flagArgs = [];
+const fileArgs = [];
+for (const arg of rawArgs) {
+  if (arg.startsWith("-")) {
+    flagArgs.push(arg);
+  } else {
+    fileArgs.push(arg);
+  }
+}
+
+const discovered =
+  fileArgs.length > 0
+    ? fileArgs
+    : globSync("**/*.test.ts", {
+        exclude: (path) => path.split(/[\\/]/).includes("node_modules"),
+      }).sort();
+
+if (discovered.length === 0) {
+  console.error("run-tests.mjs: no test files matched.");
   process.exit(2);
 }
 
-const child = spawn(process.execPath, [tsxCli, "--test", ...testArgs], {
-  stdio: "inherit",
-  env: process.env,
-});
+const child = spawn(
+  process.execPath,
+  [tsxCli, "--test", ...flagArgs, ...discovered],
+  {
+    stdio: "inherit",
+    env: process.env,
+  },
+);
 
 child.on("exit", (code, signal) => {
   if (signal) {
