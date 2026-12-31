@@ -3,6 +3,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { founderContactEmail } from "./founder-contact";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ADMIN_APP = join(ROOT, "app", "admin");
@@ -22,7 +24,7 @@ const ADMIN_DATA_PAGES = [
 ] as const;
 
 const LEAK_NEEDLES = [
-  "pfollen@hey.com",
+  founderContactEmail(),
   "patrick@napleslist.com",
   "courtney@anchormanagers.com",
   "pipelineStage",
@@ -124,6 +126,11 @@ describe("admin SSR security gate", () => {
     ];
     for (const file of files) {
       const source = readFileSync(file, "utf8");
+      assert.equal(
+        findForbiddenPrivacyHash(source),
+        null,
+        `${file} matches a forbidden privacy content hash`,
+      );
       for (const needle of LEAK_NEEDLES) {
         if (needle === "ADMIN_ACCESS_KEY" && file.endsWith("middleware.ts")) {
           continue;
@@ -149,8 +156,13 @@ describe("admin SSR security gate", () => {
         continue;
       }
       const source = readFileSync(file, "utf8");
+      assert.equal(
+        findForbiddenPrivacyHash(source),
+        null,
+        `${file} matches a forbidden privacy content hash`,
+      );
       for (const needle of [
-        "pfollen@hey.com",
+        founderContactEmail(),
         "patrick@napleslist.com",
         "courtney@anchormanagers.com",
         "ADMIN_ACCESS_KEY",

@@ -25,41 +25,51 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     steps:
       - name: Submit sitemap URLs to IndexNow
-        continue-on-error: true
         timeout-minutes: 4
         run: |
-          set +e
-          if [ "${{ github.event_name }}" = "deployment_status" ]; then
-            echo "Waiting 60s for production sitemap revalidation..."
-            sleep 60
-          fi
+          set -euo pipefail
 
           SITEMAP_URL="https://napleslist.com/sitemap.xml"
           KEY="de71c3c6c069eb10c5cbab2e241cb4cc"
           KEY_LOCATION="https://napleslist.com/${KEY}.txt"
-          HOST="napleslist.com"
           ENDPOINT="https://api.indexnow.org/indexnow"
+
+          http_code_or_fail() {
+            local label="$1"
+            local code="$2"
+            case "$code" in
+              2[0-9][0-9]) return 0 ;;
+              *)
+                echo "::error::${label} returned HTTP ${code} (expected 2xx)"
+                return 1
+                ;;
+            esac
+          }
+
+          # deployment_status already requires Production success (READY).
+          # Fetch the key file and sitemap once each, then submit. Do not poll
+          # production HTML/sitemap on a timer.
+          if [ "${{ github.event_name }}" = "deployment_status" ]; then
+            echo "Production deployment is READY; fetching the key file and sitemap once."
+          fi
 
           key_code=$(curl -sS --max-time 15 -o /tmp/indexnow-key.txt -w '%{http_code}' "$KEY_LOCATION" || echo "000")
           key_body=$(tr -d '\r\n' </tmp/indexnow-key.txt 2>/dev/null || true)
-          echo "Key file HTTP $key_code"
-          if [ "$key_code" != "200" ] || [ "$key_body" != "$KEY" ]; then
-            echo "::warning::IndexNow key file check failed; skipping submit."
-            exit 0
+          echo "Key file HTTP ${key_code}"
+          http_code_or_fail "IndexNow verification key file" "$key_code"
+          if [ "$key_body" != "$KEY" ]; then
+            echo "::error::IndexNow key file body did not match the expected key"
+            exit 1
           fi
 
           map_code=$(curl -sS --max-time 30 -o /tmp/sitemap.xml -w '%{http_code}' "$SITEMAP_URL" || echo "000")
-          echo "Sitemap HTTP $map_code"
-          if [ "$map_code" != "200" ]; then
-            echo "::warning::Sitemap fetch failed; skipping IndexNow."
-            exit 0
-          fi
+          echo "Sitemap HTTP ${map_code}"
+          http_code_or_fail "Sitemap fetch" "$map_code"
 
           python3 - <<'PY'
-          import json, re, pathlib
+          import json, re, pathlib, sys
           text = pathlib.Path("/tmp/sitemap.xml").read_text(encoding="utf-8", errors="ignore")
           locs = re.findall(r"<loc>\s*([^<]+?)\s*</loc>", text)
           urls = []
@@ -74,6 +84,9 @@ jobs:
                   continue
               seen.add(loc)
               urls.append(loc)
+          if not urls:
+              print("No IndexNow URLs parsed from sitemap", file=sys.stderr)
+              sys.exit(1)
           pathlib.Path("/tmp/indexnow-urls.json").write_text(json.dumps({
               "host": "napleslist.com",
               "key": "de71c3c6c069eb10c5cbab2e241cb4cc",
@@ -83,17 +96,11 @@ jobs:
           print(f"Prepared {len(urls)} sitemap URLs")
           PY
 
-          if [ ! -s /tmp/indexnow-urls.json ]; then
-            echo "::warning::No IndexNow payload prepared."
-            exit 0
-          fi
-
           code=$(curl -sS --max-time 20 -o /tmp/indexnow-response.txt -w '%{http_code}' \
             -X POST "$ENDPOINT" \
             -H "content-type: application/json; charset=utf-8" \
             --data-binary @/tmp/indexnow-urls.json || echo "000")
-          echo "IndexNow HTTP $code"
+          echo "IndexNow HTTP ${code}"
           cat /tmp/indexnow-response.txt 2>/dev/null || true
           echo
-          # Never fail the deploy/job: IndexNow acceptance is best-effort.
-          exit 0
+          http_code_or_fail "IndexNow submit" "$code"

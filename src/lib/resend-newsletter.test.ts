@@ -3,6 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
 import { POST as postNewsletter } from "../app/api/newsletter/route";
 import { NEWSLETTER_WELCOME_HTML_TEMPLATE } from "./newsletter-welcome-html";
+import { findForbiddenPrivacyHash } from "./privacy-hash";
 import { resetRateLimitForTests } from "./rate-limit";
 import { listSubscribers } from "./store";
 import {
@@ -202,9 +203,9 @@ describe("Resend newsletter sync and welcome email", () => {
     assertNoEmDash("welcome copy", copy);
     assertNoDining("welcome text", email.text);
     assertNoDining("welcome html", email.html);
+    assert.equal(findForbiddenPrivacyHash(copy), null);
     assert.equal(copy.includes("gmail.com"), false);
     assert.equal(copy.includes("hey.com"), false);
-    assert.equal(copy.includes("pfollen@"), false);
     assert.equal(copy.includes("{{unsubscribe_url}}"), false);
   });
 
