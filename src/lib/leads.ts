@@ -5,9 +5,15 @@ import {
   addApplication,
   addSubscriber,
   getVendorBySlug,
+  listApplications,
   listSubscribers,
   markApplicationWebhookSent,
+  pendingWebhookRetryEnabledForSubmit,
 } from "@/lib/store";
+import {
+  claimSubmissionDelivery,
+  releaseSubmissionDelivery,
+} from "@/lib/submission-delivery-claim";
 import type { Application, ApplicationKind, GrokEventType, Subscriber } from "@/lib/types";
 
 const KIND_EVENT: Record<ApplicationKind, GrokEventType> = {
@@ -54,57 +60,97 @@ export async function submitApplication(
     category: input.category ?? vendor?.category,
   });
 
-  if (!created && !resendWebhook) {
+  const clientSubmissionId = application.clientSubmissionId?.trim() || "";
+  const pendingRetry =
+    pendingWebhookRetryEnabledForSubmit() &&
+    !created &&
+    Boolean(clientSubmissionId) &&
+    application.webhookState !== "sent";
+
+  if (!created && !resendWebhook && !pendingRetry) {
     return { application, created: false, webhook: null };
   }
 
-  const webhook = await dispatchLeadWebhook({
-    eventType: KIND_EVENT[application.kind],
-    kind: application.kind,
-    applicationId: application.id,
-    clientSubmissionId: application.clientSubmissionId ?? null,
-    name: application.name,
-    email: application.email,
-    phone: application.phone ?? null,
-    message: application.message,
-    serviceCategory: application.category ?? vendor?.category ?? null,
-    category: application.category ?? vendor?.category ?? null,
-    vendorId: vendor?.id ?? null,
-    vendorName: vendor?.displayName ?? application.businessName ?? null,
-    vendorSlug: vendor?.slug ?? application.vendorSlug ?? null,
-    vendorPhone: vendor?.phone ?? null,
-    vendorEmail: vendor?.email ?? null,
-    actionTaken: application.kind,
-    note: application.message,
-  });
-
-  let delivered = application;
-  if (webhook.ok) {
-    try {
-      const marked = await markApplicationWebhookSent(application.id);
-      if (marked) delivered = marked;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "Webhook state persist failed";
-      console.error("[napleslist] Failed to mark application webhook sent", {
-        applicationId: application.id,
-        reason,
-      });
+  let claimToken: string | null = null;
+  if (clientSubmissionId) {
+    claimToken = await claimSubmissionDelivery(clientSubmissionId);
+    if (!claimToken) {
+      return { application, created, webhook: null };
+    }
+    // Re-read after the claim: a concurrent winner may have marked sent
+    // between our pending check and SET NX.
+    if (!created && application.webhookState !== "sent") {
+      const latest = (await listApplications()).find(
+        (item) => item.id === application.id,
+      );
+      if (latest?.webhookState === "sent") {
+        await releaseSubmissionDelivery(clientSubmissionId, claimToken);
+        return { application: latest, created, webhook: null };
+      }
     }
   }
 
-  if (created) {
-    try {
-      await notifyLeadSubmission(delivered);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "Lead alert failed";
-      console.error("[napleslist] Lead notification threw", {
-        applicationId: delivered.id,
-        reason,
-      });
-    }
-  }
+  try {
+    const webhook = await dispatchLeadWebhook({
+      eventType: KIND_EVENT[application.kind],
+      kind: application.kind,
+      applicationId: application.id,
+      clientSubmissionId: application.clientSubmissionId ?? null,
+      name: application.name,
+      email: application.email,
+      phone: application.phone ?? null,
+      message: application.message,
+      serviceCategory: application.category ?? vendor?.category ?? null,
+      category: application.category ?? vendor?.category ?? null,
+      vendorId: vendor?.id ?? null,
+      vendorName: vendor?.displayName ?? application.businessName ?? null,
+      vendorSlug: vendor?.slug ?? application.vendorSlug ?? null,
+      vendorPhone: vendor?.phone ?? null,
+      vendorEmail: vendor?.email ?? null,
+      actionTaken: application.kind,
+      note: application.message,
+    });
 
-  return { application: delivered, created, webhook };
+    let delivered = application;
+    if (webhook.ok) {
+      try {
+        const marked = await markApplicationWebhookSent(application.id);
+        if (marked) delivered = marked;
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "Webhook state persist failed";
+        console.error("[napleslist] Failed to mark application webhook sent", {
+          applicationId: application.id,
+          reason,
+        });
+      }
+      if (claimToken && clientSubmissionId && delivered.webhookState === "sent") {
+        await releaseSubmissionDelivery(clientSubmissionId, claimToken);
+        claimToken = null;
+      }
+    } else if (claimToken && clientSubmissionId) {
+      await releaseSubmissionDelivery(clientSubmissionId, claimToken);
+      claimToken = null;
+    }
+
+    if (created) {
+      try {
+        await notifyLeadSubmission(delivered);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "Lead alert failed";
+        console.error("[napleslist] Lead notification threw", {
+          applicationId: delivered.id,
+          reason,
+        });
+      }
+    }
+
+    return { application: delivered, created, webhook };
+  } catch (error) {
+    if (claimToken && clientSubmissionId) {
+      await releaseSubmissionDelivery(clientSubmissionId, claimToken);
+    }
+    throw error;
+  }
 }
 
 export async function submitNewsletterSignup(input: {

@@ -632,6 +632,26 @@ export function setWebhookStateGateForTests(enabled: boolean): void {
 }
 
 /**
+ * Mutation seam: when false, a replay of a pending application does not
+ * authorize another webhook (must make the 500-then-replay assertion fail).
+ */
+let pendingWebhookRetryEnabled = true;
+export function setPendingWebhookRetryForTests(enabled: boolean): void {
+  pendingWebhookRetryEnabled = enabled;
+}
+
+export function pendingWebhookRetryEnabledForSubmit(): boolean {
+  return pendingWebhookRetryEnabled;
+}
+
+function replayNeedsWebhook(application: Application): boolean {
+  if (pendingWebhookRetryEnabled && application.webhookState !== "sent") {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Apply a store mutation and persist with loaded-revision CAS.
  * On conflict, drop the snapshot and retry so the next apply sees the winner.
  */
@@ -663,6 +683,7 @@ export function resetNaplesListStoreMemoryForTests(): void {
   storeSlot().__naplesListRevision = undefined;
   mutateCasRetryEnabled = true;
   webhookStateGateEnabled = true;
+  pendingWebhookRetryEnabled = true;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -806,6 +827,9 @@ export async function addApplication(
         (item) => item.clientSubmissionId === clientSubmissionId,
       );
       if (existing) {
+        if (replayNeedsWebhook(existing)) {
+          return { application: existing, created: false, resendWebhook: true };
+        }
         return { application: existing, created: false };
       }
     }
@@ -818,6 +842,9 @@ export async function addApplication(
         (item) => item.clientSubmissionId === clientSubmissionId,
       );
       if (existing) {
+        if (replayNeedsWebhook(existing)) {
+          return { application: existing, created: false, resendWebhook: true };
+        }
         return { application: existing, created: false };
       }
     }
@@ -864,6 +891,9 @@ export async function addApplication(
           (item) => item.clientSubmissionId === clientSubmissionId,
         );
         if (winner) {
+          if (replayNeedsWebhook(winner)) {
+            return { application: winner, created: false, resendWebhook: true };
+          }
           return { application: winner, created: false };
         }
       }
@@ -902,8 +932,9 @@ export async function addApplication(
   );
   const resolved = latest ?? result.application;
   const allowResend =
-    repaired &&
-    (!webhookStateGateEnabled || resolved.webhookState !== "sent");
+    replayNeedsWebhook(resolved) ||
+    (repaired &&
+      (!webhookStateGateEnabled || resolved.webhookState !== "sent"));
   if (allowResend) {
     return { application: resolved, created: false, resendWebhook: true };
   }

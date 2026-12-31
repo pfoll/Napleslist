@@ -20,8 +20,14 @@ import {
   resetNaplesListStoreMemoryForTests,
   runWithStoreInstanceForTests,
   setMutateCasRetryForTests,
+  setPendingWebhookRetryForTests,
   setWebhookStateGateForTests,
 } from "./store";
+import {
+  resetSubmissionDeliveryClaimMemoryForTests,
+  setDeliveryClaimEnabledForTests,
+  setSubmissionDeliveryClaimStoreForTests,
+} from "./submission-delivery-claim";
 import { createMemoryOpsStore } from "./ops-backend-memory";
 import { setOpsStoreForTests } from "./ops-backend";
 import {
@@ -45,21 +51,39 @@ afterEach(() => {
   setOpsStoreForTests(null);
   setMutateCasRetryForTests(true);
   setWebhookStateGateForTests(true);
+  setPendingWebhookRetryForTests(true);
+  setDeliveryClaimEnabledForTests(true);
+  resetSubmissionDeliveryClaimMemoryForTests();
+  setSubmissionDeliveryClaimStoreForTests(null);
   delete process.env.RESEND_API_KEY;
   delete process.env.LEAD_SUBMITTER_EMAIL_ENABLED;
 });
 
 async function withWebhookServer(
   run: () => Promise<void>,
+  options?: {
+    statusForRequest?: (index: number) => number;
+    beforeRespond?: (index: number) => Promise<void>;
+  },
 ): Promise<unknown[]> {
   const received: unknown[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk) => chunks.push(chunk as Buffer));
     request.on("end", () => {
+      const index = received.length;
       received.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
+      const status = options?.statusForRequest?.(index) ?? 200;
+      const respond = () => {
+        response.writeHead(status, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ ok: status >= 200 && status < 300 }));
+      };
+      const pending = options?.beforeRespond?.(index);
+      if (pending) {
+        void pending.then(respond, respond);
+        return;
+      }
+      respond();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -279,6 +303,126 @@ describe("application submission idempotency", () => {
     });
 
     assert.equal(received.length, 1);
+    const matches = (await listApplications()).filter(
+      (item) => item.clientSubmissionId === clientSubmissionId,
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.webhookState, "sent");
+  });
+
+  it("retries a pending webhook on replay after the webhook returns 500", async () => {
+    const clientSubmissionId = crypto.randomUUID();
+    const received = await withWebhookServer(
+      async () => {
+        const first = await postApplication(
+          new Request("http://napleslist.test/api/applications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(quoteBody(clientSubmissionId)),
+          }),
+        );
+        assert.equal(first.status, 200);
+        const firstPayload = await first.json();
+        assert.equal(firstPayload.ok, true);
+        assert.equal(firstPayload.created, true);
+
+        const pending = (await listApplications()).filter(
+          (item) => item.clientSubmissionId === clientSubmissionId,
+        );
+        assert.equal(pending.length, 1);
+        assert.equal(pending[0]?.webhookState, "pending");
+
+        const replay = await postApplication(
+          new Request("http://napleslist.test/api/applications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(quoteBody(clientSubmissionId)),
+          }),
+        );
+        assert.equal(replay.status, 200);
+        const replayPayload = await replay.json();
+        assert.equal(replayPayload.ok, true);
+        assert.equal(replayPayload.created, false);
+        assert.equal(replayPayload.id, firstPayload.id);
+      },
+      { statusForRequest: (index) => (index === 0 ? 500 : 200) },
+    );
+
+    assert.equal(received.length, 2);
+    const matches = (await listApplications()).filter(
+      (item) => item.clientSubmissionId === clientSubmissionId,
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.webhookState, "sent");
+    assert.equal(typeof matches[0]?.webhookSentAt, "string");
+  });
+
+  it("lets only one concurrent replay of a pending record send the webhook", async () => {
+    const clientSubmissionId = crypto.randomUUID();
+    let webhookHits = 0;
+    let releaseReplay!: () => void;
+    const replayHeld = new Promise<void>((resolve) => {
+      releaseReplay = resolve;
+    });
+
+    const received = await withWebhookServer(
+      async () => {
+        const first = await postApplication(
+          new Request("http://napleslist.test/api/applications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(quoteBody(clientSubmissionId)),
+          }),
+        );
+        assert.equal(first.status, 200);
+        assert.equal((await first.json()).created, true);
+        const pending = (await listApplications()).filter(
+          (item) => item.clientSubmissionId === clientSubmissionId,
+        );
+        assert.equal(pending[0]?.webhookState, "pending");
+
+        const replays = Promise.all(
+          Array.from({ length: 2 }, () =>
+            postApplication(
+              new Request("http://napleslist.test/api/applications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(quoteBody(clientSubmissionId)),
+              }),
+            ),
+          ),
+        );
+        const started = Date.now();
+        while (webhookHits < 2) {
+          if (Date.now() - started > 5000) {
+            throw new Error("pending replay did not reach the webhook");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        releaseReplay();
+        const responses = await replays;
+        const payloads = await Promise.all(responses.map((response) => response.json()));
+        assert.equal(
+          payloads.every((payload) => payload.ok === true),
+          true,
+        );
+        assert.equal(
+          payloads.every((payload) => payload.created === false),
+          true,
+        );
+      },
+      {
+        statusForRequest: (index) => (index === 0 ? 500 : 200),
+        beforeRespond: async (index) => {
+          webhookHits += 1;
+          if (index === 0) return;
+          await replayHeld;
+        },
+      },
+    );
+
+    assert.equal(received.length, 2);
     const matches = (await listApplications()).filter(
       (item) => item.clientSubmissionId === clientSubmissionId,
     );

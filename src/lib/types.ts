@@ -268,8 +268,9 @@ export type Application = {
   /**
    * Durable Grok webhook delivery state. Written pending on create (same CAS
    * as the row insert); flipped to sent after a successful dispatch.
-   * Recovery may re-send only while state !== "sent" - key expiry/repair alone
-   * must not trigger another webhook.
+   * Replay retries delivery while state !== "sent", guarded by a short-lived
+   * delivery claim so concurrent replays send once. Key expiry/repair alone
+   * must not trigger another webhook after state is sent.
    */
   webhookState?: "pending" | "sent" | null;
   webhookSentAt?: string | null;
