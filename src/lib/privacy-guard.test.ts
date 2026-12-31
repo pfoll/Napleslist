@@ -10,11 +10,6 @@ import {
   readTextFileOrNull,
 } from "./privacy-hash-scan";
 import {
-  findForbiddenPrivacyHash,
-  listTrackedSourceFiles,
-  readTextFileOrNull,
-} from "./privacy-hash";
-import {
   NEWSLETTER_WELCOME_PREHEADER,
   NEWSLETTER_WELCOME_SUBJECT,
   buildNewsletterWelcomeEmail,
