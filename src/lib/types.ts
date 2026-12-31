@@ -259,6 +259,20 @@ export type Application = {
   smsConsentAt?: string | null;
   /** HOA / community partner attribution code from ?ref=. */
   partnerRef?: string | null;
+  /**
+   * Client-generated idempotency key (crypto.randomUUID per form mount).
+   * Repeat POSTs with the same id return the original application without
+   * re-notifying.
+   */
+  clientSubmissionId?: string | null;
+  /**
+   * Durable Grok webhook delivery state. Written pending on create (same CAS
+   * as the row insert); flipped to sent after a successful dispatch.
+   * Recovery may re-send only while state !== "sent" - key expiry/repair alone
+   * must not trigger another webhook.
+   */
+  webhookState?: "pending" | "sent" | null;
+  webhookSentAt?: string | null;
 };
 
 export type Subscriber = {
@@ -574,6 +588,7 @@ export type GrokWebhookPayload = {
   timestamp: string;
   kind?: string | null;
   applicationId?: string | null;
+  clientSubmissionId?: string | null;
   name?: string | null;
   email?: string | null;
   phone?: string | null;

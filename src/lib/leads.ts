@@ -6,6 +6,7 @@ import {
   addSubscriber,
   getVendorBySlug,
   listSubscribers,
+  markApplicationWebhookSent,
 } from "@/lib/store";
 import type { Application, ApplicationKind, GrokEventType, Subscriber } from "@/lib/types";
 
@@ -40,19 +41,28 @@ export async function dispatchLeadWebhook(
 
 export async function submitApplication(
   input: Omit<Application, "id" | "createdAt">,
-): Promise<{ application: Application; webhook: GrokDispatchResult }> {
+): Promise<{
+  application: Application;
+  created: boolean;
+  webhook: GrokDispatchResult | null;
+}> {
   const vendor = input.vendorSlug ? await getVendorBySlug(input.vendorSlug) : undefined;
-  const application = await addApplication({
-    id: `app-${Date.now()}`,
+  const { application, created, resendWebhook } = await addApplication({
+    id: `app-${crypto.randomUUID()}`,
     createdAt: new Date().toISOString(),
     ...input,
     category: input.category ?? vendor?.category,
   });
 
+  if (!created && !resendWebhook) {
+    return { application, created: false, webhook: null };
+  }
+
   const webhook = await dispatchLeadWebhook({
     eventType: KIND_EVENT[application.kind],
     kind: application.kind,
     applicationId: application.id,
+    clientSubmissionId: application.clientSubmissionId ?? null,
     name: application.name,
     email: application.email,
     phone: application.phone ?? null,
@@ -68,17 +78,33 @@ export async function submitApplication(
     note: application.message,
   });
 
-  try {
-    await notifyLeadSubmission(application);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "Lead alert failed";
-    console.error("[napleslist] Lead notification threw", {
-      applicationId: application.id,
-      reason,
-    });
+  let delivered = application;
+  if (webhook.ok) {
+    try {
+      const marked = await markApplicationWebhookSent(application.id);
+      if (marked) delivered = marked;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Webhook state persist failed";
+      console.error("[napleslist] Failed to mark application webhook sent", {
+        applicationId: application.id,
+        reason,
+      });
+    }
   }
 
-  return { application, webhook };
+  if (created) {
+    try {
+      await notifyLeadSubmission(delivered);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Lead alert failed";
+      console.error("[napleslist] Lead notification threw", {
+        applicationId: delivered.id,
+        reason,
+      });
+    }
+  }
+
+  return { application: delivered, created, webhook };
 }
 
 export async function submitNewsletterSignup(input: {

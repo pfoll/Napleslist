@@ -19,6 +19,7 @@ import {
 } from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { getStripeRefundGate } from "@/lib/stripe-refund-gate";
+import { getSubmissionIdempotencyStore } from "@/lib/submission-idempotency";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
   normalizeOutreachDeliverable,
@@ -614,20 +615,54 @@ function dropLoadedSnapshot(): void {
   invalidateBlobTextCache(BLOB_PATH);
 }
 
+let mutateCasRetryEnabled = true;
+
+/** Mutation seam: disabling retry must surface loaded-revision CAS conflicts. */
+export function setMutateCasRetryForTests(enabled: boolean): void {
+  mutateCasRetryEnabled = enabled;
+}
+
+/**
+ * Mutation seam: when false, key-repair recovery re-sends even if webhookState
+ * is already "sent" (must make the exactly-one-webhook assertion fail).
+ */
+let webhookStateGateEnabled = true;
+export function setWebhookStateGateForTests(enabled: boolean): void {
+  webhookStateGateEnabled = enabled;
+}
+
+/**
+ * Apply a store mutation and persist with loaded-revision CAS.
+ * On conflict, drop the snapshot and retry so the next apply sees the winner.
+ */
 export async function mutateNaplesListState<T>(
   apply: (state: StoreShape) => T,
 ): Promise<T> {
-  await ready();
-  const state = storeSlot().__naplesListStore!;
-  const output = apply(state);
-  await persist(state);
-  return output;
+  const attempts = mutateCasRetryEnabled ? 5 : 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      await ready();
+      const state = storeSlot().__naplesListStore!;
+      const output = apply(state);
+      await persist(state);
+      return output;
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof OpsStoreCompareAndSetConflictError)) throw error;
+      if (!mutateCasRetryEnabled || attempt === attempts - 1) throw error;
+      dropLoadedSnapshot();
+    }
+  }
+  throw lastError;
 }
 
 export function resetNaplesListStoreMemoryForTests(): void {
   storeSlot().__naplesListStore = undefined;
   storeSlot().__naplesListHydrate = undefined;
   storeSlot().__naplesListRevision = undefined;
+  mutateCasRetryEnabled = true;
+  webhookStateGateEnabled = true;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -754,27 +789,148 @@ export async function updateVendor(
   return upsertVendor(next);
 }
 
-export async function addApplication(application: Application): Promise<Application> {
-  const state = await ready();
-  state.applications.unshift(application);
-  if (application.kind === "quote-request") {
-    const vendor = application.vendorSlug
-      ? state.vendors.find((item) => item.slug === application.vendorSlug)
-      : undefined;
-    const keys = [
-      application.category,
-      vendor?.demandCategory,
-      vendor?.category,
-    ].filter((value): value is string => Boolean(value));
-    for (const key of new Set(keys)) {
-      state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
-    }
-    if (vendor) {
-      recordVendorEventOnState(state, vendor.id, "quote_requests");
+export async function addApplication(
+  application: Application,
+): Promise<{ application: Application; created: boolean; resendWebhook?: boolean }> {
+  const clientSubmissionId = application.clientSubmissionId?.trim() || "";
+  const idempotency = getSubmissionIdempotencyStore();
+
+  if (clientSubmissionId) {
+    const existingId = await idempotency.get(clientSubmissionId);
+    if (existingId) {
+      await ready();
+      // Match on clientSubmissionId only. Matching by application id is unsafe when
+      // ids collide (legacy app-${Date.now()}), because unshift puts the newer row
+      // first and replay of an earlier submission can return the wrong record.
+      const existing = storeSlot().__naplesListStore!.applications.find(
+        (item) => item.clientSubmissionId === clientSubmissionId,
+      );
+      if (existing) {
+        return { application: existing, created: false };
+      }
     }
   }
-  await persist(state);
-  return application;
+
+  const result = await mutateNaplesListState((state) => {
+    if (clientSubmissionId) {
+      // O(n) scan of applications - follow-up: submission-id index (~1.3 ms at 100k).
+      const existing = state.applications.find(
+        (item) => item.clientSubmissionId === clientSubmissionId,
+      );
+      if (existing) {
+        return { application: existing, created: false };
+      }
+    }
+
+    const stored: Application = {
+      ...application,
+      clientSubmissionId: clientSubmissionId || application.clientSubmissionId || null,
+      webhookState: application.webhookState ?? "pending",
+      webhookSentAt: application.webhookSentAt ?? null,
+    };
+    state.applications.unshift(stored);
+    if (stored.kind === "quote-request") {
+      const vendor = stored.vendorSlug
+        ? state.vendors.find((item) => item.slug === stored.vendorSlug)
+        : undefined;
+      const keys = [
+        stored.category,
+        vendor?.demandCategory,
+        vendor?.category,
+      ].filter((value): value is string => Boolean(value));
+      for (const key of new Set(keys)) {
+        state.quoteRequests[key] = (state.quoteRequests[key] ?? 0) + 1;
+      }
+      if (vendor) {
+        recordVendorEventOnState(state, vendor.id, "quote_requests");
+      }
+    }
+    return { application: stored, created: true };
+  });
+
+  if (!clientSubmissionId) {
+    return result;
+  }
+
+  if (result.created) {
+    try {
+      const claimed = await idempotency.setNx(
+        clientSubmissionId,
+        result.application.id,
+      );
+      if (!claimed) {
+        await ready();
+        const winner = storeSlot().__naplesListStore!.applications.find(
+          (item) => item.clientSubmissionId === clientSubmissionId,
+        );
+        if (winner) {
+          return { application: winner, created: false };
+        }
+      }
+    } catch (error) {
+      // Record persisted; key write failed. A later retry repairs the key and
+      // may recover delivery only when webhookState !== "sent".
+      console.error("[napleslist] submission idempotency key write failed", {
+        clientSubmissionId,
+        applicationId: result.application.id,
+        reason: error instanceof Error ? error.message : "key write failed",
+      });
+    }
+    return result;
+  }
+
+  // Scan found an existing row (key miss). Repair the key for future lookups.
+  // Key repair/expiry must not trigger a send on their own: only a durable
+  // webhookState !== "sent" on the repaired row authorizes recovery dispatch.
+  let repaired = false;
+  try {
+    repaired = await idempotency.setNx(
+      clientSubmissionId,
+      result.application.id,
+    );
+  } catch (error) {
+    console.error("[napleslist] submission idempotency key repair failed", {
+      clientSubmissionId,
+      applicationId: result.application.id,
+      reason: error instanceof Error ? error.message : "key repair failed",
+    });
+  }
+
+  await ready();
+  const latest = storeSlot().__naplesListStore!.applications.find(
+    (item) => item.id === result.application.id,
+  );
+  const resolved = latest ?? result.application;
+  const allowResend =
+    repaired &&
+    (!webhookStateGateEnabled || resolved.webhookState !== "sent");
+  if (allowResend) {
+    return { application: resolved, created: false, resendWebhook: true };
+  }
+
+  return { application: resolved, created: false };
+}
+
+/** Mark Grok webhook delivery as sent via loaded-revision CAS. */
+export async function markApplicationWebhookSent(
+  applicationId: string,
+  sentAt: string = new Date().toISOString(),
+): Promise<Application | null> {
+  return mutateNaplesListState((state) => {
+    const index = state.applications.findIndex((item) => item.id === applicationId);
+    if (index < 0) return null;
+    const current = state.applications[index]!;
+    if (current.webhookState === "sent") {
+      return current;
+    }
+    const next: Application = {
+      ...current,
+      webhookState: "sent",
+      webhookSentAt: sentAt,
+    };
+    state.applications[index] = next;
+    return next;
+  });
 }
 
 export async function listQuoteRequests(): Promise<Record<string, number>> {
