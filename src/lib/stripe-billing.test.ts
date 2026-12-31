@@ -111,6 +111,33 @@ function fixtureVendor(overrides: Partial<Vendor> = {}): Vendor {
   } as Vendor;
 }
 
+async function seedPaidCharge(input: {
+  chargeId: string;
+  paymentIntentId: string;
+  eventPrefix: string;
+}) {
+  setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
+  const paid = await processStripeEvent({
+    id: `${input.eventPrefix}_pay`,
+    type: "checkout.session.completed",
+    livemode: false,
+    data: {
+      object: {
+        id: `${input.eventPrefix}_cs`,
+        mode: "payment",
+        payment_status: "paid",
+        amount_total: 2500,
+        payment_intent: input.paymentIntentId,
+      },
+    },
+  });
+  assert.equal(paid.handled, true);
+  await mutateNaplesListState((state) => {
+    const payment = state.stripePayments[0];
+    if (payment) payment.chargeId = input.chargeId;
+  });
+}
+
 describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
   it("1+2: one-time $1 payment never counts as MRR, dedupes, and refunds to net 0", async () => {
     setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
@@ -1309,33 +1336,6 @@ describe("stripe billing P0/P1 acceptance (signed fixtures + mocks)", () => {
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
   });
 
-  async function seedPaidCharge(input: {
-    chargeId: string;
-    paymentIntentId: string;
-    eventPrefix: string;
-  }) {
-    setBillingDedupeStoreForTests(createMemoryBillingDedupeStore());
-    const paid = await processStripeEvent({
-      id: `${input.eventPrefix}_pay`,
-      type: "checkout.session.completed",
-      livemode: false,
-      data: {
-        object: {
-          id: `${input.eventPrefix}_cs`,
-          mode: "payment",
-          payment_status: "paid",
-          amount_total: 2500,
-          payment_intent: input.paymentIntentId,
-        },
-      },
-    });
-    assert.equal(paid.handled, true);
-    await mutateNaplesListState((state) => {
-      const payment = state.stripePayments[0];
-      if (payment) payment.chargeId = input.chargeId;
-    });
-  }
-
   async function raceClaimInFlight(input: {
     label: string;
     mutation: { claimRealRefund?: boolean; chargeHasRealRefund?: boolean };
@@ -1743,20 +1743,130 @@ describe("two-instance refund gate against local redis-server", () => {
     }
   });
 
-  it("two store instances keep the real refund when Redis SETNX gates the charge", async (t) => {
+  async function ensureClient(t: {
+    skip: (message?: string) => void;
+  }): Promise<RedisTcpClient | null> {
+    if (client) return client;
     if (ciExpectsRedis) {
       client = await connectRequired();
     } else {
       client = await connectOptionalLocal();
       if (!client) {
         t.skip("local redis-server not available");
-        return;
+        return null;
       }
     }
+    return client;
+  }
 
-    await client.command("FLUSHDB");
+  /**
+   * Pause refund.created after Redis SETNX writes the charge key, then deliver
+   * charge.refunded on another store instance. Mirrors memory raceClaimInFlight.
+   */
+  async function raceRedisClaimInFlight(input: {
+    redis: RedisTcpClient;
+    label: string;
+    mutation?: { claimRealRefund?: boolean; chargeHasRealRefund?: boolean };
+  }) {
+    await input.redis.command("FLUSHDB");
+    const redisGate = createRedisStripeRefundGate(
+      refundGateRedisFromTcp(input.redis),
+    );
     setStripeRefundGateForTests(
-      createRedisStripeRefundGate(refundGateRedisFromTcp(client)),
+      input.mutation
+        ? wrapStripeRefundGateForMutation(redisGate, input.mutation)
+        : redisGate,
+    );
+
+    const chargeId = `ch_${input.label}`;
+    const pi = `pi_${input.label}`;
+    const refundId = `re_${input.label}`;
+    await seedPaidCharge({
+      chargeId,
+      paymentIntentId: pi,
+      eventPrefix: `evt_${input.label}`,
+    });
+
+    let releaseClaim!: () => void;
+    const claimHeld = new Promise<void>((resolve) => {
+      releaseClaim = resolve;
+    });
+    let claimEntered = false;
+    setAfterClaimRealRefundHookForTests(async () => {
+      claimEntered = true;
+      await claimHeld;
+    });
+
+    const writer = createStoreInstanceForTests();
+    const synth = createStoreInstanceForTests();
+    const writerRun = runWithStoreInstanceForTests(writer, () =>
+      processStripeEvent({
+        id: `evt_${input.label}_re`,
+        type: "refund.created",
+        livemode: false,
+        data: {
+          object: {
+            id: refundId,
+            amount: 2500,
+            status: "succeeded",
+            charge: chargeId,
+            payment_intent: pi,
+          },
+        },
+      }),
+    );
+
+    const started = Date.now();
+    while (!claimEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error(`${input.label}: claim hook did not run`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const chargeKey = await input.redis.command(
+      "GET",
+      `ops:v1:billing:refund-charge:${chargeId}`,
+    );
+
+    await runWithStoreInstanceForTests(synth, () =>
+      processStripeEvent({
+        id: `evt_${input.label}_charge`,
+        type: "charge.refunded",
+        livemode: false,
+        data: {
+          object: {
+            id: chargeId,
+            amount_refunded: 2500,
+            refunded: true,
+            payment_intent: pi,
+            status: "succeeded",
+          },
+        },
+      }),
+    );
+
+    const midFlight = await runWithStoreInstanceForTests(synth, () =>
+      listStripeRefunds(),
+    );
+    return {
+      chargeId,
+      refundId,
+      chargeKey,
+      midFlight,
+      writer,
+      writerRun,
+      releaseClaim,
+    };
+  }
+
+  it("two store instances keep the real refund when Redis SETNX gates the charge", async (t) => {
+    const redis = await ensureClient(t);
+    if (!redis) return;
+
+    await redis.command("FLUSHDB");
+    setStripeRefundGateForTests(
+      createRedisStripeRefundGate(refundGateRedisFromTcp(redis)),
     );
 
     const seeded = await ready();
@@ -1860,7 +1970,7 @@ describe("two-instance refund gate against local redis-server", () => {
     assert.equal(writerResult.handled, true);
     assert.equal(staleResult.handled, true);
 
-    const chargeKey = await client.command(
+    const chargeKey = await redis.command(
       "GET",
       `ops:v1:billing:refund-charge:${chargeId}`,
     );
@@ -1879,5 +1989,68 @@ describe("two-instance refund gate against local redis-server", () => {
       false,
     );
     assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
+  });
+
+  it("Redis mid-flight: charge.refunded sees SETNX charge key and skips synth", async (t) => {
+    const redis = await ensureClient(t);
+    if (!redis) return;
+
+    const raced = await raceRedisClaimInFlight({
+      redis,
+      label: "redis_midflight",
+    });
+    assert.equal(
+      raced.chargeKey,
+      raced.refundId,
+      "refund.created must SETNX the Redis charge key before persist finishes",
+    );
+    assert.equal(
+      raced.midFlight.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+      "charge.refunded must GET the Redis charge key and skip synth while the claim is held",
+    );
+
+    raced.releaseClaim();
+    await raced.writerRun;
+    const refunds = await runWithStoreInstanceForTests(raced.writer, () =>
+      listStripeRefunds(),
+    );
+    assert.equal(
+      refunds.some((row) => row.id === raced.refundId),
+      true,
+    );
+    assert.equal(
+      refunds.some((row) => isSynthesizedChargeRefundId(row.id)),
+      false,
+    );
+    assert.equal(sumRefundCentsDedupeByCharge(refunds), 2500);
+  });
+
+  it("mutation: without chargeHasRealRefund, Redis mid-flight charge.refunded inserts synth", async (t) => {
+    // Disabling chargeHasRealRefund against the live Redis gate must fail the
+    // exclusivity assertion above: charge.refunded ignores the SETNX charge key
+    // and inserts a synthesized companion while refund.created is paused after
+    // claim. claimRealRefund stays enabled so the Redis key is still written.
+    const redis = await ensureClient(t);
+    if (!redis) return;
+
+    const raced = await raceRedisClaimInFlight({
+      redis,
+      label: "redis_no_charge_gate",
+      mutation: { claimRealRefund: true, chargeHasRealRefund: false },
+    });
+    assert.equal(
+      raced.chargeKey,
+      raced.refundId,
+      "claimRealRefund must still SETNX the Redis charge key",
+    );
+    assert.equal(
+      raced.midFlight.some((row) => isSynthesizedChargeRefundId(row.id)),
+      true,
+      "disabling chargeHasRealRefund must ignore the Redis SETNX charge key",
+    );
+
+    raced.releaseClaim();
+    await raced.writerRun;
   });
 });
