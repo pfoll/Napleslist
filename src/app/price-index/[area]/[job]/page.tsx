@@ -24,10 +24,13 @@ import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
 } from "@/lib/seo";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
 type RouteParams = Promise<{ area: string; job: string }>;
+
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return priceIndexAreaPageParams();
@@ -79,7 +82,7 @@ export default async function PriceIndexAreaJobPage({
 
   const vendors = selectAreaPageVendors(
     page,
-    (await getCachedPublicVendors()) as Vendor[],
+    publishedSeedPublicVendors() as Vendor[],
     6,
   );
   const vs = areaVsCounty(page);

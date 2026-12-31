@@ -105,6 +105,7 @@ export default async function HomePage() {
           alt="Gulf shoreline and palms along a Naples beach at golden hour"
           fill
           priority
+          fetchPriority="high"
           className="object-cover object-[70%_center]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0b3f4a]/82 via-[#0b3f4a]/45 to-transparent" />
