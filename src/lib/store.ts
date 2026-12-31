@@ -781,7 +781,7 @@ export async function updateVendor(
 
 export async function addApplication(
   application: Application,
-): Promise<{ application: Application; created: boolean }> {
+): Promise<{ application: Application; created: boolean; resendWebhook?: boolean }> {
   const clientSubmissionId = application.clientSubmissionId?.trim() || "";
   const idempotency = getSubmissionIdempotencyStore();
 
@@ -789,9 +789,11 @@ export async function addApplication(
     const existingId = await idempotency.get(clientSubmissionId);
     if (existingId) {
       await ready();
+      // Match on clientSubmissionId only. Matching by application id is unsafe when
+      // ids collide (legacy app-${Date.now()}), because unshift puts the newer row
+      // first and replay of an earlier submission can return the wrong record.
       const existing = storeSlot().__naplesListStore!.applications.find(
-        (item) =>
-          item.id === existingId || item.clientSubmissionId === clientSubmissionId,
+        (item) => item.clientSubmissionId === clientSubmissionId,
       );
       if (existing) {
         return { application: existing, created: false };
@@ -801,6 +803,7 @@ export async function addApplication(
 
   const result = await mutateNaplesListState((state) => {
     if (clientSubmissionId) {
+      // O(n) scan of applications — follow-up: submission-id index (~1.3 ms at 100k).
       const existing = state.applications.find(
         (item) => item.clientSubmissionId === clientSubmissionId,
       );
@@ -833,24 +836,53 @@ export async function addApplication(
     return { application: stored, created: true };
   });
 
-  if (result.created && clientSubmissionId) {
-    const claimed = await idempotency.setNx(
-      clientSubmissionId,
-      result.application.id,
-    );
-    if (!claimed) {
-      const winnerId = await idempotency.get(clientSubmissionId);
-      if (winnerId && winnerId !== result.application.id) {
+  if (!clientSubmissionId) {
+    return result;
+  }
+
+  if (result.created) {
+    try {
+      const claimed = await idempotency.setNx(
+        clientSubmissionId,
+        result.application.id,
+      );
+      if (!claimed) {
         await ready();
         const winner = storeSlot().__naplesListStore!.applications.find(
-          (item) =>
-            item.id === winnerId || item.clientSubmissionId === clientSubmissionId,
+          (item) => item.clientSubmissionId === clientSubmissionId,
         );
         if (winner) {
           return { application: winner, created: false };
         }
       }
+    } catch (error) {
+      // Record persisted; key write failed. Retry recovers via the applications
+      // scan and re-sends the webhook (idempotent by clientSubmissionId).
+      console.error("[napleslist] submission idempotency key write failed", {
+        clientSubmissionId,
+        applicationId: result.application.id,
+        reason: error instanceof Error ? error.message : "key write failed",
+      });
     }
+    return result;
+  }
+
+  // Scan found an existing row (key miss). Repair the key; if this caller wins
+  // the repair SET NX, the prior create lost its key write — re-send webhook.
+  try {
+    const repaired = await idempotency.setNx(
+      clientSubmissionId,
+      result.application.id,
+    );
+    if (repaired) {
+      return { ...result, resendWebhook: true };
+    }
+  } catch (error) {
+    console.error("[napleslist] submission idempotency key repair failed", {
+      clientSubmissionId,
+      applicationId: result.application.id,
+      reason: error instanceof Error ? error.message : "key repair failed",
+    });
   }
 
   return result;

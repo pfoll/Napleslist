@@ -580,6 +580,7 @@ export type GrokWebhookPayload = {
   timestamp: string;
   kind?: string | null;
   applicationId?: string | null;
+  clientSubmissionId?: string | null;
   name?: string | null;
   email?: string | null;
   phone?: string | null;

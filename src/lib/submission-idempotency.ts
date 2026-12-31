@@ -60,9 +60,12 @@ export function createMemorySubmissionIdempotencyStore(
       return entry.applicationId;
     },
     async setNx(clientSubmissionId, applicationId) {
-      const existing = await this.get(clientSubmissionId);
-      if (existing) return false;
-      memoryMap().set(clientSubmissionId, {
+      // Synchronous check-and-set so concurrent repair/create callers cannot
+      // both observe a miss and both return true (TOCTOU on await get()).
+      const map = memoryMap();
+      const entry = map.get(clientSubmissionId);
+      if (entry && entry.expiresAt > nowMs()) return false;
+      map.set(clientSubmissionId, {
         applicationId,
         expiresAt: nowMs() + ttlSeconds * 1000,
       });
@@ -76,6 +79,28 @@ export type SubmissionIdempotencyRedis = {
   setNxEx(key: string, value: string, exSeconds: number): Promise<boolean>;
   get(key: string): Promise<string | null>;
 };
+
+/**
+ * Production binding write: SET key value NX EX ttl.
+ * Returns true only when this caller created the key (SET NX won).
+ * Downgrading to plain SET EX breaks multi-writer exclusivity.
+ */
+export async function setSubmissionIdempotencyBinding(
+  redis: {
+    set(
+      key: string,
+      value: string,
+      opts: { nx?: boolean; ex: number },
+    ): Promise<"OK" | null | undefined | boolean>;
+  },
+  key: string,
+  value: string,
+  exSeconds: number,
+): Promise<boolean> {
+  // Production: SET NX EX. Omitting nx (plain SET EX) fails exclusivity tests.
+  const result = await redis.set(key, value, { nx: true, ex: exSeconds });
+  return result === "OK";
+}
 
 export function createRedisSubmissionIdempotencyStore(
   redis: SubmissionIdempotencyRedis,
@@ -110,8 +135,19 @@ export function createUpstashSubmissionIdempotencyStore(
   });
   return createRedisSubmissionIdempotencyStore({
     async setNxEx(key, value, exSeconds) {
-      const result = await redis.set(key, value, { nx: true, ex: exSeconds });
-      return result === "OK";
+      return setSubmissionIdempotencyBinding(
+        {
+          async set(k, v, opts) {
+            const result = opts.nx
+              ? await redis.set(k, v, { nx: true, ex: opts.ex })
+              : await redis.set(k, v, { ex: opts.ex });
+            return result === "OK" ? "OK" : null;
+          },
+        },
+        key,
+        value,
+        exSeconds,
+      );
     },
     async get(key) {
       const value = await redis.get<string>(key);

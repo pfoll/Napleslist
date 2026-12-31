@@ -46,14 +46,14 @@ export async function submitApplication(
   webhook: GrokDispatchResult | null;
 }> {
   const vendor = input.vendorSlug ? await getVendorBySlug(input.vendorSlug) : undefined;
-  const { application, created } = await addApplication({
-    id: `app-${Date.now()}`,
+  const { application, created, resendWebhook } = await addApplication({
+    id: `app-${crypto.randomUUID()}`,
     createdAt: new Date().toISOString(),
     ...input,
     category: input.category ?? vendor?.category,
   });
 
-  if (!created) {
+  if (!created && !resendWebhook) {
     return { application, created: false, webhook: null };
   }
 
@@ -61,6 +61,7 @@ export async function submitApplication(
     eventType: KIND_EVENT[application.kind],
     kind: application.kind,
     applicationId: application.id,
+    clientSubmissionId: application.clientSubmissionId ?? null,
     name: application.name,
     email: application.email,
     phone: application.phone ?? null,
@@ -76,17 +77,19 @@ export async function submitApplication(
     note: application.message,
   });
 
-  try {
-    await notifyLeadSubmission(application);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "Lead alert failed";
-    console.error("[napleslist] Lead notification threw", {
-      applicationId: application.id,
-      reason,
-    });
+  if (created) {
+    try {
+      await notifyLeadSubmission(application);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Lead alert failed";
+      console.error("[napleslist] Lead notification threw", {
+        applicationId: application.id,
+        reason,
+      });
+    }
   }
 
-  return { application, created: true, webhook };
+  return { application, created, webhook };
 }
 
 export async function submitNewsletterSignup(input: {
