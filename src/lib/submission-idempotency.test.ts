@@ -11,9 +11,15 @@ import { resetRateLimitForTests } from "./rate-limit";
 import { resetBlobAccessForTests } from "./blob-access";
 import {
   addApplication,
+  createStoreInstanceForTests,
   listApplications,
+  ready,
   resetNaplesListStoreMemoryForTests,
+  runWithStoreInstanceForTests,
+  setMutateCasRetryForTests,
 } from "./store";
+import { createMemoryOpsStore } from "./ops-backend-memory";
+import { setOpsStoreForTests } from "./ops-backend";
 import {
   SUBMISSION_IDEMPOTENCY_TTL_SECONDS,
   createMemorySubmissionIdempotencyStore,
@@ -30,6 +36,8 @@ afterEach(() => {
   resetSubmissionIdempotencyMemoryForTests();
   setSubmissionIdempotencyStoreForTests(null);
   setSubmissionIdempotencyNowForTests(null);
+  setOpsStoreForTests(null);
+  setMutateCasRetryForTests(true);
   delete process.env.RESEND_API_KEY;
   delete process.env.LEAD_SUBMITTER_EMAIL_ENABLED;
 });
@@ -249,5 +257,87 @@ describe("application submission idempotency", () => {
         .length,
       1,
     );
+  });
+
+  it("two store instances keep one row via loaded-revision CAS", async () => {
+    const seeded = await ready();
+    const inner = createMemoryOpsStore();
+    await inner.put("ops/napleslist-state.json", JSON.stringify(seeded));
+
+    let releaseStaleWrite!: () => void;
+    const staleWriteHeld = new Promise<void>((resolve) => {
+      releaseStaleWrite = resolve;
+    });
+    let staleWriteEntered = false;
+    let holdNextCompareAndSet = false;
+    const compareAndSet = inner.compareAndSet.bind(inner);
+    setOpsStoreForTests({
+      ...inner,
+      id: "memory-test",
+      isConfigured: () => true,
+      availability: () => ({ configured: true, available: true }),
+      compareAndSet: async (key, expectedRevision, text) => {
+        if (holdNextCompareAndSet) {
+          holdNextCompareAndSet = false;
+          staleWriteEntered = true;
+          await staleWriteHeld;
+        }
+        return compareAndSet(key, expectedRevision, text);
+      },
+    });
+    resetNaplesListStoreMemoryForTests();
+
+    const clientSubmissionId = crypto.randomUUID();
+    const stale = createStoreInstanceForTests();
+    const writer = createStoreInstanceForTests();
+    await runWithStoreInstanceForTests(stale, () => ready());
+
+    holdNextCompareAndSet = true;
+    const staleRun = runWithStoreInstanceForTests(stale, () =>
+      addApplication({
+        id: "app-stale-cas",
+        createdAt: new Date().toISOString(),
+        kind: "quote-request",
+        name: "Stale Instance",
+        email: "stale-cas@example.com",
+        message: "stale concurrent insert",
+        clientSubmissionId,
+      }),
+    );
+    const started = Date.now();
+    while (!staleWriteEntered) {
+      if (Date.now() - started > 5000) {
+        throw new Error("stale addApplication did not reach persist CAS");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const writerResult = await runWithStoreInstanceForTests(writer, () =>
+      addApplication({
+        id: "app-writer-cas",
+        createdAt: new Date().toISOString(),
+        kind: "quote-request",
+        name: "Writer Instance",
+        email: "writer-cas@example.com",
+        message: "writer concurrent insert",
+        clientSubmissionId,
+      }),
+    );
+    releaseStaleWrite();
+    const staleResult = await staleRun;
+
+    assert.equal(writerResult.created, true);
+    assert.equal(staleResult.created, false);
+    assert.equal(staleResult.application.id, writerResult.application.id);
+
+    const reader = createStoreInstanceForTests();
+    const stored = await runWithStoreInstanceForTests(reader, () =>
+      listApplications(),
+    );
+    const matches = stored.filter(
+      (item) => item.clientSubmissionId === clientSubmissionId,
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.id, writerResult.application.id);
   });
 });
