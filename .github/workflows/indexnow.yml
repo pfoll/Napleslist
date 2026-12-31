@@ -35,8 +35,6 @@ jobs:
           KEY="de71c3c6c069eb10c5cbab2e241cb4cc"
           KEY_LOCATION="https://napleslist.com/${KEY}.txt"
           ENDPOINT="https://api.indexnow.org/indexnow"
-          POLL_TIMEOUT_SECONDS=90
-          POLL_INTERVAL_SECONDS=5
 
           http_code_or_fail() {
             local label="$1"
@@ -50,24 +48,11 @@ jobs:
             esac
           }
 
+          # deployment_status already requires Production success (READY).
+          # Fetch the key file and sitemap once each, then submit. Do not poll
+          # production HTML/sitemap on a timer.
           if [ "${{ github.event_name }}" = "deployment_status" ]; then
-            echo "Polling production sitemap for up to ${POLL_TIMEOUT_SECONDS}s after deploy..."
-            deadline=$((SECONDS + POLL_TIMEOUT_SECONDS))
-            ready=0
-            while [ "$SECONDS" -lt "$deadline" ]; do
-              map_code=$(curl -sS --max-time 30 -o /tmp/sitemap-poll.xml -w '%{http_code}' "$SITEMAP_URL" || echo "000")
-              if [[ "$map_code" =~ ^2[0-9][0-9]$ ]]; then
-                echo "Sitemap ready with HTTP ${map_code}"
-                ready=1
-                break
-              fi
-              echo "Sitemap not ready yet (HTTP ${map_code}); retrying in ${POLL_INTERVAL_SECONDS}s..."
-              sleep "$POLL_INTERVAL_SECONDS"
-            done
-            if [ "$ready" -ne 1 ]; then
-              echo "::error::Timed out waiting for production sitemap after ${POLL_TIMEOUT_SECONDS}s"
-              exit 1
-            fi
+            echo "Production deployment is READY; fetching the key file and sitemap once."
           fi
 
           key_code=$(curl -sS --max-time 15 -o /tmp/indexnow-key.txt -w '%{http_code}' "$KEY_LOCATION" || echo "000")

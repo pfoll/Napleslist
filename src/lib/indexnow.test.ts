@@ -201,4 +201,26 @@ describe("IndexNow enabled submission", () => {
     const result = await postIndexNowBatch([]);
     assert.equal(result.status, 400);
   });
+
+  it("waits for deployment READY then fetches the sitemap once", () => {
+    const workflow = readFileSync(
+      new URL("../../.github/workflows/indexnow.yml", import.meta.url),
+      "utf8",
+    );
+    assert.equal(workflow.includes("POLL_INTERVAL_SECONDS"), false);
+    assert.equal(workflow.includes("sitemap-poll"), false);
+    assert.equal(/sleep\s+["']?\$POLL/.test(workflow), false);
+    assert.equal(workflow.includes("continue-on-error"), false);
+    const keyGets = [...workflow.matchAll(/curl[^\n]*"\$KEY_LOCATION"/g)];
+    const sitemapGets = [...workflow.matchAll(/curl[^\n]*"\$SITEMAP_URL"/g)];
+    const submits = [...workflow.matchAll(/-X POST "\$ENDPOINT"/g)];
+    assert.equal(keyGets.length, 1);
+    assert.equal(sitemapGets.length, 1);
+    assert.equal(submits.length, 1);
+    assert.equal(workflow.includes("https://api.indexnow.org/indexnow"), true);
+    assert.equal(
+      workflow.includes("github.event.deployment_status.state == 'success'"),
+      true,
+    );
+  });
 });
