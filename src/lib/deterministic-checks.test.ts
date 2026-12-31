@@ -14,6 +14,13 @@ import {
   seedBlobTextCacheForTests,
 } from "@/lib/blob-access";
 import { findOldCpcRange } from "@/lib/cpc-range-guard";
+import {
+  FIRST_LOAD_JS_BASELINE_BYTES,
+  allowMissingFirstLoadManifests,
+  firstLoadJsBudgetCap,
+  isCiEnvironment,
+  measureAppRouterFirstLoadBytes,
+} from "@/lib/first-load-js-budget";
 import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import {
   createMemoryBillingDedupeStore,
@@ -456,39 +463,31 @@ describe("deterministic Collier CPC range", () => {
 });
 
 describe("deterministic first-load JS budget", () => {
-  it("keeps / and /services first-load JS within +10% of baseline when build output exists", () => {
-    const manifestPath = join(ROOT, ".next/build-manifest.json");
-    if (!existsSync(manifestPath)) {
-      // Skip quietly when unit tests run without a prior next build.
-      assert.ok(true);
-      return;
-    }
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-      pages?: Record<string, string[]>;
-      rootMainFiles?: string[];
-    };
-    const baselineBytes: Record<string, number> = {
-      "/": 350_000,
-      "/services": 350_000,
-    };
+  it("keeps / and /services App Router first-load JS within +10% of baseline", () => {
+    // CI must fail when manifests are missing. Only prebuild sets
+    // FIRST_LOAD_JS_PREBUILD=1, and that flag alone allows the skip.
+    const requireMeasurements =
+      isCiEnvironment() && !allowMissingFirstLoadManifests();
     for (const route of ["/", "/services"] as const) {
-      const files = [
-        ...(manifest.rootMainFiles ?? []),
-        ...(manifest.pages?.[route] ?? []),
-      ];
-      let total = 0;
-      for (const file of files) {
-        const full = join(ROOT, ".next", file);
-        if (existsSync(full)) total += statSync(full).size;
-      }
-      if (total === 0) {
-        // App-router builds may not populate pages[/]; treat as skip.
+      const { bytes, files, missingFiles } = measureAppRouterFirstLoadBytes(
+        ROOT,
+        route,
+      );
+      if (bytes === 0 || files.length === 0 || missingFiles.length > 0) {
+        assert.equal(
+          requireMeasurements,
+          false,
+          `${route} first-load JS measurement missing in CI ` +
+            `(files=${files.length}, bytes=${bytes}, missing=${missingFiles.join(",") || "none"}). ` +
+            "Run next build before npm test in CI.",
+        );
         continue;
       }
-      const cap = Math.ceil(baselineBytes[route] * 1.1);
+      const cap = firstLoadJsBudgetCap(route);
       assert.ok(
-        total <= cap,
-        `${route} first-load JS ${total}b exceeds budget ${cap}b`,
+        bytes <= cap,
+        `${route} first-load JS ${bytes}b exceeds budget ${cap}b ` +
+          `(baseline ${FIRST_LOAD_JS_BASELINE_BYTES[route]}b +10%)`,
       );
     }
   });

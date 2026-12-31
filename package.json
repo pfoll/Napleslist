@@ -16,7 +16,7 @@
     "test:e2e:hydration": "node scripts/hydration-e2e.mjs",
     "test:e2e:hydration-reporter": "node scripts/studio-hydration-reporter-e2e.mjs",
     "qa:longtail": "python3 scripts/longtail-10-qa.py",
-    "prebuild": "node scripts/run-tests.mjs --test-concurrency=1 src/lib/deterministic-checks.test.ts src/lib/privacy-guard.test.ts src/lib/public-surface.test.ts",
+    "prebuild": "FIRST_LOAD_JS_PREBUILD=1 node scripts/run-tests.mjs --test-concurrency=1 src/lib/deterministic-checks.test.ts src/lib/privacy-guard.test.ts src/lib/public-surface.test.ts",
     "test:e2e:copy-rules": "node scripts/rendered-copy-ci.mjs"
   },
   "dependencies": {
