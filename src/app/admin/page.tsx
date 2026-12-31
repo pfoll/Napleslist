@@ -7,14 +7,14 @@ import { outreachDraftSources } from "@/lib/drawer-outreach";
 import { buildLaunchReadinessSnapshot } from "@/lib/launch-readiness";
 import { buildMrrRunRateMetric } from "@/lib/mrr-run-rate";
 import { listRealtorPartners } from "@/lib/realtor-partners";
-import { listRelationships } from "@/lib/relationships";
+import { loadStudioTodayBatch } from "@/lib/studio-ops-batch";
 import {
   autonomyFor,
   getWeights,
   listDecisions,
   listExceptions,
-  listInteractions,
   ready,
+  redactInteractionNotes,
   revenueSummary,
 } from "@/lib/store";
 import {
@@ -129,12 +129,12 @@ export default async function AdminHomePage({
     );
   }
 
+  const batch = await loadStudioTodayBatch();
   const state = await ready();
-  const interactions = await listInteractions();
   const agenda = buildTodayAgenda({
     batch: {
       vendors: state.vendors,
-      interactions,
+      interactions: state.interactions.map(redactInteractionNotes),
       exceptions: state.exceptions,
       decisions: state.decisions,
       applications: state.applications,
@@ -142,7 +142,7 @@ export default async function AdminHomePage({
       stripeDisputes: state.stripeDisputes,
       studioSettings: state.studioSettings,
     },
-    relationships: await listRelationships(today),
+    relationships: batch.relationships?.contacts ?? [],
     today,
   });
 
