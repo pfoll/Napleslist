@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
 import { isStorageUnavailableError } from "@/lib/blob-access";
-import { updateRelationship } from "@/lib/relationships";
+import {
+  RelationshipsCompareAndSetConflictError,
+  updateRelationship,
+} from "@/lib/relationships";
 import {
   OpsStoreCompareAndSetConflictError,
   snoozeExceptionFollowUp,
@@ -95,7 +98,10 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ interaction: updated });
   } catch (error) {
-    if (error instanceof OpsStoreCompareAndSetConflictError) {
+    if (
+      error instanceof OpsStoreCompareAndSetConflictError ||
+      error instanceof RelationshipsCompareAndSetConflictError
+    ) {
       return NextResponse.json({ error: "Conflict" }, { status: 409 });
     }
     if (isStorageUnavailableError(error)) {
