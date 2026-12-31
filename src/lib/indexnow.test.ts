@@ -209,7 +209,8 @@ describe("IndexNow enabled submission", () => {
     );
     assert.equal(workflow.includes("POLL_INTERVAL_SECONDS"), false);
     assert.equal(workflow.includes("sitemap-poll"), false);
-    assert.equal(/sleep\s+["']?\$POLL/.test(workflow), false);
+    // Ban any sleep, including a literal `sleep 5` polling loop (not only $POLL).
+    assert.equal(/\bsleep\b/.test(workflow), false);
     assert.equal(workflow.includes("continue-on-error"), false);
     const keyGets = [...workflow.matchAll(/curl[^\n]*"\$KEY_LOCATION"/g)];
     const sitemapGets = [...workflow.matchAll(/curl[^\n]*"\$SITEMAP_URL"/g)];
