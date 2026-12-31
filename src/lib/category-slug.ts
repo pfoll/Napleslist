@@ -1,3 +1,4 @@
+import { normalizeCategoryPathSlug } from "@/lib/category-path-slug";
 import {
   FEATURED_VENDOR_CATEGORIES,
   HOME_WATCH_CATEGORY,
@@ -11,13 +12,7 @@ import {
 } from "@/lib/types";
 
 export function categoryToSlug(category: string): string {
-  return category
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, " ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+  return normalizeCategoryPathSlug(category);
 }
 
 export function slugToCategory(

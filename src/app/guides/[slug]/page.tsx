@@ -5,7 +5,10 @@ import { GuideRichText } from "@/components/site/GuideRichText";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
 import { PublicShell } from "@/components/site/PublicShell";
 import { VendorCard } from "@/components/site/VendorCard";
-import { getNeighborhood } from "@/data/neighborhoods";
+import {
+  CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG,
+  getNeighborhood,
+} from "@/data/neighborhoods";
 import {
   seedServiceCategories,
   slugToCategory,
@@ -17,7 +20,7 @@ import {
   listHomeownerGuides,
   type GuideSection,
 } from "@/lib/guides";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import {
   buildBreadcrumbJsonLd,
   categoryFaqJsonLd,
@@ -26,6 +29,9 @@ import {
   guidePageTitle,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
+
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 function GuideSectionBody({ section }: { section: GuideSection }) {
   if (section.blocks?.length) {
@@ -127,8 +133,9 @@ export default async function HomeownerGuidePage({
   ]);
   const listedPros = guide.listedProsCategory
     ? vendorsInCategory(
-        await getCachedPublicVendors(),
-        slugToCategory(guide.listedProsCategory, seedServiceCategories()) ?? guide.listedProsCategory,
+        publishedSeedPublicVendors(),
+        slugToCategory(guide.listedProsCategory, seedServiceCategories()) ??
+          guide.listedProsCategory,
       )
     : [];
   const related = (guide.relatedGuideSlugs?.length
@@ -139,6 +146,7 @@ export default async function HomeownerGuidePage({
         .filter((item) => item.slug !== guide.slug)
         .slice(0, 4));
   const existingNeighborhoods = guide.neighborhoodSlugs
+    .filter((neighborhoodSlug) => neighborhoodSlug !== CROSS_LINK_HIDDEN_NEIGHBORHOOD_SLUG)
     .map((neighborhoodSlug) => getNeighborhood(neighborhoodSlug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 

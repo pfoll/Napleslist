@@ -74,7 +74,7 @@ As of December 29, 2026, no paid memberships were active, and every listing on N
 
 ## The Founding Partner seal
 
-Preferred Vendor members, including Founding Preferred, and Exclusive Category Anchor members receive the same gold medallion, which reads "VETTED FOUNDING PARTNER 2027." No vendor receives the seal until it passes all three parts of a documented check:
+Preferred Vendor members, including Founding Preferred, and Exclusive Category Anchor members receive the same gold medallion, which reads "Naples List VETTED FOUNDING PARTNER 2027." No vendor receives the seal until it passes all three parts of a documented check:
 
 1. **Florida license.** If the trade requires a Florida license, we verify with the Florida Department of Business and Professional Regulation (DBPR) at [myfloridalicense.com](https://www.myfloridalicense.com) that the license is active and matches the business. If the trade does not require a Florida license, we record that in the business's check.
 2. **General liability insurance.** We review proof of active general liability insurance in the form of a certificate of insurance (COI).
@@ -88,7 +88,7 @@ If a required license or the general liability COI lapses, we remove the seal fr
 
 We run the full check again at renewal. If the business does not pass, it does not keep the seal.
 
-"Vetted" on the gold medallion refers only to these documented checks. The seal is not a license, a certification, or a guarantee of the business's work, and it does not mean we ran background checks. Free listings do not receive the seal. They remain labeled "Listed Directory Pro," or "Licensed and Listed" when the listing shows a Florida license number. Links from paid seals and paid vendor placements use the "sponsored" link attribute, which tells search engines the link is paid.
+The gold medallion refers only to these documented checks. The seal is not a license, a certification, or a guarantee of the business's work, and it does not mean we ran background checks. Free listings do not receive the seal. They remain labeled "Listed Directory Pro," or "Licensed and Listed" when the listing shows a Florida license number. Links from paid seals and paid vendor placements use the "sponsored" link attribute, which tells search engines the link is paid.
 
 ## When a listing can be corrected or removed
 

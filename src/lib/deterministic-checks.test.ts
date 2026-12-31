@@ -84,6 +84,91 @@ describe("deterministic env guards", () => {
   });
 });
 
+describe("crawled public route ISR source rules", () => {
+  const DETAIL_PAGES = [
+    "src/app/price-index/[area]/[job]/page.tsx",
+    "src/app/guides/[slug]/page.tsx",
+    "src/app/services/[slug]/page.tsx",
+    "src/app/services/category/[categorySlug]/page.tsx",
+    "src/app/neighborhoods/[slug]/page.tsx",
+  ];
+  const HUB_PAGES = ["src/app/price-index/page.tsx", "src/app/guides/page.tsx"];
+  const BANNED = [
+    'dynamic = "force-dynamic"',
+    "force-dynamic",
+    "getCachedPublicVendors",
+    "getCachedPublicVendorBySlug",
+    "cookies(",
+    "headers(",
+    "searchParams",
+    "no-store",
+    "connection(",
+    "@/lib/store",
+    "@/lib/ops-backend",
+    "@/lib/blob-access",
+    "@/data/vendors",
+  ];
+
+  it("keeps detail routes on seed helpers with daily revalidate and closed params", () => {
+    for (const rel of DETAIL_PAGES) {
+      const source = readFileSync(join(ROOT, rel), "utf8");
+      assert.match(
+        source,
+        /export const revalidate = 86400/,
+        `${rel} must export revalidate = 86400`,
+      );
+      assert.match(
+        source,
+        /export const dynamicParams = false/,
+        `${rel} must export dynamicParams = false`,
+      );
+      assert.match(
+        source,
+        /generateStaticParams/,
+        `${rel} must keep generateStaticParams`,
+      );
+      for (const needle of BANNED) {
+        if (needle === "force-dynamic") {
+          assert.equal(
+            /force-dynamic/.test(source),
+            false,
+            `${rel} must not set force-dynamic`,
+          );
+          continue;
+        }
+        assert.equal(
+          source.includes(needle),
+          false,
+          `${rel} must not contain ${needle}`,
+        );
+      }
+      assert.ok(
+        source.includes("publishedSeedPublicVendors") ||
+          source.includes("publishedSeedPublicVendorBySlug"),
+        `${rel} must read published seed vendors`,
+      );
+      assert.ok(
+        source.includes("@/lib/public-vendors"),
+        `${rel} must import public vendors via @/lib/public-vendors`,
+      );
+    }
+  });
+
+  it("keeps price-index and guides hubs free of the 60s vendor helper and force-dynamic", () => {
+    for (const rel of HUB_PAGES) {
+      const source = readFileSync(join(ROOT, rel), "utf8");
+      assert.equal(source.includes("force-dynamic"), false, rel);
+      assert.equal(source.includes("getCachedPublicVendors"), false, rel);
+      assert.equal(source.includes("getCachedPublicVendorBySlug"), false, rel);
+    }
+  });
+
+  it("keeps Studio admin layout force-dynamic", () => {
+    const source = readFileSync(join(ROOT, "src/app/admin/layout.tsx"), "utf8");
+    assert.match(source, /export const dynamic = "force-dynamic"/);
+  });
+});
+
 describe("deterministic storage budget", () => {
   it("public pages/layouts do not import OpsStore backend modules", () => {
     const files = [

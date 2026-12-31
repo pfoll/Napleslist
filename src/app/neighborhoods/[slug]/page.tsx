@@ -26,10 +26,11 @@ import {
   neighborhoodFaqJsonLd,
 } from "@/lib/seo";
 import { pageSocialMetadata } from "@/lib/social-metadata";
-import { getCachedPublicVendors } from "@/lib/public-vendors";
+import { publishedSeedPublicVendors } from "@/lib/public-vendors";
 import type { Vendor } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return listNeighborhoods().map((neighborhood) => ({ slug: neighborhood.slug }));
@@ -61,7 +62,7 @@ export default async function NeighborhoodPage({
   const neighborhood = getNeighborhood(slug);
   if (!neighborhood) notFound();
 
-  const publicVendors = (await getCachedPublicVendors()) as Vendor[];
+  const publicVendors = publishedSeedPublicVendors() as Vendor[];
   const vendors = selectNeighborhoodVendors(publicVendors, neighborhood, 10);
   const categoryFallback = neighborhoodCategoryFallback(publicVendors, neighborhood, vendors);
   const relatedGuides = neighborhood.relatedGuideSlugs
@@ -175,8 +176,8 @@ export default async function NeighborhoodPage({
             </h2>
             <p className="mt-3 max-w-3xl text-[var(--muted)]">
               {categoryFallback
-                ? `No public listings currently name ${neighborhood.name} in their service area. These vetted Naples List pros cover the trades homeowners call most here.`
-                : `A short list for this neighborhood: claimed featured memberships first when a seat is filled, then vetted public listings in the trades ${neighborhood.name} houses actually call.`}
+                ? `No public listings currently name ${neighborhood.name} in their service area. These Naples List pros cover the trades homeowners call most here.`
+                : `A short list for this neighborhood: claimed featured memberships first when a seat is filled, then public listings in the trades ${neighborhood.name} houses actually call.`}
             </p>
             <div className="mt-4 grid gap-5">
               {vendors.map((vendor) => (

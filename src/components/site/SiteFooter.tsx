@@ -2,14 +2,14 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AnalyticsOptOut } from "@/components/site/AnalyticsOptOut";
 import { PublicEmailLink } from "@/components/site/PublicEmailLink";
-import { listNeighborhoods } from "@/data/neighborhoods";
+import { listCrossLinkNeighborhoods } from "@/data/neighborhoods";
 
 export function SiteFooter({
   hideNeighborhoodLinks = false,
 }: {
   hideNeighborhoodLinks?: boolean;
 }) {
-  const neighborhoods = listNeighborhoods();
+  const neighborhoods = listCrossLinkNeighborhoods();
 
   return (
     <footer className="mt-8 bg-[#0b3f4a] text-[#f7f1e6]">
@@ -22,7 +22,7 @@ export function SiteFooter({
             className="h-28 w-auto"
           />
           <p className="mt-5 max-w-xs text-[#f7f1e6]/88">
-            Vetted Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
+            Naples home services and the Wednesday homeowner newsletter. Curated, calm, and free to browse.
           </p>
         </div>
         <div>

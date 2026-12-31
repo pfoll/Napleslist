@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { seedExceptions, seedMetrics } from "@/data/exceptions";
 import { seedIdeas } from "@/data/ideas";
 import { seedVendors } from "@/data/vendors";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/blob-access";
 import { applyDirectoryCatalogUpgrade } from "@/lib/directory-upgrade";
 import { redactForbiddenPrivacyText } from "@/lib/privacy-hash";
+import { getStripeRefundGate } from "@/lib/stripe-refund-gate";
 import { ensureFoundingPitchExceptions } from "@/lib/founding-pitch-queue";
 import {
   normalizeOutreachDeliverable,
@@ -61,7 +63,12 @@ import type {
   VendorMetrics,
 } from "@/lib/types";
 import { applyVendorEvent, emptyVendorEventCounters } from "@/lib/vendor-events";
-import { sumRefundCentsDedupeByCharge } from "@/lib/stripe-refund-dedupe";
+import {
+  hasRealRefundForCharge,
+  isSynthesizedChargeRefundId,
+  sumRefundCentsDedupeByCharge,
+  synthesizedRefundIdsForCharge,
+} from "@/lib/stripe-refund-dedupe";
 
 export const BLOB_PATH = "ops/napleslist-state.json";
 export { StorageUnavailableError, isStorageUnavailableError };
@@ -99,10 +106,77 @@ export type VendorOutreachDraft = {
   updatedAt: string;
 };
 
+type StoreSlot = {
+  __naplesListStore?: StoreShape;
+  __naplesListHydrate?: Promise<StoreShape>;
+  /** Revision loaded with the current snapshot. Persist CAS uses this, not a fresh read. */
+  __naplesListRevision?: string;
+  commitTail: Promise<unknown>;
+};
+
 const globalStore = globalThis as typeof globalThis & {
   __naplesListStore?: StoreShape;
   __naplesListHydrate?: Promise<StoreShape>;
+  __naplesListRevision?: string;
 };
+
+const storeInstanceAls = new AsyncLocalStorage<StoreSlot>();
+
+const defaultStoreSlot: StoreSlot = {
+  get __naplesListStore() {
+    return globalStore.__naplesListStore;
+  },
+  set __naplesListStore(value) {
+    globalStore.__naplesListStore = value;
+  },
+  get __naplesListHydrate() {
+    return globalStore.__naplesListHydrate;
+  },
+  set __naplesListHydrate(value) {
+    globalStore.__naplesListHydrate = value;
+  },
+  get __naplesListRevision() {
+    return globalStore.__naplesListRevision;
+  },
+  set __naplesListRevision(value) {
+    globalStore.__naplesListRevision = value;
+  },
+  commitTail: Promise.resolve(),
+};
+
+function storeSlot(): StoreSlot {
+  return storeInstanceAls.getStore() ?? defaultStoreSlot;
+}
+
+/** Test seam: run work as an independent store instance over the shared backend. */
+export function createStoreInstanceForTests(): StoreSlot {
+  return { commitTail: Promise.resolve() };
+}
+
+export function runWithStoreInstanceForTests<T>(
+  slot: StoreSlot,
+  run: () => Promise<T>,
+): Promise<T> {
+  return storeInstanceAls.run(slot, run);
+}
+
+let stripeCommitCasRetryEnabled = true;
+let afterClaimRealRefundHook: (() => Promise<void>) | null = null;
+
+/** Mutation seam: disabling retry must make the two-instance refund test fail. */
+export function setStripeCommitCasRetryForTests(enabled: boolean): void {
+  stripeCommitCasRetryEnabled = enabled;
+}
+
+/**
+ * Mutation seam: run after claimRealRefund and before the ledger persist so a
+ * concurrent charge.refunded can observe the SETNX charge key mid-flight.
+ */
+export function setAfterClaimRealRefundHookForTests(
+  hook: (() => Promise<void>) | null,
+): void {
+  afterClaimRealRefundHook = hook;
+}
 
 function blobEnabled(): boolean {
   return blobTokenPresent();
@@ -390,15 +464,15 @@ function hydrateShape(raw: Partial<StoreShape> | null | undefined): StoreShape {
   return hydrated;
 }
 
-async function readBlobState(): Promise<StoreShape | null> {
-  const outcome = await readPrivateBlobText(BLOB_PATH);
+async function readBlobState(): Promise<{ state: StoreShape; revision: string } | null> {
+  const outcome = await readPrivateBlobText(BLOB_PATH, { bypassCache: true });
   throwIfUnavailable(outcome);
   if (outcome.kind === "missing") return null;
   if (!outcome.text.trim()) return null;
   const parsed = JSON.parse(outcome.text) as Partial<StoreShape>;
   // Hydrate in memory only. Never write-on-read (catalog upgrades, park rules,
   // founding-pitch sync). Those land on the next explicit mutation.
-  return hydrateShape(parsed);
+  return { state: hydrateShape(parsed), revision: outcome.revision };
 }
 
 async function writeBlobState(state: StoreShape): Promise<void> {
@@ -407,68 +481,71 @@ async function writeBlobState(state: StoreShape): Promise<void> {
 }
 
 function memoryStore(): StoreShape {
-  if (!globalStore.__naplesListStore) {
-    globalStore.__naplesListStore = createStore();
+  const slot = storeSlot();
+  if (!slot.__naplesListStore) {
+    slot.__naplesListStore = createStore();
   }
-  if (!globalStore.__naplesListStore.weights) {
-    globalStore.__naplesListStore.weights = { ...DEFAULT_WEIGHTS };
+  const state = slot.__naplesListStore;
+  if (!state.weights) {
+    state.weights = { ...DEFAULT_WEIGHTS };
   }
-  if (!globalStore.__naplesListStore.interactions) {
-    globalStore.__naplesListStore.interactions = [];
+  if (!state.interactions) {
+    state.interactions = [];
   }
-  if (!globalStore.__naplesListStore.ideas) {
-    globalStore.__naplesListStore.ideas = structuredClone(seedIdeas);
+  if (!state.ideas) {
+    state.ideas = structuredClone(seedIdeas);
   }
-  if (!globalStore.__naplesListStore.stripeSubscriptions) {
-    globalStore.__naplesListStore.stripeSubscriptions = [];
+  if (!state.stripeSubscriptions) {
+    state.stripeSubscriptions = [];
   }
-  if (!globalStore.__naplesListStore.stripePayments) {
-    globalStore.__naplesListStore.stripePayments = [];
+  if (!state.stripePayments) {
+    state.stripePayments = [];
   }
-  if (!globalStore.__naplesListStore.stripeRefunds) {
-    globalStore.__naplesListStore.stripeRefunds = [];
+  if (!state.stripeRefunds) {
+    state.stripeRefunds = [];
   }
-  if (!globalStore.__naplesListStore.stripeDisputes) {
-    globalStore.__naplesListStore.stripeDisputes = [];
+  if (!state.stripeDisputes) {
+    state.stripeDisputes = [];
   }
-  if (!globalStore.__naplesListStore.processedStripeEvents) {
-    globalStore.__naplesListStore.processedStripeEvents = [];
+  if (!state.processedStripeEvents) {
+    state.processedStripeEvents = [];
   }
-  if (!globalStore.__naplesListStore.quoteRequests) {
-    globalStore.__naplesListStore.quoteRequests = {};
+  if (!state.quoteRequests) {
+    state.quoteRequests = {};
   }
-  if (!globalStore.__naplesListStore.vendorEvents) {
-    globalStore.__naplesListStore.vendorEvents = {};
+  if (!state.vendorEvents) {
+    state.vendorEvents = {};
   }
-  globalStore.__naplesListStore.vendors = applyDirectoryCatalogUpgrade(
-    dedupeVendorsBySlug(globalStore.__naplesListStore.vendors),
+  state.vendors = applyDirectoryCatalogUpgrade(
+    dedupeVendorsBySlug(state.vendors),
   ).map(normalizeVendorRecord);
-  ensureFoundingPitchExceptions(globalStore.__naplesListStore);
-  applyDetailingOutreachPark(globalStore.__naplesListStore, todayIso());
-  clearInactiveQueueAgentWork(
-    globalStore.__naplesListStore.exceptions,
-    globalStore.__naplesListStore.decisions,
-  );
-  return globalStore.__naplesListStore;
+  ensureFoundingPitchExceptions(state);
+  applyDetailingOutreachPark(state, todayIso());
+  clearInactiveQueueAgentWork(state.exceptions, state.decisions);
+  return state;
 }
 
 async function hydrateFromOpsStore(): Promise<StoreShape> {
   const remote = await readBlobState();
   if (remote) {
-    globalStore.__naplesListStore = remote;
-    return remote;
+    storeSlot().__naplesListStore = remote.state;
+    storeSlot().__naplesListRevision = remote.revision;
+    return remote.state;
   }
 
   // Clean not-found only. Seed write is gated and defaults off in production.
   if (!allowSeedOnMissing()) {
-    globalStore.__naplesListStore = undefined;
+    storeSlot().__naplesListStore = undefined;
     markStorageUnavailable("missing-key");
     throw new StorageUnavailableError("missing-key");
   }
 
   const seeded = createStore();
-  globalStore.__naplesListStore = seeded;
+  storeSlot().__naplesListStore = seeded;
   await writeBlobState(seeded);
+  const written = await readPrivateBlobText(BLOB_PATH, { bypassCache: true });
+  storeSlot().__naplesListRevision =
+    written.kind === "ok" ? written.revision : "";
   return seeded;
 }
 
@@ -478,7 +555,7 @@ export async function ready(): Promise<StoreShape> {
     !getStorageAvailability().available &&
     !shouldRetryUnavailableBlobRead()
   ) {
-    globalStore.__naplesListStore = undefined;
+    storeSlot().__naplesListStore = undefined;
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(
       availability.lastErrorClass ?? "unavailable",
@@ -486,20 +563,21 @@ export async function ready(): Promise<StoreShape> {
     );
   }
 
+  const slot = storeSlot();
   const state = !blobEnabled()
     ? memoryStore()
     : await (() => {
-        if (!globalStore.__naplesListHydrate) {
-          globalStore.__naplesListHydrate = hydrateFromOpsStore()
+        if (!slot.__naplesListHydrate) {
+          slot.__naplesListHydrate = hydrateFromOpsStore()
             .catch((error) => {
-              globalStore.__naplesListStore = undefined;
+              slot.__naplesListStore = undefined;
               throw error;
             })
             .finally(() => {
-              globalStore.__naplesListHydrate = undefined;
+              slot.__naplesListHydrate = undefined;
             });
         }
-        return globalStore.__naplesListHydrate;
+        return slot.__naplesListHydrate;
       })();
 
   // Apply derived queue rules in memory for this request. Do not persist on read.
@@ -521,13 +599,19 @@ async function persist(state: StoreShape): Promise<void> {
   if (blobEnabled()) {
     assertStorageWritable();
   }
-  globalStore.__naplesListStore = state;
+  storeSlot().__naplesListStore = state;
   if (!blobEnabled()) return;
-  const fresh = await readPrivateBlobText(BLOB_PATH, { bypassCache: true });
-  throwIfUnavailable(fresh);
-  const expected = fresh.kind === "ok" ? fresh.revision : "";
+  const expected = storeSlot().__naplesListRevision ?? "";
   const cas = await compareAndSetPrivateBlobText(BLOB_PATH, expected, JSON.stringify(state));
   if (cas.kind === "conflict") throw new OpsStoreCompareAndSetConflictError();
+  storeSlot().__naplesListRevision = cas.revision;
+  invalidateBlobTextCache(BLOB_PATH);
+}
+
+function dropLoadedSnapshot(): void {
+  storeSlot().__naplesListStore = undefined;
+  storeSlot().__naplesListHydrate = undefined;
+  storeSlot().__naplesListRevision = undefined;
   invalidateBlobTextCache(BLOB_PATH);
 }
 
@@ -535,15 +619,16 @@ export async function mutateNaplesListState<T>(
   apply: (state: StoreShape) => T,
 ): Promise<T> {
   await ready();
-  const state = globalStore.__naplesListStore!;
+  const state = storeSlot().__naplesListStore!;
   const output = apply(state);
   await persist(state);
   return output;
 }
 
 export function resetNaplesListStoreMemoryForTests(): void {
-  globalStore.__naplesListStore = undefined;
-  globalStore.__naplesListHydrate = undefined;
+  storeSlot().__naplesListStore = undefined;
+  storeSlot().__naplesListHydrate = undefined;
+  storeSlot().__naplesListRevision = undefined;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -1237,7 +1322,51 @@ export async function removeStripeRefundsByIds(ids: string[]): Promise<number> {
   return removed;
 }
 
+/**
+ * Serialize Stripe ledger commits in-process so charge.refunded and
+ * refund.created for the same charge cannot both read-then-write past each other.
+ */
+function enqueueStripeCommit<T>(run: () => Promise<T>): Promise<T> {
+  const slot = storeSlot();
+  const next = slot.commitTail.then(run, run);
+  slot.commitTail = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
 export async function commitStripeProcessing(input: {
+  eventId: string;
+  subscription?: StripeSubscriptionRecord | null;
+  payment?: StripePaymentRecord | null;
+  refund?: StripeRefundRecord | null;
+  removeRefundIds?: string[];
+  dispute?: StripeDisputeRecord | null;
+  vendorId?: string;
+  vendorPatch?: Partial<Vendor>;
+  exception?: ExceptionItem;
+  skipVendorActivation?: boolean;
+}): Promise<{ duplicate: boolean }> {
+  return enqueueStripeCommit(async () => {
+    const attempts = stripeCommitCasRetryEnabled ? 5 : 1;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        return await commitStripeProcessingUnlocked(input);
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof OpsStoreCompareAndSetConflictError)) throw error;
+        if (!stripeCommitCasRetryEnabled || attempt === attempts - 1) throw error;
+        // Reload so the refund re-check sees the other instance's write.
+        dropLoadedSnapshot();
+      }
+    }
+    throw lastError;
+  });
+}
+
+async function commitStripeProcessingUnlocked(input: {
   eventId: string;
   subscription?: StripeSubscriptionRecord | null;
   payment?: StripePaymentRecord | null;
@@ -1284,11 +1413,50 @@ export async function commitStripeProcessing(input: {
 
   if (input.refund) {
     const incoming = input.refund;
-    const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
-    if (index >= 0) {
-      state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+    // Atomic charge-level dedupe: re-check the ledger under the commit queue so
+    // a concurrent charge.refunded cannot insert a synthesized row after a real
+    // re_ write (and a real write always drops any synthesized companion).
+    if (isSynthesizedChargeRefundId(incoming.id)) {
+      const gated =
+        Boolean(incoming.chargeId) &&
+        (await getStripeRefundGate().chargeHasRealRefund(incoming.chargeId!));
+      if (
+        gated ||
+        hasRealRefundForCharge(
+          state.stripeRefunds,
+          incoming.chargeId,
+          incoming.paymentIntentId,
+        )
+      ) {
+        // Real refund already won. Skip the synthesized companion.
+      } else {
+        const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+        if (index >= 0) {
+          state.stripeRefunds[index] = {
+            ...state.stripeRefunds[index],
+            ...incoming,
+          };
+        } else {
+          state.stripeRefunds.unshift(incoming);
+        }
+      }
     } else {
-      state.stripeRefunds.unshift(incoming);
+      await getStripeRefundGate().claimRealRefund(incoming.id, incoming.chargeId);
+      if (afterClaimRealRefundHook) await afterClaimRealRefundHook();
+      const dropSynth = new Set(
+        synthesizedRefundIdsForCharge(state.stripeRefunds, incoming.chargeId),
+      );
+      if (dropSynth.size) {
+        state.stripeRefunds = state.stripeRefunds.filter(
+          (item) => !dropSynth.has(item.id),
+        );
+      }
+      const index = state.stripeRefunds.findIndex((item) => item.id === incoming.id);
+      if (index >= 0) {
+        state.stripeRefunds[index] = { ...state.stripeRefunds[index], ...incoming };
+      } else {
+        state.stripeRefunds.unshift(incoming);
+      }
     }
   }
 
