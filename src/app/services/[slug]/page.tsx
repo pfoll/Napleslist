@@ -28,12 +28,15 @@ import {
   formatLicenseVerifiedLabel,
   isFdacsPestLicense,
 } from "@/lib/license-verified";
-import { getCachedPublicVendorBySlug, getCachedPublicVendors } from "@/lib/public-vendors";
+import {
+  publishedSeedPublicVendorBySlug,
+  publishedSeedPublicVendors,
+} from "@/lib/public-vendors";
 import { hasRealFlLicense } from "@/lib/vendor-sanitize";
 import type { Vendor } from "@/lib/types";
 
-export const revalidate = 60;
-export const dynamicParams = true;
+export const revalidate = 86400;
+export const dynamicParams = false;
 
 function published(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -41,9 +44,8 @@ function published(value: string | null | undefined): string | null {
   return trimmed;
 }
 
-export async function generateStaticParams() {
-  const vendors = await getCachedPublicVendors();
-  return vendors.map((vendor) => ({ slug: vendor.slug }));
+export function generateStaticParams() {
+  return publishedSeedPublicVendors().map((vendor) => ({ slug: vendor.slug }));
 }
 
 export async function generateMetadata({
@@ -52,7 +54,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const vendor = await getCachedPublicVendorBySlug(slug);
+  const vendor = publishedSeedPublicVendorBySlug(slug);
   if (!vendor) {
     return { title: { absolute: "Vendor listing | Naples List" } };
   }
@@ -71,7 +73,7 @@ export default async function VendorProfilePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const vendor = await getCachedPublicVendorBySlug(slug);
+  const vendor = publishedSeedPublicVendorBySlug(slug);
   if (!vendor) notFound();
   const featured =
     showsCategoryAnchorBadge(vendor) || showsPreferredVendorBadge(vendor);
@@ -93,7 +95,10 @@ export default async function VendorProfilePage({
   const hours = published(vendor.hours);
   const address = published(vendor.address);
   const website = published(vendor.website);
-  const related = vendorsInCategory(await getCachedPublicVendors() as Vendor[], vendor.category)
+  const related = vendorsInCategory(
+    publishedSeedPublicVendors() as Vendor[],
+    vendor.category,
+  )
     .filter((item) => item.slug !== vendor.slug)
     .slice(0, 4);
   const hubLinks = listingInternalLinks(vendor as Vendor);

@@ -54,6 +54,25 @@ describe("host canonical middleware", () => {
     assert.equal(response.headers.get("x-robots-tag"), null);
   });
 
+  it("308 redirects category aliases to the normalized slug and keeps the query", () => {
+    const response = middleware(
+      requestFor("napleslist.com", "/services/category/Plumbing", "?utm=test"),
+    );
+    assert.equal(response.status, 308);
+    assert.equal(
+      response.headers.get("location"),
+      "https://napleslist.com/services/category/plumbing?utm=test",
+    );
+  });
+
+  it("leaves already-normalized category slugs alone", () => {
+    const response = middleware(
+      requestFor("napleslist.com", "/services/category/plumbing", "?ref=1"),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
+  });
+
   it("still gates Studio paths and no longer uses the admin-only matcher", () => {
     const source = readFileSync(
       new URL("../middleware.ts", import.meta.url),

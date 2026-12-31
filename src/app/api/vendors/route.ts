@@ -2,11 +2,38 @@ import { NextResponse } from "next/server";
 import { runStorageAware } from "@/lib/storage-http";
 import { z } from "zod";
 import { requestHasAdminKey } from "@/lib/admin-auth";
+import {
+  emailRecipientAddress,
+  isPhoneLike,
+} from "@/lib/outreach-channel";
 import { deleteVendor, ensureFoundingPitchQueue, getVendorById, getVendorBySlug, listVendorEvents, listVendors, updateVendor, upsertVendor } from "@/lib/store";
 import { normalizeVendorCategory } from "@/lib/store";
 import { todayIso } from "@/lib/studio-dates";
 import type { Vendor } from "@/lib/types";
 import { sealIssueBlockReason } from "@/lib/vendor-vetting";
+
+const DECISION_MAKER_MAX = 160;
+const decisionMakerField = z
+  .string()
+  .trim()
+  .max(DECISION_MAKER_MAX)
+  .nullable()
+  .optional();
+
+function decisionMakerContactError(fields: {
+  decisionMakerEmail?: string | null;
+  decisionMakerPhone?: string | null;
+}): string | null {
+  const email = fields.decisionMakerEmail?.trim() ?? "";
+  if (email && !emailRecipientAddress(email)) {
+    return "Decision maker email needs a valid email address";
+  }
+  const phone = fields.decisionMakerPhone?.trim() ?? "";
+  if (phone && !isPhoneLike(phone)) {
+    return "Decision maker phone needs a phone number";
+  }
+  return null;
+}
 
 const isoDate = z
   .string()
@@ -47,6 +74,10 @@ const vendorSchema = z.object({
   mrr: z.number().optional(),
   verifiedLicense: z.boolean().optional(),
   studioLicenseChecked: z.boolean().optional(),
+  decisionMakerName: decisionMakerField,
+  decisionMakerTitle: decisionMakerField,
+  decisionMakerEmail: decisionMakerField,
+  decisionMakerPhone: decisionMakerField,
   licenseVerifiedAt: isoDate,
   licenseExpiresAt: isoDate,
   licenseCheckNotes: z.string().nullable().optional(),
@@ -96,6 +127,10 @@ export async function POST(request: Request) {
       );
     }
     const data = parsed.data;
+    const contactError = decisionMakerContactError(data);
+    if (contactError) {
+      return NextResponse.json({ error: contactError }, { status: 400 });
+    }
     const existing = await getVendorBySlug(data.slug);
     const vendor: Vendor = {
       id: existing?.id ?? data.id ?? `v-${Date.now()}`,
@@ -123,6 +158,14 @@ export async function POST(request: Request) {
       verifiedLicense: data.verifiedLicense ?? existing?.verifiedLicense ?? false,
       studioLicenseChecked:
         data.studioLicenseChecked ?? existing?.studioLicenseChecked ?? false,
+      decisionMakerName:
+        data.decisionMakerName ?? existing?.decisionMakerName ?? null,
+      decisionMakerTitle:
+        data.decisionMakerTitle ?? existing?.decisionMakerTitle ?? null,
+      decisionMakerEmail:
+        data.decisionMakerEmail ?? existing?.decisionMakerEmail ?? null,
+      decisionMakerPhone:
+        data.decisionMakerPhone ?? existing?.decisionMakerPhone ?? null,
       licenseVerifiedAt: data.licenseVerifiedAt ?? existing?.licenseVerifiedAt ?? null,
       licenseExpiresAt: data.licenseExpiresAt ?? existing?.licenseExpiresAt ?? null,
       licenseCheckNotes: data.licenseCheckNotes ?? existing?.licenseCheckNotes ?? null,
@@ -203,6 +246,10 @@ export async function PATCH(request: Request) {
     ) as Partial<Vendor>;
     const current = await getVendorById(parsed.data.id);
     if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const contactError = decisionMakerContactError(parsed.data.patch);
+    if (contactError) {
+      return NextResponse.json({ error: contactError }, { status: 400 });
+    }
     if (patch.sealIssued === true && current.sealIssued !== true) {
       const blocked = sealIssueBlockReason({ ...current, ...patch });
       if (blocked) {

@@ -5,7 +5,7 @@ Last updated: December 29, 2026
 
 ## 1. About these terms
 
-These Terms of Use ("Terms") apply to your use of napleslist.com, including our home services directory, homeowner guides, neighborhood pages, The Wednesday Letter newsletter, and any forms on the site (together, the "Site"). The Site is operated by Naples List, a sole proprietorship based in Naples, Florida ("Naples List," "we," "us," or "our").
+These Terms of Use ("Terms") apply to your use of napleslist.com, including the home services directory, homeowner guides, neighborhood pages, The Wednesday Letter newsletter, and any forms on the site (together, the "Site"). The Site is operated by Naples List, a sole proprietorship based in Naples, Florida ("Naples List," "we," "us," or "our").
 
 By using the Site, you agree to these Terms, including the jury trial waiver and class action waiver in Section 14. If you do not agree, please do not use the Site.
 

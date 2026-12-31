@@ -3,7 +3,7 @@ import { absoluteUrl } from "@/lib/seo";
 
 export const OG_IMAGE_PATH = "/opengraph-image";
 export const OG_IMAGE_ALT =
-  "Naples List: Vetted Naples Home Services and Wednesday Homeowner Letter";
+  "Naples List: Naples Home Services and Wednesday Homeowner Letter";
 
 export function pageSocialMetadata({
   title,
