@@ -2,15 +2,16 @@ import {
   allowSeedOnMissing,
   assertStorageWritable,
   blobTokenPresent,
+  compareAndSetPrivateBlobText,
   getStorageAvailability,
   invalidateBlobTextCache,
   markStorageUnavailable,
   readPrivateBlobText,
   shouldRetryUnavailableBlobRead,
   throwIfUnavailable,
-  writePrivateBlobText,
   StorageUnavailableError,
 } from "@/lib/blob-access";
+import { redactForbiddenPrivacyText } from "@/lib/privacy-hash";
 import {
   addCalendarDays,
   isCalendarDate,
@@ -86,9 +87,21 @@ export const RELATIONSHIP_KPI_PROVENANCE = {
 
 const SEED_STAMP = "2026-12-28T12:00:00.000Z";
 
+const RELATIONSHIPS_CAS_ATTEMPTS = 5;
+
 const globalRelationships = globalThis as typeof globalThis & {
   __naplesRelationships?: RelationshipsState;
+  /** Revision loaded with the current snapshot. Persist CAS uses this, not a fresh read. */
+  __naplesRelationshipsRevision?: string;
 };
+
+export class RelationshipsCompareAndSetConflictError extends Error {
+  readonly status = 409;
+  constructor() {
+    super("Relationships storage revision conflict");
+    this.name = "RelationshipsCompareAndSetConflictError";
+  }
+}
 
 function blobEnabled(): boolean {
   return blobTokenPresent();
@@ -119,7 +132,13 @@ export function addDaysIso(isoDate: string, days: number): string {
 }
 
 export function oneLineNote(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, 240);
+  return redactForbiddenPrivacyText(value).replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+function redactRelationshipContact(
+  contact: RelationshipContact,
+): RelationshipContact {
+  return { ...contact, lastNote: oneLineNote(contact.lastNote) };
 }
 
 export function seedRelationshipContacts(): RelationshipContact[] {
@@ -362,7 +381,7 @@ export function relationshipHeyDraft(contact: RelationshipContact): {
   const subject = org
     ? `Checking in with ${org}`
     : `Checking in with ${greeting}`;
-  const note = contact.lastNote.trim();
+  const note = oneLineNote(contact.lastNote);
   const body = [
     `Hi ${greeting},`,
     "",
@@ -411,17 +430,49 @@ export function relationshipsVisibleCopy(): string {
   ].join("\n");
 }
 
-async function readBlobState(): Promise<RelationshipsState | null> {
-  const outcome = await readPrivateBlobText(RELATIONSHIPS_BLOB_PATH);
+async function readBlobState(): Promise<{
+  state: RelationshipsState;
+  revision: string;
+} | null> {
+  const outcome = await readPrivateBlobText(RELATIONSHIPS_BLOB_PATH, {
+    bypassCache: true,
+  });
   throwIfUnavailable(outcome);
   if (outcome.kind === "missing") return null;
   if (!outcome.text.trim()) return null;
-  return parseRelationshipsState(JSON.parse(outcome.text) as unknown);
+  return {
+    state: parseRelationshipsState(JSON.parse(outcome.text) as unknown),
+    revision: outcome.revision,
+  };
+}
+
+function rememberLoadedState(
+  state: RelationshipsState,
+  revision: string,
+): RelationshipsState {
+  globalRelationships.__naplesRelationships = state;
+  globalRelationships.__naplesRelationshipsRevision = revision;
+  return state;
+}
+
+function dropLoadedSnapshot(): void {
+  globalRelationships.__naplesRelationships = undefined;
+  globalRelationships.__naplesRelationshipsRevision = undefined;
+  invalidateBlobTextCache(RELATIONSHIPS_BLOB_PATH);
 }
 
 async function writeBlobState(state: RelationshipsState): Promise<void> {
   assertStorageWritable();
-  await writePrivateBlobText(RELATIONSHIPS_BLOB_PATH, JSON.stringify(state));
+  const expected = globalRelationships.__naplesRelationshipsRevision ?? "";
+  const cas = await compareAndSetPrivateBlobText(
+    RELATIONSHIPS_BLOB_PATH,
+    expected,
+    JSON.stringify(state),
+  );
+  if (cas.kind === "conflict") {
+    throw new RelationshipsCompareAndSetConflictError();
+  }
+  globalRelationships.__naplesRelationshipsRevision = cas.revision;
   invalidateBlobTextCache(RELATIONSHIPS_BLOB_PATH);
 }
 
@@ -453,7 +504,7 @@ async function ready(): Promise<RelationshipsState> {
     !getStorageAvailability().available &&
     !shouldRetryUnavailableBlobRead()
   ) {
-    globalRelationships.__naplesRelationships = undefined;
+    dropLoadedSnapshot();
     const availability = getStorageAvailability();
     throw new StorageUnavailableError(
       availability.lastErrorClass ?? "unavailable",
@@ -463,37 +514,79 @@ async function ready(): Promise<RelationshipsState> {
   const remote = await readBlobState();
   if (remote) {
     // Apply seed merge in memory only. Never write-on-read.
-    const seeded = ensureSeededRelationships(remote);
-    globalRelationships.__naplesRelationships = seeded;
-    return seeded;
+    const seeded = ensureSeededRelationships(remote.state);
+    return rememberLoadedState(seeded, remote.revision);
   }
 
   if (!allowSeedOnMissing()) {
-    globalRelationships.__naplesRelationships = undefined;
+    dropLoadedSnapshot();
     markStorageUnavailable("missing-key");
     throw new StorageUnavailableError("missing-key");
   }
 
   const seeded = seededRelationshipsState();
-  globalRelationships.__naplesRelationships = seeded;
-  await writeBlobState(seeded);
-  return seeded;
+  rememberLoadedState(seeded, "");
+  try {
+    await writeBlobState(seeded);
+    return seeded;
+  } catch (error) {
+    if (!(error instanceof RelationshipsCompareAndSetConflictError)) throw error;
+    dropLoadedSnapshot();
+    const raced = await readBlobState();
+    if (!raced) throw error;
+    const hydrated = ensureSeededRelationships(raced.state);
+    return rememberLoadedState(hydrated, raced.revision);
+  }
+}
+
+async function mutateRelationships<T>(
+  apply: (state: RelationshipsState) => T,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < RELATIONSHIPS_CAS_ATTEMPTS; attempt += 1) {
+    try {
+      const state = await ready();
+      const output = apply(state);
+      if (output === undefined) return output;
+      await persist(state);
+      return output;
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof RelationshipsCompareAndSetConflictError)) {
+        throw error;
+      }
+      dropLoadedSnapshot();
+      if (attempt === RELATIONSHIPS_CAS_ATTEMPTS - 1) throw error;
+    }
+  }
+  throw lastError;
 }
 
 export function resetRelationshipsMemoryForTests(): void {
-  globalRelationships.__naplesRelationships = undefined;
+  dropLoadedSnapshot();
+}
+
+/** Test seam: plant a stored note without running the write sanitizer. */
+export function plantRelationshipNoteForTests(id: string, lastNote: string): void {
+  const state = globalRelationships.__naplesRelationships;
+  const contact = state?.contacts.find((item) => item.id === id);
+  if (!contact) throw new Error("Relationship not found");
+  contact.lastNote = lastNote;
 }
 
 export async function listRelationships(
   today = todayIsoDate(),
 ): Promise<RelationshipContact[]> {
-  return sortRelationships((await ready()).contacts, today);
+  return sortRelationships((await ready()).contacts, today).map(
+    redactRelationshipContact,
+  );
 }
 
 export async function getRelationship(
   id: string,
 ): Promise<RelationshipContact | undefined> {
-  return (await ready()).contacts.find((contact) => contact.id === id);
+  const contact = (await ready()).contacts.find((item) => item.id === id);
+  return contact ? redactRelationshipContact(contact) : undefined;
 }
 
 export async function addRelationship(
@@ -509,59 +602,59 @@ export async function addRelationship(
   if (!contact) {
     throw new Error("Invalid contact");
   }
-  const state = await ready();
-  state.contacts.push(contact);
-  state.seeded = true;
-  await persist(state);
-  return contact;
+  return mutateRelationships((state) => {
+    state.contacts.push(contact);
+    state.seeded = true;
+    return contact;
+  });
 }
 
 export async function updateRelationship(
   id: string,
   patch: Partial<RelationshipContact>,
 ): Promise<RelationshipContact | undefined> {
-  const state = await ready();
-  const index = state.contacts.findIndex((contact) => contact.id === id);
-  if (index < 0) return undefined;
-  const current = state.contacts[index];
-  const definedPatch = Object.fromEntries(
-    Object.entries(patch).filter(([, value]) => value !== undefined),
-  ) as Partial<RelationshipContact>;
-  const next = normalizeRelationshipContact({
-    ...current,
-    ...definedPatch,
-    id: current.id,
-    createdAt: current.createdAt,
-    updatedAt: new Date().toISOString(),
-    phone: definedPatch.phone !== undefined ? definedPatch.phone : current.phone,
-    email: definedPatch.email !== undefined ? definedPatch.email : current.email,
-    lastTouchDate:
-      definedPatch.lastTouchDate !== undefined
-        ? definedPatch.lastTouchDate
-        : current.lastTouchDate,
-    nextFollowUpDate:
-      definedPatch.nextFollowUpDate !== undefined
-        ? definedPatch.nextFollowUpDate
-        : current.nextFollowUpDate,
+  return mutateRelationships((state) => {
+    const index = state.contacts.findIndex((contact) => contact.id === id);
+    if (index < 0) return undefined;
+    const current = state.contacts[index];
+    const definedPatch = Object.fromEntries(
+      Object.entries(patch).filter(([, value]) => value !== undefined),
+    ) as Partial<RelationshipContact>;
+    const next = normalizeRelationshipContact({
+      ...current,
+      ...definedPatch,
+      id: current.id,
+      createdAt: current.createdAt,
+      updatedAt: new Date().toISOString(),
+      phone: definedPatch.phone !== undefined ? definedPatch.phone : current.phone,
+      email: definedPatch.email !== undefined ? definedPatch.email : current.email,
+      lastTouchDate:
+        definedPatch.lastTouchDate !== undefined
+          ? definedPatch.lastTouchDate
+          : current.lastTouchDate,
+      nextFollowUpDate:
+        definedPatch.nextFollowUpDate !== undefined
+          ? definedPatch.nextFollowUpDate
+          : current.nextFollowUpDate,
+    });
+    if (!next) {
+      throw new Error("Invalid contact");
+    }
+    if (patch.phone !== undefined && !String(patch.phone).trim()) {
+      delete next.phone;
+    }
+    if (patch.email !== undefined && !String(patch.email).trim()) {
+      delete next.email;
+    }
+    if (patch.lastTouchDate !== undefined && !isIsoDate(patch.lastTouchDate)) {
+      delete next.lastTouchDate;
+    }
+    if (patch.nextFollowUpDate !== undefined && !isIsoDate(patch.nextFollowUpDate)) {
+      delete next.nextFollowUpDate;
+    }
+    state.contacts[index] = next;
+    return next;
   });
-  if (!next) {
-    throw new Error("Invalid contact");
-  }
-  if (patch.phone !== undefined && !String(patch.phone).trim()) {
-    delete next.phone;
-  }
-  if (patch.email !== undefined && !String(patch.email).trim()) {
-    delete next.email;
-  }
-  if (patch.lastTouchDate !== undefined && !isIsoDate(patch.lastTouchDate)) {
-    delete next.lastTouchDate;
-  }
-  if (patch.nextFollowUpDate !== undefined && !isIsoDate(patch.nextFollowUpDate)) {
-    delete next.nextFollowUpDate;
-  }
-  state.contacts[index] = next;
-  await persist(state);
-  return next;
 }
 
 export async function logRelationshipTouch(input: {

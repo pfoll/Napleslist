@@ -8,5 +8,12 @@
       "path": "/api/cron/indexnow",
       "schedule": "0 14 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "preview-*": true,
+      "*": false
+    }
+  }
 }

@@ -14,6 +14,7 @@ import {
   listDecisions,
   listExceptions,
   ready,
+  redactInteractionNotes,
   revenueSummary,
 } from "@/lib/store";
 import {
@@ -133,7 +134,7 @@ export default async function AdminHomePage({
   const agenda = buildTodayAgenda({
     batch: {
       vendors: state.vendors,
-      interactions: state.interactions,
+      interactions: state.interactions.map(redactInteractionNotes),
       exceptions: state.exceptions,
       decisions: state.decisions,
       applications: state.applications,

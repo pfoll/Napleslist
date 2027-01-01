@@ -1,7 +1,4 @@
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { sha256Utf8Hex } from "@/lib/privacy-sha256";
 
 /**
  * Privacy scanners compare SHA-256 digests of normalized candidates.
@@ -20,29 +17,6 @@ export const FORBIDDEN_PRIVACY_CONTENT_HASHES = [
   "1ea91cb151d82915a1f8cbef9ea0f1c899311b58b3520d838484d4b1dbcd64b6",
 ] as const;
 
-const BINARY_EXTENSIONS = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".webp",
-  ".ico",
-  ".pdf",
-  ".zip",
-  ".gz",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".eot",
-  ".otf",
-  ".mp4",
-  ".mp3",
-  ".wav",
-  ".webm",
-  ".sqlite",
-  ".bin",
-]);
-
 const EMAIL_CANDIDATE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 
 export function normalizePrivacyText(value: string): string {
@@ -54,9 +28,7 @@ export function normalizePrivacyText(value: string): string {
 }
 
 export function privacySha256Hex(value: string): string {
-  return createHash("sha256")
-    .update(normalizePrivacyText(value), "utf8")
-    .digest("hex");
+  return sha256Utf8Hex(normalizePrivacyText(value));
 }
 
 function collectWordAndEmailCandidates(text: string): string[] {
@@ -81,11 +53,26 @@ function collectWordAndEmailCandidates(text: string): string[] {
   return [...candidates];
 }
 
+let privacyHashOverrideForTests: readonly string[] | null = null;
+
+/** Test seam: inject a synthetic digest list. Null restores the committed list. */
+export function setPrivacyContentHashesForTests(
+  hashes: readonly string[] | null,
+): void {
+  privacyHashOverrideForTests = hashes;
+}
+
+function activePrivacyHashes(
+  hashes?: readonly string[],
+): readonly string[] {
+  return hashes ?? privacyHashOverrideForTests ?? FORBIDDEN_PRIVACY_CONTENT_HASHES;
+}
+
 export function findForbiddenPrivacyHash(
   text: string,
-  hashes: readonly string[] = FORBIDDEN_PRIVACY_CONTENT_HASHES,
+  hashes?: readonly string[],
 ): string | null {
-  const forbidden = new Set(hashes);
+  const forbidden = new Set(activePrivacyHashes(hashes));
   for (const candidate of collectWordAndEmailCandidates(text)) {
     const digest = privacySha256Hex(candidate);
     if (forbidden.has(digest)) return digest;
@@ -93,27 +80,62 @@ export function findForbiddenPrivacyHash(
   return null;
 }
 
-export function isProbablyBinaryPath(relativePath: string): boolean {
-  const lower = relativePath.toLowerCase();
-  const dot = lower.lastIndexOf(".");
-  if (dot < 0) return false;
-  return BINARY_EXTENSIONS.has(lower.slice(dot));
-}
+const WORD_SPAN = /[\p{L}\p{N}]+/gu;
 
-export function listTrackedSourceFiles(repoRoot: string): string[] {
-  const output = execFileSync("git", ["ls-files", "-z"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  });
-  return output
-    .split("\0")
-    .filter(Boolean)
-    .filter((relativePath) => !isProbablyBinaryPath(relativePath))
-    .map((relativePath) => join(repoRoot, relativePath));
-}
+/**
+ * Replace forbidden address and mailbox spans with [redacted].
+ * Matching uses the same normalized SHA-256 digests as the scanner.
+ */
+export function redactForbiddenPrivacyText(
+  text: string,
+  hashes?: readonly string[],
+): string {
+  if (!text) return text;
+  const forbidden = new Set(activePrivacyHashes(hashes));
+  const spans: Array<{ start: number; end: number }> = [];
 
-export function readTextFileOrNull(path: string): string | null {
-  const buffer = readFileSync(path);
-  if (buffer.includes(0)) return null;
-  return buffer.toString("utf8");
+  for (const match of text.matchAll(EMAIL_CANDIDATE)) {
+    const start = match.index ?? 0;
+    const digest = privacySha256Hex(match[0] ?? "");
+    if (forbidden.has(digest)) {
+      spans.push({ start, end: start + (match[0]?.length ?? 0) });
+    }
+  }
+
+  const words = [...text.matchAll(WORD_SPAN)].map((match) => ({
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+    word: match[0].toLowerCase(),
+  }));
+  const maxN = Math.min(8, words.length);
+  for (let n = 1; n <= maxN; n += 1) {
+    for (let i = 0; i + n <= words.length; i += 1) {
+      const slice = words.slice(i, i + n);
+      const digest = privacySha256Hex(slice.map((item) => item.word).join(" "));
+      if (!forbidden.has(digest)) continue;
+      spans.push({ start: slice[0]!.start, end: slice[n - 1]!.end });
+    }
+  }
+
+  if (spans.length === 0) return text;
+  spans.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const span of spans) {
+    const last = merged[merged.length - 1];
+    if (last && span.start <= last.end) {
+      last.end = Math.max(last.end, span.end);
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  let output = "";
+  let cursor = 0;
+  for (const span of merged) {
+    output += text.slice(cursor, span.start);
+    output += "[redacted]";
+    cursor = span.end;
+  }
+  output += text.slice(cursor);
+  return output;
 }

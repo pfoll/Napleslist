@@ -13,6 +13,7 @@ export function VendorApplicationForm({
   claimBusinessName?: string;
 }) {
   const [status, setStatus] = useState<"idle" | "ok" | "error">("idle");
+  const [clientSubmissionId] = useState(() => crypto.randomUUID());
   const formRef = useRef<HTMLFormElement>(null);
   const claiming = Boolean(claimSlug && claimBusinessName);
 
@@ -45,6 +46,7 @@ export function VendorApplicationForm({
         smsConsent: form.get("smsConsent") === "on",
         smsConsentForm: claimSlug ? "claim-listing" : "vendor-application",
         partnerRef: readPersistedPartnerRef() ?? undefined,
+        clientSubmissionId,
       }),
     });
     setStatus(response.ok ? "ok" : "error");

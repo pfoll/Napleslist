@@ -17,6 +17,7 @@ const schema = z.object({
   smsConsent: z.boolean().optional(),
   smsConsentForm: z.string().optional(),
   partnerRef: z.string().max(40).optional(),
+  clientSubmissionId: z.string().uuid().optional(),
 });
 
 export async function POST(request: Request) {
@@ -30,13 +31,18 @@ export async function POST(request: Request) {
     const partnerRef =
       normalizePartnerRef(parsed.data.partnerRef) ??
       readPartnerRefFromCookieHeader(request.headers.get("cookie"));
-    const { application } = await submitApplication({
+    const { application, created } = await submitApplication({
       ...parsed.data,
       partnerRef,
       smsConsent: parsed.data.smsConsent === true,
       smsConsentForm: parsed.data.smsConsentForm ?? parsed.data.kind,
       smsConsentAt: new Date().toISOString(),
+      clientSubmissionId: parsed.data.clientSubmissionId ?? null,
     });
-    return NextResponse.json({ ok: true, id: application.id });
+    return NextResponse.json({
+      ok: true,
+      id: application.id,
+      created,
+    });
   });
 }
